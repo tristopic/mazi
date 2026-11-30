@@ -126,7 +126,7 @@ export default function FAQPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={copy.search}
               aria-label={copy.search}
-              className="h-14 w-full rounded-sm border border-line-strong bg-surface pl-12 pr-28 text-base text-ink placeholder:text-ink-faint focus:border-kyanos focus:outline-none focus:ring-2 focus:ring-kyanos"
+              className="h-14 w-full rounded-sm border border-line-strong bg-surface pl-12 pr-28 text-base text-ink placeholder:text-ink-faint focus:border-kyanos focus:outline-none focus:ring-2 focus:ring-ring"
               data-testid="faq-search"
             />
             {query && (

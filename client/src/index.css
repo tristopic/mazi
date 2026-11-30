@@ -719,6 +719,11 @@
       min-width: 44px;
     }
 
+    /* Menu and list rows are full-width already; give them the height. */
+    [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"] {
+      min-height: 44px;
+    }
+
     input, textarea, select {
       min-height: 44px;
     }

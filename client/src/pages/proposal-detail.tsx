@@ -310,7 +310,7 @@ export default function ProposalDetailPage() {
   if (!proposal) {
     return (
       <AppShell>
-        <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-6" role="alert"><h1 className="text-2xl font-semibold text-ink">{t(loadError === 403 ? 'proposal.membersOnlyTitle' : 'proposal.notFound')}</h1><p className="mt-3 text-base leading-relaxed text-ink-soft">{t(loadError === 403 ? 'proposal.membersOnlyHelp' : loadError === 404 ? 'proposal.notFoundHelp' : 'proposal.loadError')}</p><Link href="/communities" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-kyanos px-4 text-sm font-semibold text-white">{t('communities.discover')}</Link></div>
+        <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-6" role="alert"><h1 className="text-2xl font-semibold text-ink">{t(loadError === 403 ? 'proposal.membersOnlyTitle' : 'proposal.notFound')}</h1><p className="mt-3 text-base leading-relaxed text-ink-soft">{t(loadError === 403 ? 'proposal.membersOnlyHelp' : loadError === 404 ? 'proposal.notFoundHelp' : 'proposal.loadError')}</p><Link href="/communities" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-kyanos px-4 text-sm font-semibold text-accent-foreground">{t('communities.discover')}</Link></div>
       </AppShell>
     );
   }
@@ -385,7 +385,7 @@ export default function ProposalDetailPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="text-red-600 hover:bg-red-50"
+                    className="text-kata hover:bg-kata-wash"
                     data-testid="proposal-delete"
                     onClick={async () => {
                       const confirmKey = proposal.status === 'voting' ? 'proposal.deleteVoteConfirm' : 'proposal.deleteConfirm';
@@ -440,7 +440,7 @@ export default function ProposalDetailPage() {
       {/* While the LLM is scoring (status='review'), tell the user what's
           happening — the page polls every 3s and updates itself. */}
       {proposal.status === 'review' && (
-        <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-center gap-3" data-testid="proposal-validation-banner">
+        <div className="mb-4 rounded-md border border-line bg-warn-wash px-4 py-3 text-sm text-warn flex items-center gap-3" data-testid="proposal-validation-banner">
           <span className="text-lg leading-none">🤖</span>
           <span>{t('proposal.validating')}</span>
         </div>
@@ -457,12 +457,12 @@ export default function ProposalDetailPage() {
               one failure in this flow that a user cannot see coming. */}
           {pendingAmendments > 0 && (
             <div
-              className="mb-6 flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="mb-6 flex flex-col gap-3 rounded-lg border border-line bg-warn-wash p-4 sm:flex-row sm:items-center sm:justify-between"
               data-testid="pending-amendments-banner"
             >
               <div className="flex items-start gap-3">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
-                <p className="text-sm text-amber-900">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn" aria-hidden="true" />
+                <p className="text-sm text-warn">
                   {t('proposal.pendingAmendmentsWarning', { count: pendingAmendments })}
                 </p>
               </div>
@@ -517,7 +517,7 @@ export default function ProposalDetailPage() {
                   <p className="text-xs text-muted-foreground">{t('proposal.sortitionRevisionsHint')}</p>
                 </div>
                 {sortitionRevisions.map((r, i) => (
-                  <div key={r.id} className="text-sm border-l-2 border-purple-300 pl-3">
+                  <div key={r.id} className="text-sm border-l-2 border-ag-tag-governance-foreground pl-3">
                     <div className="text-xs text-muted-foreground">
                       {t('proposal.sortitionRevisionLabel', { n: i + 1 })} · {r.authorName}
                     </div>
@@ -671,7 +671,7 @@ export default function ProposalDetailPage() {
                 onProposalAdvanced={handleProposalAdvanced}
               />
               {voteError && (
-                <div className="mt-2 text-red-600 text-sm text-center">{voteError}</div>
+                <div className="mt-2 text-kata text-sm text-center">{voteError}</div>
               )}
             </section>
           )}
@@ -744,7 +744,7 @@ export default function ProposalDetailPage() {
                       {revalidating ? t('proposal.revalidating') : t('proposal.requestRevalidation')}
                     </Button>
                     {revalidateError && (
-                      <p className="text-xs text-red-600 mt-2">{revalidateError}</p>
+                      <p className="text-xs text-kata mt-2">{revalidateError}</p>
                     )}
                   </div>
                 ) : null;
@@ -757,7 +757,7 @@ export default function ProposalDetailPage() {
                     onDisagree={userIsAuthor ? handleRevalidate : undefined}
                   />
                   {revalidateError && (
-                    <p className="text-xs text-red-600 mt-2">{revalidateError}</p>
+                    <p className="text-xs text-kata mt-2">{revalidateError}</p>
                   )}
                 </div>
               );

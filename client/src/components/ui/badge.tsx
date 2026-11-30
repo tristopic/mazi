@@ -11,10 +11,10 @@ const badgeVariants = cva(
         default:
           "border-transparent bg-kyanos-wash text-kyanos hover:bg-kyanos/15",
         secondary:
-          "border-transparent bg-gray-100 text-gray-700 hover:bg-gray-200",
+          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary",
         destructive:
-          "border-transparent bg-red-100 text-red-700 hover:bg-red-200",
-        outline: "border-gray-200 text-gray-600",
+          "border-transparent bg-kata-wash text-kata hover:bg-kata-wash",
+        outline: "border-line text-ink-soft",
       },
     },
     defaultVariants: {

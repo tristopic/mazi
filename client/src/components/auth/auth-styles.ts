@@ -25,7 +25,7 @@ export const LINK_CLASS =
   "text-sm text-kyanos transition-colors duration-[120ms] hover:underline underline-offset-2";
 
 export const INPUT_CLASS =
-  "h-11 rounded-lg border-line bg-paper text-base text-ink placeholder:text-ink-faint transition-colors duration-[120ms] focus-visible:ring-2 focus-visible:ring-primary focus-visible:border-line-strong";
+  "h-11 rounded-lg border-line bg-paper text-base text-ink placeholder:text-ink-faint transition-colors duration-[120ms] ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:border-line-strong";
 
 export const CHECKBOX_CLASS =
   "mt-0.5 h-4 w-4 rounded-[5px] border border-ink bg-paper data-[state=checked]:bg-ink data-[state=checked]:text-paper";

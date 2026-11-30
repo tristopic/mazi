@@ -93,7 +93,7 @@ export default function Header({ compact = false }: { compact?: boolean } = {}) 
     }`;
 
   const iconButtonClass =
-    "inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-soft transition-colors duration-[120ms] hover:bg-sunken hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kyanos";
+    "inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-soft transition-colors duration-[120ms] hover:bg-sunken hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <header className="platform-header sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur" data-shell={compact || undefined}>

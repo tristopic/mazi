@@ -13,7 +13,7 @@ const buttonVariants = cva(
         // swaps --kyanos, and every default button has to follow it.
         default: "bg-kyanos text-accent-foreground hover:bg-kyanos-deep",
         destructive:
-          "bg-kata text-white hover:bg-kata/90",
+          "bg-kata text-ag-vote-on-solid hover:bg-kata/90",
         outline:
           "border border-line bg-surface text-ink hover:border-line-strong hover:bg-sunken",
         secondary:

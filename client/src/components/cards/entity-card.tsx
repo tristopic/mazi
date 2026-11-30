@@ -87,7 +87,7 @@ export function EntityCard({
             </span>
             {tag && (
               tagHref ? (
-                <Link href={tagHref} className="inline-flex min-h-8 items-center rounded-lg bg-kyanos-wash px-2.5 py-1 text-sm font-medium leading-snug text-kyanos hover:underline">
+                <Link href={tagHref} className="inline-flex min-h-8 [@media(pointer:coarse)]:min-h-11 items-center rounded-lg bg-kyanos-wash px-2.5 py-1 text-sm font-medium leading-snug text-kyanos hover:underline">
                   {tag}
                 </Link>
               ) : (

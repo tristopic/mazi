@@ -359,18 +359,18 @@ export function CommunityRoomsSection({ communityId, viewerIsAdmin, viewerIsMemb
         ) : (
           <div
             key={room.id}
-            className="rounded-md border border-teal-300 bg-teal-50 px-3 py-2.5"
+            className="rounded-md border border-ag-zone-talk-border bg-ag-zone-talk-background px-3 py-2.5"
             data-testid={`live-room-${room.id}`}
           >
             <div className="flex items-start justify-between gap-3 flex-wrap">
             <div className="flex items-start gap-3 min-w-0">
-              <span className="relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-teal-500/20 text-teal-700 shrink-0">
+              <span className="relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-ag-surface-raised text-ag-zone-talk-foreground shrink-0">
                 <Video className="w-4 h-4" />
-                <span className="absolute top-0 right-0 w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
+                <span className="absolute top-0 right-0 w-2 h-2 rounded-full bg-ag-zone-talk-foreground animate-pulse" />
               </span>
               <div className="min-w-0">
                 <div className="text-sm font-medium break-words">{room.title}</div>
-                <div className="text-xs text-teal-700">{t('livekit.liveNow')}</div>
+                <div className="text-xs text-ag-zone-talk-foreground">{t('livekit.liveNow')}</div>
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
@@ -381,7 +381,7 @@ export function CommunityRoomsSection({ communityId, viewerIsAdmin, viewerIsMemb
                 </Button>
               )}
               {canManage(room) && (
-                <Button size="sm" variant="ghost" className="text-red-600" title={t('livekit.endCall')} disabled={!!ending[room.id]} onClick={() => handleEnd(room.id)} data-testid={`livekit-end-${room.id}`}>
+                <Button size="sm" variant="ghost" className="text-kata" title={t('livekit.endCall')} disabled={!!ending[room.id]} onClick={() => handleEnd(room.id)} data-testid={`livekit-end-${room.id}`}>
                   <XCircle className="w-4 h-4" />
                 </Button>
               )}
@@ -393,7 +393,7 @@ export function CommunityRoomsSection({ communityId, viewerIsAdmin, viewerIsMemb
             {room.description && (
               <LinkedText
                 text={room.description}
-                className="block text-sm mt-2 pl-12 text-teal-950/80"
+                className="block text-sm mt-2 pl-12 text-ink-soft"
               />
             )}
           </div>
@@ -432,7 +432,7 @@ export function CommunityRoomsSection({ communityId, viewerIsAdmin, viewerIsMemb
                   <Button size="sm" variant="ghost" title={t('livekit.edit')} onClick={() => setEditingId(room.id)} data-testid={`livekit-edit-${room.id}`}>
                     <Pencil className="w-4 h-4 text-muted-foreground" />
                   </Button>
-                  <Button size="sm" variant="ghost" className="text-red-600" title={t('livekit.cancelMeeting')} disabled={!!ending[room.id]} onClick={() => handleEnd(room.id, true)} data-testid={`livekit-cancel-${room.id}`}>
+                  <Button size="sm" variant="ghost" className="text-kata" title={t('livekit.cancelMeeting')} disabled={!!ending[room.id]} onClick={() => handleEnd(room.id, true)} data-testid={`livekit-cancel-${room.id}`}>
                     <XCircle className="w-4 h-4" />
                   </Button>
                 </>
@@ -467,13 +467,13 @@ export function CommunityRoomsSection({ communityId, viewerIsAdmin, viewerIsMemb
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="w-full rounded-md border-2 border-dashed border-teal-300/70 bg-teal-50/40 hover:bg-teal-50 px-4 py-5 flex flex-col items-center gap-1.5 transition-colors"
+              className="w-full rounded-md border-2 border-dashed border-ag-zone-talk-border bg-ag-zone-talk-background hover:bg-sunken px-4 py-5 flex flex-col items-center gap-1.5 transition-colors"
               data-testid="livekit-start-cta"
             >
-              <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-teal-500/15 text-teal-700">
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-ag-surface-raised text-ag-zone-talk-foreground">
                 <Video className="w-5 h-5" />
               </span>
-              <span className="text-sm font-medium text-teal-900">
+              <span className="text-sm font-medium text-ag-zone-talk-foreground">
                 {t('livekit.startCta') || 'Έναρξη συνδιάσκεψης'}
               </span>
               <span className="text-xs text-muted-foreground">

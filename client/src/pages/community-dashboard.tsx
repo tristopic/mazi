@@ -389,7 +389,7 @@ export default function CommunityDashboardPage() {
             </CardHeader>
             <CardContent>
               <div className="mb-5 flex flex-wrap gap-2" aria-label={t('community.tab_proposals')}>
-                {(['active', 'all', 'previous'] as const).map((view) => <button key={view} type="button" aria-pressed={proposalView === view} onClick={() => setProposalView(view)} className={`min-h-11 rounded-xl px-4 text-sm font-medium ${proposalView === view ? 'bg-kyanos text-white' : 'border border-line text-ink-soft hover:bg-sunken'}`}>{t(view === 'active' ? 'community.currentTopics' : view === 'all' ? 'community.allTopics' : 'community.previousTopics')}</button>)}
+                {(['active', 'all', 'previous'] as const).map((view) => <button key={view} type="button" aria-pressed={proposalView === view} onClick={() => setProposalView(view)} className={`min-h-11 rounded-xl px-4 text-sm font-medium ${proposalView === view ? 'bg-kyanos text-accent-foreground' : 'border border-line text-ink-soft hover:bg-sunken'}`}>{t(view === 'active' ? 'community.currentTopics' : view === 'all' ? 'community.allTopics' : 'community.previousTopics')}</button>)}
               </div>
               {proposalView !== 'active' && !showArchived && proposals.some((proposal) => proposal.status === 'archived') && <button type="button" onClick={() => setShowArchived(true)} className="mb-4 min-h-11 rounded-xl border border-line px-4 text-sm font-medium text-ink-soft" data-testid="show-archived-proposals">{t('community.show_archived')} ({proposals.filter((proposal) => proposal.status === 'archived').length})</button>}
               {(summary as any).contentHidden ? (
@@ -522,7 +522,7 @@ export default function CommunityDashboardPage() {
                             ? (t('community.invite_copied') || 'Αντιγράφηκε')
                             : (t('community.invite_copy') || 'Αντιγραφή')}
                         </Button>
-                        <Button size="sm" variant="outline" className="text-red-600 hover:bg-red-50" onClick={() => revokeInvite(i.id)}>
+                        <Button size="sm" variant="outline" className="text-kata hover:bg-kata-wash" onClick={() => revokeInvite(i.id)}>
                           <X className="w-4 h-4 mr-1" />
                           {t('community.invite_revoke') || 'Ανάκληση'}
                         </Button>
@@ -534,7 +534,7 @@ export default function CommunityDashboardPage() {
             </Card>
           )}
           {canManageSettings && pendingRequests.length > 0 && (
-            <Card className="mb-4 border-amber-300/40">
+            <Card className="mb-4 border-warn">
               <CardHeader>
                 <CardTitle>{t('community.pending_requests_title') || 'Pending join requests'}</CardTitle>
                 <CardDescription>
@@ -654,7 +654,7 @@ export default function CommunityDashboardPage() {
                         const mode = removalModeFor(community.type);
                         if (mode === 'admin' && !(canManageSettings && (m.role !== 'admin' || currentUserRole === 'founder'))) return null;
                         if (removals.data?.votes.some((v) => v.status === 'open' && v.target?.id === m.userId)) {
-                          return <Badge variant="outline" className="border-amber-400 text-amber-700 dark:text-amber-300">{t('removal.vote_open_badge')}</Badge>;
+                          return <Badge variant="outline" className="border-warn text-warn">{t('removal.vote_open_badge')}</Badge>;
                         }
                         return (
                           <RemoveMemberButton

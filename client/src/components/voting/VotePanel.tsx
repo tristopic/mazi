@@ -475,7 +475,7 @@ export default function VotePanel({
         {/* Mode badge — always visible so the voter sees the privacy property */}
         <div className="flex items-center gap-2 text-xs">
           {isAnonymous ? (
-            <Badge variant="default" className="gap-1 bg-yper hover:bg-yper text-white border-transparent">
+            <Badge variant="default" className="gap-1 bg-yper hover:bg-yper text-ag-vote-on-solid border-transparent">
               <ShieldCheck className="w-3 h-3" />
               {t('vote.anonymousMode') || 'Ανώνυμη / Anonymous'}
             </Badge>
@@ -514,13 +514,13 @@ export default function VotePanel({
         {/* Pending anonymous ballot: the anonymity delay is counting down.
             The vote is cast automatically when the ballot matures. */}
         {pendingBallot && !localReceipt && (
-          <div className="rounded-md border border-blue-200 bg-blue-50/70 px-4 py-3 space-y-1" data-testid="pending-ballot">
-            <div className="text-sm font-medium text-blue-900">
+          <div className="rounded-md border border-line bg-ag-status-information-background px-4 py-3 space-y-1" data-testid="pending-ballot">
+            <div className="text-sm font-medium text-ag-status-information-foreground">
               ✓ {t('vote.ballotPendingTitle')}
             </div>
-            <p className="text-xs text-blue-900/80">{t('vote.ballotPendingBody')}</p>
+            <p className="text-xs text-ag-status-information-foreground">{t('vote.ballotPendingBody')}</p>
             {ballotSecondsLeft === 0 && (
-              <div className="text-sm text-blue-900">{t('vote.ballotCasting')}</div>
+              <div className="text-sm text-ag-status-information-foreground">{t('vote.ballotCasting')}</div>
             )}
           </div>
         )}
@@ -645,7 +645,7 @@ export default function VotePanel({
                 variant={results.userVote === 'yes' ? 'default' : 'outline'}
                 className={
                   results.userVote === 'yes'
-                    ? 'gap-2 bg-yper hover:bg-yper text-white border-transparent'
+                    ? 'gap-2 bg-yper hover:bg-yper text-ag-vote-on-solid border-transparent'
                     : 'gap-2 border-yper text-yper hover:bg-yper-wash'
                 }
                 onClick={() => handleCastVote('yes')}
@@ -659,7 +659,7 @@ export default function VotePanel({
                 variant={results.userVote === 'no' ? 'default' : 'outline'}
                 className={
                   results.userVote === 'no'
-                    ? 'gap-2 bg-kata hover:bg-kata text-white border-transparent'
+                    ? 'gap-2 bg-kata hover:bg-kata text-ag-vote-on-solid border-transparent'
                     : 'gap-2 border-kata text-kata hover:bg-kata-wash'
                 }
                 onClick={() => handleCastVote('no')}

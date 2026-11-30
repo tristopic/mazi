@@ -222,7 +222,7 @@ export function DebatePanel({ proposalId, proposalStatus, allowParticipation = t
 
       {error && (
         <Card>
-          <CardContent className="p-4 text-sm text-red-600" data-testid="debate-error">
+          <CardContent className="p-4 text-sm text-kata" data-testid="debate-error">
             {error}
           </CardContent>
         </Card>
@@ -299,7 +299,7 @@ function ThreadCard({ thread, canParticipate, onVote, onReply, depth = 0 }: Thre
                 type="button"
                 disabled={!canParticipate}
                 onClick={() => onVote(thread.id, 'up')}
-                className="text-muted-foreground hover:text-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="text-muted-foreground hover:text-yper disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid={`debate-upvote-${thread.id}`}
                 aria-label="upvote"
               >
@@ -312,7 +312,7 @@ function ThreadCard({ thread, canParticipate, onVote, onReply, depth = 0 }: Thre
                 type="button"
                 disabled={!canParticipate}
                 onClick={() => onVote(thread.id, 'down')}
-                className="text-muted-foreground hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="text-muted-foreground hover:text-kata disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid={`debate-downvote-${thread.id}`}
                 aria-label="downvote"
               >

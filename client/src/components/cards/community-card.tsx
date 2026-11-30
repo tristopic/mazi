@@ -58,7 +58,7 @@ export function CommunityCard({ community }: { community: CommunityCardData }) {
   return (
     <article className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm transition-colors hover:border-kyanos/35 sm:p-6" data-testid={`card-community-${community.id}`}>
       <div className="flex items-start gap-4">
-        <Link href={`/communities/${community.id}`} className="block w-16 shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kyanos" aria-label={community.name}>
+        <Link href={`/communities/${community.id}`} className="block w-16 shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={community.name}>
           <Thumbnail src={mediaUrl(community.avatarPath || community.coverPath)} thumbnailKey={community.thumbnailKey} seed={`community-avatar-${community.id}`} subject="community" ratio="1:1" compact className="rounded-xl" />
         </Link>
         <div className="min-w-0 flex-1">
@@ -78,7 +78,7 @@ export function CommunityCard({ community }: { community: CommunityCardData }) {
       <div className="mt-auto pt-5">
         {!isMember && <CommunityJoinAction communityId={community.id} className="w-full" compact />}
         <div className={`flex items-center gap-2 ${!isMember ? 'mt-3' : ''}`}>
-          <Link href={`/communities/${community.id}`} className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors ${isMember ? 'bg-kyanos text-white hover:bg-kyanos-deep' : 'border border-line text-ink hover:bg-sunken'}`} data-testid={`link-view-community-${community.id}`}>{t('communities.open')}<ArrowRight className="h-4 w-4" /></Link>
+          <Link href={`/communities/${community.id}`} className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors ${isMember ? 'bg-kyanos text-accent-foreground hover:bg-kyanos-deep' : 'border border-line text-ink hover:bg-sunken'}`} data-testid={`link-view-community-${community.id}`}>{t('communities.open')}<ArrowRight className="h-4 w-4" /></Link>
           {isMember && <PinButton community={community} />}
           <SaveButton entityType="community" entityId={community.id} initialSaved={community.savedByViewer} />
           <ShareButton url={`/communities/${community.id}`} title={community.name} />

@@ -276,7 +276,7 @@ export default function AmendmentCommunitySignal() {
                       <Button 
                         size="sm" 
                         variant={userVote === 1 ? "default" : "outline"}
-                        className={userVote === 1 ? "bg-green-600" : ""}
+                        className={userVote === 1 ? "bg-yper text-ag-vote-on-solid hover:bg-yper" : ""}
                         onClick={() => castVote(amendment.id, 1)}
                         disabled={voting[amendment.id]}
                       >
@@ -285,7 +285,7 @@ export default function AmendmentCommunitySignal() {
                       <Button 
                         size="sm" 
                         variant={userVote === -1 ? "default" : "outline"}
-                        className={userVote === -1 ? "bg-red-600 text-white" : "text-red-600"}
+                        className={userVote === -1 ? "bg-kata text-ag-vote-on-solid hover:bg-kata" : "text-kata"}
                         onClick={() => castVote(amendment.id, -1)}
                         disabled={voting[amendment.id]}
                       >

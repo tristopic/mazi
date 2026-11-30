@@ -52,9 +52,9 @@ export function PhaseCountdown({ deadline, label, onExpired }: PhaseCountdownPro
 
   return (
     <div className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm font-mono
-      ${expired ? 'bg-red-50 border border-red-200 text-red-700' :
-        urgent ? 'bg-amber-50 border border-amber-200 text-amber-800' :
-                 'bg-blue-50 border border-blue-200 text-blue-800'}`}>
+      ${expired ? 'bg-kata-wash border border-line text-kata' :
+        urgent ? 'bg-warn-wash border border-line text-warn' :
+                 'bg-ag-status-information-background border border-line text-ag-status-information-foreground'}`}>
       <Clock className="w-4 h-4 shrink-0" />
       <span className="text-xs text-muted-foreground mr-1">{label || 'Χρόνος φάσης:'}</span>
       {expired
