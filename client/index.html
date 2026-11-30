@@ -6,9 +6,10 @@
     <title>Mazi — αποφασίζουμε μαζί</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <!-- Mazi type system: Tektur (titles) · Play (headings and text) ·
-         IBM Plex Mono (hashes/counts/time) · GFS Didot (Marble theme) ·
-         Inter (fallback). -->
+    <!-- Type for the other themes: Tektur (titles) · Play (headings and
+         text) · IBM Plex Mono (hashes/counts/time) · GFS Didot (Marble
+         theme) · Inter (fallback). Agora, the default, sets Sofia Sans,
+         self-hosted from the bundle (src/styles/agora-tokens.css). -->
     <link href="https://fonts.googleapis.com/css2?family=Tektur:wght@400..700&family=Play:wght@400;700&family=GFS+Didot&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Fira+Sans:wght@800;900&display=swap" rel="stylesheet">
     <!-- Logo icons: drawn by scripts/render-brand-assets.mjs -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -28,13 +29,15 @@
     <meta name="description" content="Mazi — Ο τόπος όπου ένας σύλλογος, μια γειτονιά ή μια ομάδα συζητά, ψηφίζει και αποφασίζει." />
 
     <!-- Colour theme, applied before first paint so the page never flashes
-         navy for a member who chose another accent. Mirrors use-theme.ts. -->
+         the default Agora look for a member who chose another theme, nor
+         light Agora for one who chose dark. Mirrors use-theme.ts. -->
     <script>
       try {
         var maziTheme = localStorage.getItem('mazi-theme');
         // The landing page comes in navy or spray only (shared/theme.ts):
-        // another chosen theme shows as navy there, and a visitor who never
-        // chose is dealt one of the two at random, kept for later visits.
+        // another chosen theme (Agora too) shows as navy there, and a visitor
+        // who never chose is dealt one of the two at random, kept for later
+        // visits.
         if (location.pathname === '/' && maziTheme !== 'navy' && maziTheme !== 'spray') {
           if (maziTheme) {
             maziTheme = 'navy';
@@ -46,8 +49,16 @@
             }
           }
         }
-        if (maziTheme && maziTheme !== 'navy' && /^[a-z]{1,16}$/.test(maziTheme)) {
+        if (maziTheme && maziTheme !== 'agora' && /^[a-z]{1,16}$/.test(maziTheme)) {
           document.documentElement.setAttribute('data-accent', maziTheme);
+        } else {
+          // Agora, the default, comes light or dark: 'mazi-scheme' holds
+          // light (the default), dark, or system (follow the device).
+          var maziScheme = localStorage.getItem('mazi-scheme');
+          if (maziScheme === 'dark' || (maziScheme === 'system' && window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+          }
         }
       } catch (e) {}
     </script>

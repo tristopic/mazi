@@ -1,5 +1,6 @@
 /**
- * Colour theme picker for the header: one of the four logo accents.
+ * Colour theme picker for the header: Agora (the default) or one of the
+ * other palettes, and for Agora, light, dark or the device's own scheme.
  *
  * On the public landing page it offers only the two looks that page is
  * designed in (LANDING_THEMES) and marks the one actually showing.
@@ -10,24 +11,38 @@
  * the member nothing now, and the next pick retries.
  */
 
-import { Check, LayoutGrid, Palette } from 'lucide-react';
+import { Check, LayoutGrid, Monitor, Moon, Palette, Sun } from 'lucide-react';
 import { useLocation } from 'wouter';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/use-auth';
-import { useLandingTheme, useTheme } from '@/hooks/use-theme';
+import { useColorScheme, useLandingTheme, useTheme } from '@/hooks/use-theme';
 import { useTranslation } from '@/hooks/use-translation';
 import { api } from '@/lib/api';
-import { ACCENT_THEMES, LANDING_THEMES, THEME_SWATCH, type AccentTheme } from '@shared/theme';
+import {
+  ACCENT_THEMES,
+  COLOR_SCHEMES,
+  LANDING_THEMES,
+  SCHEMED_THEMES,
+  THEME_SWATCH,
+  isColorScheme,
+  type AccentTheme,
+  type ColorScheme,
+} from '@shared/theme';
+
+const SCHEME_ICON: Record<ColorScheme, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
 export function ThemeSwitcher({ className = '' }: { className?: string }) {
   const { theme, setTheme } = useTheme();
+  const { scheme, setScheme } = useColorScheme();
   const { user } = useAuth();
   const { t } = useTranslation();
   const [location, navigate] = useLocation();
@@ -82,6 +97,33 @@ export function ThemeSwitcher({ className = '' }: { className?: string }) {
             {shown === option && <Check className="h-4 w-4 text-kyanos" />}
           </DropdownMenuItem>
         ))}
+        {!onLanding && SCHEMED_THEMES.includes(theme) && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">
+              {t('theme.scheme')}
+            </DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={scheme}
+              onValueChange={(next) => isColorScheme(next) && setScheme(next)}
+            >
+              {COLOR_SCHEMES.map((option) => {
+                const Icon = SCHEME_ICON[option];
+                return (
+                  <DropdownMenuRadioItem
+                    key={option}
+                    value={option}
+                    className="cursor-pointer gap-2.5"
+                    data-testid={`scheme-${option}`}
+                  >
+                    <Icon className="h-4 w-4 text-ink-faint" aria-hidden />
+                    <span>{t(`theme.scheme.${option}`)}</span>
+                  </DropdownMenuRadioItem>
+                );
+              })}
+            </DropdownMenuRadioGroup>
+          </>
+        )}
         {!onLanding && (
           <>
             <DropdownMenuSeparator />

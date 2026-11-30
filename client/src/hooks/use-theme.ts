@@ -9,13 +9,19 @@
 
 import { useSyncExternalStore } from 'react';
 import {
+  DEFAULT_COLOR_SCHEME,
   DEFAULT_THEME,
+  LANDING_FALLBACK_THEME,
   LANDING_LOOK_KEY,
   LANDING_THEMES,
+  SCHEMED_THEMES,
+  SCHEME_STORAGE_KEY,
   THEME_STORAGE_KEY,
   isAccentTheme,
+  isColorScheme,
   landingThemeOf,
   type AccentTheme,
+  type ColorScheme,
 } from '@shared/theme';
 
 function readStored(): AccentTheme {
@@ -27,10 +33,40 @@ function readStored(): AccentTheme {
   }
 }
 
+function readScheme(): ColorScheme {
+  try {
+    const raw = localStorage.getItem(SCHEME_STORAGE_KEY);
+    return isColorScheme(raw) ? raw : DEFAULT_COLOR_SCHEME;
+  } catch {
+    return DEFAULT_COLOR_SCHEME;
+  }
+}
+
+const systemDark =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null;
+
+let scheme: ColorScheme = typeof window !== 'undefined' ? readScheme() : DEFAULT_COLOR_SCHEME;
+/** The theme painted on the page right now: the chosen one, or a preview. */
+let painted: AccentTheme = DEFAULT_THEME;
+
+function isDark(theme: AccentTheme): boolean {
+  if (!SCHEMED_THEMES.includes(theme)) return false;
+  return scheme === 'dark' || (scheme === 'system' && !!systemDark?.matches);
+}
+
+/**
+ * The default theme is the bare document; any other sets data-accent. The
+ * .dark class rides along only while a theme drawn in both schemes is
+ * showing, so the dark tokens never meet a palette that has none.
+ */
 function applyToDocument(theme: AccentTheme) {
   const root = document.documentElement;
+  painted = theme;
   if (theme === DEFAULT_THEME) root.removeAttribute('data-accent');
   else root.setAttribute('data-accent', theme);
+  root.classList.toggle('dark', isDark(theme));
 }
 
 /** Whether this browser holds a choice (menu or account), not just the default. */
@@ -49,10 +85,19 @@ const listeners = new Set<() => void>();
 // On the landing page the pre-paint script has already painted the page's
 // own look (see useLandingTheme); repainting the stored theme here would
 // flash it for a frame before the page takes over.
-if (typeof window !== 'undefined' && window.location.pathname !== '/') applyToDocument(current);
+if (typeof window !== 'undefined') {
+  const shown = document.documentElement.getAttribute('data-accent');
+  painted = isAccentTheme(shown) ? shown : DEFAULT_THEME;
+  if (window.location.pathname !== '/') applyToDocument(current);
+}
 
 export function getTheme(): AccentTheme {
   return current;
+}
+
+/** Whether this device holds a theme someone picked, rather than the default. */
+export function hasChosenTheme(): boolean {
+  return chosen;
 }
 
 export function setTheme(theme: AccentTheme) {
@@ -89,9 +134,37 @@ export function useTheme() {
   return { theme, setTheme };
 }
 
+export function getColorScheme(): ColorScheme {
+  return scheme;
+}
+
+/** Light, dark or the device's own, for Agora; kept on this device. */
+export function setColorScheme(next: ColorScheme) {
+  if (!isColorScheme(next) || next === scheme) return;
+  scheme = next;
+  try {
+    localStorage.setItem(SCHEME_STORAGE_KEY, next);
+  } catch {
+    // Blocked storage: the scheme still applies for this page.
+  }
+  applyToDocument(painted);
+  listeners.forEach((l) => l());
+}
+
+// 'system' follows the device as it changes (an evening switch to dark).
+systemDark?.addEventListener?.('change', () => {
+  if (scheme === 'system') applyToDocument(painted);
+});
+
+export function useColorScheme() {
+  const value = useSyncExternalStore(subscribe, getColorScheme, () => DEFAULT_COLOR_SCHEME);
+  return { scheme: value, setScheme: setColorScheme };
+}
+
 /**
  * The look this visitor gets on the landing page, which comes in navy or
- * spray only. A theme they chose wins (another theme shows as navy there);
+ * spray only. A theme they chose wins (another theme, Agora included, shows
+ * as navy there);
  * someone who never chose is dealt one of the two at random, once, and keeps
  * it on later visits. index.html deals it before the first paint, with the
  * same key, so the page never flashes the other look.
@@ -106,7 +179,7 @@ function dealtLook(): AccentTheme {
     dealt = LANDING_THEMES[Math.floor(Math.random() * LANDING_THEMES.length)];
     localStorage.setItem(LANDING_LOOK_KEY, dealt);
   } catch {
-    dealt = DEFAULT_THEME;
+    dealt = LANDING_FALLBACK_THEME;
   }
   return dealt;
 }
