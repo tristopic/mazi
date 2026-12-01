@@ -517,7 +517,7 @@ export default function ProposalDetailPage() {
                   <p className="text-xs text-muted-foreground">{t('proposal.sortitionRevisionsHint')}</p>
                 </div>
                 {sortitionRevisions.map((r, i) => (
-                  <div key={r.id} className="text-sm border-l-2 border-ag-tag-governance-foreground pl-3">
+                  <div key={r.id} className="text-sm border-l-2 border-ag-tag-governance-fg pl-3">
                     <div className="text-xs text-muted-foreground">
                       {t('proposal.sortitionRevisionLabel', { n: i + 1 })} · {r.authorName}
                     </div>

@@ -18,7 +18,7 @@ export const AGORA_COLOR_TOKENS: readonly string[] = [
   'text-primary', 'text-secondary', 'text-tertiary', 'text-inverse', 'text-inverse-muted', 'icon-inverse',
   'action-default', 'state-selected-background', 'state-lock-foreground', 'state-lock-background', 'overlay-scrim',
   ...STATUSES.flatMap((s) => [`status-${s}-foreground`, `status-${s}-background`]),
-  ...TAGS.flatMap((t) => [`tag-${t}-background`, `tag-${t}-foreground`]),
+  ...TAGS.flatMap((t) => [`tag-${t}-bg`, `tag-${t}-fg`]),
   'zone-talk-foreground', 'zone-talk-background', 'zone-talk-border',
   'zone-proposal-foreground', 'zone-proposal-background', 'zone-proposal-border',
   'vote-solid', 'vote-on-solid',

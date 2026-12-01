@@ -84,7 +84,7 @@ const PAIRS: [string, string[]][] = [
     (s) => [`status-${s}-foreground`, [`status-${s}-background`, 'surface-raised', 'surface-canvas']] as [string, string[]],
   ),
   ...['phase', 'kind', 'governance', 'relationship', 'success', 'warning', 'error', 'privacy'].map(
-    (t) => [`tag-${t}-foreground`, [`tag-${t}-background`]] as [string, string[]],
+    (t) => [`tag-${t}-fg`, [`tag-${t}-bg`]] as [string, string[]],
   ),
   ...['talk', 'proposal'].map((z) => [`zone-${z}-foreground`, [`zone-${z}-background`, 'surface-raised', 'surface-canvas']] as [string, string[]]),
   ...['improvement', 'objection', 'question', 'source'].map(
@@ -95,7 +95,43 @@ const PAIRS: [string, string[]][] = [
 
 const NEUTRAL = /^(surface|border|text|icon|action|state)-|^tag-privacy-/;
 
+/** The Figma export (client/src/styles/agora-tokens.figma.json), the source of truth. */
+const figma = JSON.parse(readFileSync(path.join(root, 'client/src/styles/agora-tokens.figma.json'), 'utf8')) as {
+  light: Record<string, { hex: string }>;
+  dark: Record<string, { hex: string }>;
+  textStyles: { name: string; style: string; size: number; lineHeight: number; letterSpacingPct: number }[];
+};
+
 describe('Agora design tokens', () => {
+  it('equals the Figma export, value for value, in light and in dark', () => {
+    const mismatches: string[] = [];
+    for (const [scheme, values] of Object.entries(SCHEMES)) {
+      const exported = figma[scheme as 'light' | 'dark'];
+      expect(Object.keys(exported).length, scheme).toBe(64);
+      for (const [name, { hex: want }] of Object.entries(exported)) {
+        if (name === 'overlay/scrim') continue; // black at 45% / 60%: an rgb() with alpha here
+        const got = values[`--ag-${name.replace('/', '-')}`];
+        if (got?.toUpperCase() !== want.toUpperCase()) mismatches.push(`${scheme} ${name}: css ${got} figma ${want}`);
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
+  it('has one ag-* class per Figma text style, with its size, line height and weight', () => {
+    const weights: Record<string, number> = { Regular: 400, Medium: 500, SemiBold: 600, Bold: 700, ExtraBold: 800 };
+    expect(figma.textStyles.length).toBe(32);
+    for (const style of figma.textStyles) {
+      const cls = `.ag-${style.name.replace('/', '-')}`;
+      const m = tokensCss.match(new RegExp(`\\${cls}\\s*\\{([^}]*)\\}`));
+      expect(m, cls).toBeTruthy();
+      const body = m![1];
+      expect(body, cls).toContain(`font-weight: ${weights[style.style]}`);
+      expect(body, cls).toContain(`font-size: ${style.size / 16}rem`);
+      expect(body, cls).toContain(`line-height: ${style.lineHeight / 16}rem`);
+      if (style.letterSpacingPct) expect(body, cls).toContain(`letter-spacing: ${style.letterSpacingPct / 100}em`);
+    }
+  });
+
   it('defines every colour token in light and in dark, and nothing the Tailwind list misses', () => {
     for (const name of AGORA_COLOR_TOKENS) {
       expect(light[`--ag-${name}`], `light --ag-${name}`).toBeTruthy();
@@ -138,7 +174,7 @@ describe('Agora design tokens', () => {
       '--foreground': 'text-primary',
       '--card': 'surface-raised',
       '--popover': 'surface-raised',
-      '--primary': 'action-default',
+      '--primary': 'surface-inverse',
       '--accent': 'action-default',
       '--secondary': 'surface-subtle',
       '--muted': 'surface-subtle',

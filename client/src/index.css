@@ -59,6 +59,10 @@
     --font-heading: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-ui:      system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-data:    "IBM Plex Mono", Menlo, Consolas, monospace;
+    /* Labels and chips, numbers and codes: the UI and data faces unless a
+       theme has its own (Agora: Sofia Sans Condensed / Extra Condensed). */
+    --font-label:   var(--font-ui);
+    --font-number:  var(--font-data);
     --display-weight: 650;
     --heading-weight: 600;
     /* ── Space (4px base) ── */
@@ -458,6 +462,8 @@
     --font-display: var(--ag-font-semi);
     --font-heading: var(--ag-font-semi);
     --font-ui:      var(--ag-font-body);
+    --font-label:   var(--ag-font-cond);
+    --font-number:  var(--ag-font-xcond);
     --display-weight: 700;
     --heading-weight: 600;
     --radius: 0.5rem;                    /* 8px: lg 8, md 6, sm 4, xl 12 —
@@ -502,7 +508,8 @@
     --card-foreground: 0 0% 9%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 9%;
-    --primary: 0 0% 20%;                 /* action/default  #333333 */
+    --primary: 0 0% 9%;                  /* surface/inverse #171717 — the v4
+                                            Κύριο button */
     --primary-foreground: 0 0% 98%;      /* text/inverse    #FAFAFA */
     --accent: 0 0% 20%;
     --accent-foreground: 0 0% 98%;
@@ -604,8 +611,8 @@
     --card-foreground: 0 0% 91%;
     --popover: 0 0% 14.1%;
     --popover-foreground: 0 0% 91%;
-    --primary: 0 0% 91%;                 /* action/default  #E8E8E8 */
-    --primary-foreground: 0 0% 9%;       /* #171717, as vote/on-solid */
+    --primary: 0 0% 7.5%;                /* surface/inverse #131313 */
+    --primary-foreground: 0 0% 92.2%;    /* text/inverse    #EBEBEB */
     --accent: 0 0% 91%;
     --accent-foreground: 0 0% 9%;
     --secondary: 0 0% 20%;               /* surface/subtle  #333333 */

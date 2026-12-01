@@ -27,6 +27,10 @@ export default {
         semi: ["var(--ag-font-semi)"],
         cond: ["var(--ag-font-cond)"],
         xcond: ["var(--ag-font-xcond)"],
+        /* The same four roles, following the theme (Agora: the Sofia widths). */
+        title: ["var(--font-heading)"],
+        label: ["var(--font-label)"],
+        number: ["var(--font-number)"],
       },
       // Every radius in the app derives from the one token, so the whole
       // interface rounds or squares together and nothing is left behind at an

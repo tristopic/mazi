@@ -42,7 +42,7 @@ const PHASE_ACCENT: Record<string, { ring: string; bg: string; border: string; t
   review:             { ring: 'ring-ag-zone-talk-border',           bg: 'bg-ag-zone-talk-background',       border: 'border-ag-zone-talk-foreground',       text: 'text-ag-zone-talk-foreground' },
   author_review:      { ring: 'ring-ag-zone-talk-border',           bg: 'bg-ag-zone-talk-background',       border: 'border-ag-zone-talk-foreground',       text: 'text-ag-zone-talk-foreground' },
   community_signal:   { ring: 'ring-ag-status-pending-background',  bg: 'bg-ag-status-pending-background',  border: 'border-ag-status-pending-foreground',  text: 'text-ag-status-pending-foreground' },
-  sortition_synthesis:{ ring: 'ring-ag-tag-governance-background',  bg: 'bg-ag-tag-governance-background',  border: 'border-ag-tag-governance-foreground',  text: 'text-ag-tag-governance-foreground' },
+  sortition_synthesis:{ ring: 'ring-ag-tag-governance-bg',  bg: 'bg-ag-tag-governance-bg',  border: 'border-ag-tag-governance-fg',  text: 'text-ag-tag-governance-fg' },
   voting:             { ring: 'ring-ag-zone-proposal-border',       bg: 'bg-ag-zone-proposal-background',   border: 'border-ag-vote-solid',                 text: 'text-ag-zone-proposal-foreground' },
   decided:            { ring: 'ring-ag-status-success-background',  bg: 'bg-ag-status-success-background',  border: 'border-ag-status-success-foreground',  text: 'text-ag-status-success-foreground' },
 };

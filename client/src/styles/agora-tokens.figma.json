@@ -1,0 +1,1044 @@
+{
+ "$schema": "agora-tokens/1",
+ "source": "Figma · Agora Design System - Native · exported 2026-12-01",
+ "rules": [
+  "Uniform grey: every neutral has R=G=B",
+  "One colour, one meaning",
+  "Sofia Sans in 4 widths",
+  "4-pt spacing; legacy values only for old components",
+  "Touch 44px on mobile; visible focus",
+  "Contrast >= 4.5:1 in both themes"
+ ],
+ "light": {
+  "surface/canvas": {
+   "hex": "#F5F5F5",
+   "primitive": "gray/f5"
+  },
+  "surface/raised": {
+   "hex": "#FFFFFF",
+   "primitive": "gray/ff"
+  },
+  "surface/subtle": {
+   "hex": "#EBEBEB",
+   "primitive": "gray/eb"
+  },
+  "border/default": {
+   "hex": "#D6D6D6",
+   "primitive": "gray/d6"
+  },
+  "text/primary": {
+   "hex": "#171717",
+   "primitive": "gray/17"
+  },
+  "text/secondary": {
+   "hex": "#616161",
+   "primitive": "gray/61"
+  },
+  "surface/inverse": {
+   "hex": "#171717",
+   "primitive": "gray/17"
+  },
+  "surface/inverse-raised": {
+   "hex": "#2B2B2B",
+   "primitive": "gray/2b"
+  },
+  "border/inverse": {
+   "hex": "#484848",
+   "primitive": "gray/48"
+  },
+  "text/inverse": {
+   "hex": "#FAFAFA",
+   "primitive": "gray/fa"
+  },
+  "text/inverse-muted": {
+   "hex": "#B8B8B8",
+   "primitive": "gray/b8"
+  },
+  "icon/inverse": {
+   "hex": "#FFFFFF",
+   "primitive": "gray/ff"
+  },
+  "action/default": {
+   "hex": "#333333",
+   "primitive": "gray/33"
+  },
+  "state/selected-background": {
+   "hex": "#E8E8E8",
+   "primitive": "gray/e8"
+  },
+  "status/information-foreground": {
+   "hex": "#1D4ED8",
+   "primitive": "color/1d4ed8"
+  },
+  "status/information-background": {
+   "hex": "#DBEAFE",
+   "primitive": "color/dbeafe"
+  },
+  "status/error-foreground": {
+   "hex": "#B91C1C",
+   "primitive": "color/b91c1c"
+  },
+  "status/error-background": {
+   "hex": "#FEE2E2",
+   "primitive": "color/fee2e2"
+  },
+  "status/pending-foreground": {
+   "hex": "#92400E",
+   "primitive": "color/92400e"
+  },
+  "status/pending-background": {
+   "hex": "#FEF3C7",
+   "primitive": "color/fef3c7"
+  },
+  "tag/phase-bg": {
+   "hex": "#DBEAFE",
+   "primitive": "color/dbeafe"
+  },
+  "tag/phase-fg": {
+   "hex": "#1D4ED8",
+   "primitive": "color/1d4ed8"
+  },
+  "tag/kind-bg": {
+   "hex": "#EDE9FE",
+   "primitive": "color/ede9fe"
+  },
+  "tag/kind-fg": {
+   "hex": "#6D28D9",
+   "primitive": "color/6d28d9"
+  },
+  "tag/governance-bg": {
+   "hex": "#CCFBF1",
+   "primitive": "color/ccfbf1"
+  },
+  "tag/governance-fg": {
+   "hex": "#0F766E",
+   "primitive": "color/0f766e"
+  },
+  "tag/relationship-bg": {
+   "hex": "#FEF9C3",
+   "primitive": "color/fef9c3"
+  },
+  "tag/relationship-fg": {
+   "hex": "#854D0E",
+   "primitive": "color/854d0e"
+  },
+  "tag/success-bg": {
+   "hex": "#DCFCE7",
+   "primitive": "color/dcfce7"
+  },
+  "tag/success-fg": {
+   "hex": "#166534",
+   "primitive": "color/166534"
+  },
+  "tag/warning-bg": {
+   "hex": "#FFE6D5",
+   "primitive": "color/ffe6d5"
+  },
+  "tag/warning-fg": {
+   "hex": "#B9380B",
+   "primitive": "color/b9380b"
+  },
+  "tag/error-bg": {
+   "hex": "#FEE2E2",
+   "primitive": "color/fee2e2"
+  },
+  "tag/error-fg": {
+   "hex": "#B91C1C",
+   "primitive": "color/b91c1c"
+  },
+  "tag/privacy-bg": {
+   "hex": "#EEEEEE",
+   "primitive": "gray/ee"
+  },
+  "tag/privacy-fg": {
+   "hex": "#515151",
+   "primitive": "gray/51"
+  },
+  "status/success-foreground": {
+   "hex": "#166534",
+   "primitive": "color/166534"
+  },
+  "status/success-background": {
+   "hex": "#DCFCE7",
+   "primitive": "color/dcfce7"
+  },
+  "status/warning-foreground": {
+   "hex": "#B9380B",
+   "primitive": "color/b9380b"
+  },
+  "status/warning-background": {
+   "hex": "#FFE6D5",
+   "primitive": "color/ffe6d5"
+  },
+  "surface/hover": {
+   "hex": "#F5F5F5",
+   "primitive": "gray/f5",
+   "note": "Hover πάνω σε γραμμές και κουμπιά"
+  },
+  "border/strong": {
+   "hex": "#C9C9C9",
+   "primitive": "gray/c9",
+   "note": "Έντονο περίγραμμα: επιλεγμένη παράγραφος, πεδία"
+  },
+  "text/tertiary": {
+   "hex": "#646464",
+   "primitive": "gray/64",
+   "note": "Τρίτο επίπεδο κειμένου: μετρητές, βοηθητικά"
+  },
+  "overlay/scrim": {
+   "hex": "#000000",
+   "primitive": "gray/00",
+   "note": "Σκίαση πίσω από παράθυρα· διαφάνεια 45% (σκοτεινό 60%) στο layer"
+  },
+  "state/lock-foreground": {
+   "hex": "#3F3F3F",
+   "primitive": "gray/3f",
+   "note": "Κλειδωμένη φάση / κείμενο"
+  },
+  "state/lock-background": {
+   "hex": "#E5E5E5",
+   "primitive": "gray/e5",
+   "note": "Κλειδωμένη φάση / κείμενο"
+  },
+  "zone/talk-foreground": {
+   "hex": "#805310",
+   "primitive": "color/805310",
+   "note": "Συζήτηση: σχόλια, ερωτήσεις, γνώμες. Δεν αλλάζει το κείμενο"
+  },
+  "zone/talk-background": {
+   "hex": "#FFF1DC",
+   "primitive": "color/fff1dc",
+   "note": "Συζήτηση: φόντο ζώνης"
+  },
+  "zone/talk-border": {
+   "hex": "#E5D3B8",
+   "primitive": "color/e5d3b8",
+   "note": "Συζήτηση: γραμμή ζώνης"
+  },
+  "zone/proposal-foreground": {
+   "hex": "#29479A",
+   "primitive": "color/29479a",
+   "note": "Πρόταση: αλλαγές στο κείμενο"
+  },
+  "zone/proposal-background": {
+   "hex": "#EAF0FF",
+   "primitive": "color/eaf0ff",
+   "note": "Πρόταση: φόντο ζώνης"
+  },
+  "zone/proposal-border": {
+   "hex": "#C5D3E6",
+   "primitive": "color/c5d3e6",
+   "note": "Πρόταση: γραμμή ζώνης"
+  },
+  "vote/solid": {
+   "hex": "#29479A",
+   "primitive": "color/29479a",
+   "note": "Ψηφοφορία: συμπαγές κουμπί"
+  },
+  "vote/on-solid": {
+   "hex": "#FFFFFF",
+   "primitive": "gray/ff",
+   "note": "Κείμενο πάνω στο κουμπί ψηφοφορίας"
+  },
+  "kind/improvement-foreground": {
+   "hex": "#1D4ED8",
+   "primitive": "color/1d4ed8",
+   "note": "Βελτίωση (αλλαγή στο κείμενο)"
+  },
+  "kind/improvement-background": {
+   "hex": "#DBEAFE",
+   "primitive": "color/dbeafe",
+   "note": "Βελτίωση"
+  },
+  "kind/objection-foreground": {
+   "hex": "#B91C1C",
+   "primitive": "color/b91c1c",
+   "note": "Ένσταση"
+  },
+  "kind/objection-background": {
+   "hex": "#FEE2E2",
+   "primitive": "color/fee2e2",
+   "note": "Ένσταση"
+  },
+  "kind/question-foreground": {
+   "hex": "#6D28D9",
+   "primitive": "color/6d28d9",
+   "note": "Ερώτηση"
+  },
+  "kind/question-background": {
+   "hex": "#EDE9FE",
+   "primitive": "color/ede9fe",
+   "note": "Ερώτηση"
+  },
+  "kind/source-foreground": {
+   "hex": "#0F766E",
+   "primitive": "color/0f766e",
+   "note": "Πηγή"
+  },
+  "kind/source-background": {
+   "hex": "#CCFBF1",
+   "primitive": "color/ccfbf1",
+   "note": "Πηγή"
+  },
+  "ai/foreground": {
+   "hex": "#B0216F",
+   "primitive": "color/b0216f",
+   "note": "Περιεχόμενο με βοήθεια AI (opt-in)"
+  },
+  "ai/background": {
+   "hex": "#FBE6F1",
+   "primitive": "color/fbe6f1",
+   "note": "Περιεχόμενο με βοήθεια AI"
+  }
+ },
+ "dark": {
+  "surface/canvas": {
+   "hex": "#1B1B1B",
+   "primitive": "gray/1b"
+  },
+  "surface/raised": {
+   "hex": "#242424",
+   "primitive": "gray/24"
+  },
+  "surface/subtle": {
+   "hex": "#333333",
+   "primitive": "gray/33"
+  },
+  "border/default": {
+   "hex": "#383838",
+   "primitive": "gray/38"
+  },
+  "text/primary": {
+   "hex": "#E8E8E8",
+   "primitive": "gray/e8"
+  },
+  "text/secondary": {
+   "hex": "#AEAEAE",
+   "primitive": "gray/ae"
+  },
+  "surface/inverse": {
+   "hex": "#131313",
+   "primitive": "gray/13"
+  },
+  "surface/inverse-raised": {
+   "hex": "#2B2B2B",
+   "primitive": "gray/2b"
+  },
+  "border/inverse": {
+   "hex": "#333333",
+   "primitive": "gray/33"
+  },
+  "text/inverse": {
+   "hex": "#EBEBEB",
+   "primitive": "gray/eb"
+  },
+  "text/inverse-muted": {
+   "hex": "#A4A4A4",
+   "primitive": "gray/a4"
+  },
+  "icon/inverse": {
+   "hex": "#FFFFFF",
+   "primitive": "gray/ff"
+  },
+  "action/default": {
+   "hex": "#E8E8E8",
+   "primitive": "gray/e8"
+  },
+  "state/selected-background": {
+   "hex": "#333333",
+   "primitive": "gray/33"
+  },
+  "status/information-foreground": {
+   "hex": "#6CBBFF",
+   "primitive": "color/6cbbff"
+  },
+  "status/information-background": {
+   "hex": "#16283D",
+   "primitive": "color/16283d"
+  },
+  "status/error-foreground": {
+   "hex": "#FF9A8A",
+   "primitive": "color/ff9a8a"
+  },
+  "status/error-background": {
+   "hex": "#4A201C",
+   "primitive": "color/4a201c"
+  },
+  "status/pending-foreground": {
+   "hex": "#F2C94C",
+   "primitive": "color/f2c94c"
+  },
+  "status/pending-background": {
+   "hex": "#3A2E0E",
+   "primitive": "color/3a2e0e"
+  },
+  "status/success-foreground": {
+   "hex": "#8BE3AE",
+   "primitive": "color/8be3ae"
+  },
+  "status/success-background": {
+   "hex": "#173B29",
+   "primitive": "color/173b29"
+  },
+  "status/warning-foreground": {
+   "hex": "#DC9C85",
+   "primitive": "color/dc9c85"
+  },
+  "status/warning-background": {
+   "hex": "#3D2117",
+   "primitive": "color/3d2117"
+  },
+  "tag/phase-bg": {
+   "hex": "#16283D",
+   "primitive": "color/16283d"
+  },
+  "tag/phase-fg": {
+   "hex": "#6CBBFF",
+   "primitive": "color/6cbbff"
+  },
+  "tag/kind-bg": {
+   "hex": "#2F2445",
+   "primitive": "color/2f2445"
+  },
+  "tag/kind-fg": {
+   "hex": "#D3A6FF",
+   "primitive": "color/d3a6ff"
+  },
+  "tag/governance-bg": {
+   "hex": "#123532",
+   "primitive": "color/123532"
+  },
+  "tag/governance-fg": {
+   "hex": "#5ED1C3",
+   "primitive": "color/5ed1c3"
+  },
+  "tag/relationship-bg": {
+   "hex": "#352717",
+   "primitive": "color/352717"
+  },
+  "tag/relationship-fg": {
+   "hex": "#C8AF93",
+   "primitive": "color/c8af93"
+  },
+  "tag/success-bg": {
+   "hex": "#173B29",
+   "primitive": "color/173b29"
+  },
+  "tag/success-fg": {
+   "hex": "#8BE3AE",
+   "primitive": "color/8be3ae"
+  },
+  "tag/warning-bg": {
+   "hex": "#3D2117",
+   "primitive": "color/3d2117"
+  },
+  "tag/warning-fg": {
+   "hex": "#DC9C85",
+   "primitive": "color/dc9c85"
+  },
+  "tag/error-bg": {
+   "hex": "#4A201C",
+   "primitive": "color/4a201c"
+  },
+  "tag/error-fg": {
+   "hex": "#FF9A8A",
+   "primitive": "color/ff9a8a"
+  },
+  "tag/privacy-bg": {
+   "hex": "#373737",
+   "primitive": "gray/37"
+  },
+  "tag/privacy-fg": {
+   "hex": "#D6D6D6",
+   "primitive": "gray/d6"
+  },
+  "surface/hover": {
+   "hex": "#2B2B2B",
+   "primitive": "gray/2b",
+   "note": "Hover πάνω σε γραμμές και κουμπιά"
+  },
+  "border/strong": {
+   "hex": "#484848",
+   "primitive": "gray/48",
+   "note": "Έντονο περίγραμμα: επιλεγμένη παράγραφος, πεδία"
+  },
+  "text/tertiary": {
+   "hex": "#A0A0A0",
+   "primitive": "gray/a0",
+   "note": "Τρίτο επίπεδο κειμένου: μετρητές, βοηθητικά"
+  },
+  "overlay/scrim": {
+   "hex": "#000000",
+   "primitive": "gray/00",
+   "note": "Σκίαση πίσω από παράθυρα· διαφάνεια 45% (σκοτεινό 60%) στο layer"
+  },
+  "state/lock-foreground": {
+   "hex": "#D6D6D6",
+   "primitive": "gray/d6",
+   "note": "Κλειδωμένη φάση / κείμενο"
+  },
+  "state/lock-background": {
+   "hex": "#373737",
+   "primitive": "gray/37",
+   "note": "Κλειδωμένη φάση / κείμενο"
+  },
+  "zone/talk-foreground": {
+   "hex": "#E2B474",
+   "primitive": "color/e2b474",
+   "note": "Συζήτηση: σχόλια, ερωτήσεις, γνώμες. Δεν αλλάζει το κείμενο"
+  },
+  "zone/talk-background": {
+   "hex": "#2B241A",
+   "primitive": "color/2b241a",
+   "note": "Συζήτηση: φόντο ζώνης"
+  },
+  "zone/talk-border": {
+   "hex": "#4A3C27",
+   "primitive": "color/4a3c27",
+   "note": "Συζήτηση: γραμμή ζώνης"
+  },
+  "zone/proposal-foreground": {
+   "hex": "#AFC4E3",
+   "primitive": "color/afc4e3",
+   "note": "Πρόταση: αλλαγές στο κείμενο"
+  },
+  "zone/proposal-background": {
+   "hex": "#1D2A3B",
+   "primitive": "color/1d2a3b",
+   "note": "Πρόταση: φόντο ζώνης"
+  },
+  "zone/proposal-border": {
+   "hex": "#34465F",
+   "primitive": "color/34465f",
+   "note": "Πρόταση: γραμμή ζώνης"
+  },
+  "vote/solid": {
+   "hex": "#AFC4E3",
+   "primitive": "color/afc4e3",
+   "note": "Ψηφοφορία: συμπαγές κουμπί"
+  },
+  "vote/on-solid": {
+   "hex": "#171717",
+   "primitive": "gray/17",
+   "note": "Κείμενο πάνω στο κουμπί ψηφοφορίας"
+  },
+  "kind/improvement-foreground": {
+   "hex": "#6CBBFF",
+   "primitive": "color/6cbbff",
+   "note": "Βελτίωση (αλλαγή στο κείμενο)"
+  },
+  "kind/improvement-background": {
+   "hex": "#16283D",
+   "primitive": "color/16283d",
+   "note": "Βελτίωση"
+  },
+  "kind/objection-foreground": {
+   "hex": "#FF9A8A",
+   "primitive": "color/ff9a8a",
+   "note": "Ένσταση"
+  },
+  "kind/objection-background": {
+   "hex": "#4A201C",
+   "primitive": "color/4a201c",
+   "note": "Ένσταση"
+  },
+  "kind/question-foreground": {
+   "hex": "#D3A6FF",
+   "primitive": "color/d3a6ff",
+   "note": "Ερώτηση"
+  },
+  "kind/question-background": {
+   "hex": "#2F2445",
+   "primitive": "color/2f2445",
+   "note": "Ερώτηση"
+  },
+  "kind/source-foreground": {
+   "hex": "#5ED1C3",
+   "primitive": "color/5ed1c3",
+   "note": "Πηγή"
+  },
+  "kind/source-background": {
+   "hex": "#123532",
+   "primitive": "color/123532",
+   "note": "Πηγή"
+  },
+  "ai/foreground": {
+   "hex": "#F79BD8",
+   "primitive": "color/f79bd8",
+   "note": "Περιεχόμενο με βοήθεια AI (opt-in)"
+  },
+  "ai/background": {
+   "hex": "#3A2034",
+   "primitive": "color/3a2034",
+   "note": "Περιεχόμενο με βοήθεια AI"
+  }
+ },
+ "dimensions": {
+  "space/2": {
+   "value": 2,
+   "legacy": false
+  },
+  "space/3": {
+   "value": 3,
+   "legacy": true
+  },
+  "space/4": {
+   "value": 4,
+   "legacy": false
+  },
+  "space/5": {
+   "value": 5,
+   "legacy": true
+  },
+  "space/6": {
+   "value": 6,
+   "legacy": false
+  },
+  "space/8": {
+   "value": 8,
+   "legacy": false
+  },
+  "space/9": {
+   "value": 9,
+   "legacy": true
+  },
+  "space/10": {
+   "value": 10,
+   "legacy": true
+  },
+  "space/12": {
+   "value": 12,
+   "legacy": false
+  },
+  "space/14": {
+   "value": 14,
+   "legacy": true
+  },
+  "space/15": {
+   "value": 15,
+   "legacy": true
+  },
+  "space/16": {
+   "value": 16,
+   "legacy": false
+  },
+  "space/17": {
+   "value": 17,
+   "legacy": true
+  },
+  "space/18": {
+   "value": 18,
+   "legacy": true
+  },
+  "space/20": {
+   "value": 20,
+   "legacy": false
+  },
+  "space/22": {
+   "value": 22,
+   "legacy": true
+  },
+  "space/24": {
+   "value": 24,
+   "legacy": false
+  },
+  "space/28": {
+   "value": 28,
+   "legacy": true
+  },
+  "space/32": {
+   "value": 32,
+   "legacy": false
+  },
+  "radius/2": {
+   "value": 2,
+   "legacy": false
+  },
+  "radius/3": {
+   "value": 3,
+   "legacy": true
+  },
+  "radius/4": {
+   "value": 4,
+   "legacy": false
+  },
+  "radius/6": {
+   "value": 6,
+   "legacy": false
+  },
+  "radius/7": {
+   "value": 7,
+   "legacy": true
+  },
+  "radius/8": {
+   "value": 8,
+   "legacy": false
+  },
+  "radius/9": {
+   "value": 9,
+   "legacy": true
+  },
+  "radius/10": {
+   "value": 10,
+   "legacy": true
+  },
+  "radius/11": {
+   "value": 11,
+   "legacy": true
+  },
+  "radius/12": {
+   "value": 12,
+   "legacy": false
+  },
+  "radius/13": {
+   "value": 13,
+   "legacy": true
+  },
+  "radius/14": {
+   "value": 14,
+   "legacy": true
+  },
+  "radius/15": {
+   "value": 15,
+   "legacy": true
+  },
+  "radius/16": {
+   "value": 16,
+   "legacy": false
+  },
+  "radius/17": {
+   "value": 17,
+   "legacy": true
+  },
+  "radius/18": {
+   "value": 18,
+   "legacy": true
+  },
+  "radius/19": {
+   "value": 19,
+   "legacy": true
+  },
+  "radius/20": {
+   "value": 20,
+   "legacy": true
+  },
+  "radius/21": {
+   "value": 21,
+   "legacy": true
+  },
+  "radius/22": {
+   "value": 22,
+   "legacy": true
+  },
+  "radius/24": {
+   "value": 24,
+   "legacy": true
+  },
+  "space/40": {
+   "value": 40,
+   "legacy": false
+  },
+  "space/48": {
+   "value": 48,
+   "legacy": false
+  },
+  "space/64": {
+   "value": 64,
+   "legacy": false
+  },
+  "radius/full": {
+   "value": 999,
+   "legacy": false
+  }
+ },
+ "textStyles": [
+  {
+   "name": "reading/paragraph",
+   "family": "Sofia Sans",
+   "style": "Regular",
+   "size": 18,
+   "lineHeight": 28,
+   "letterSpacingPct": 0,
+   "note": "Κείμενο προς διαβούλευση (παράγραφος)"
+  },
+  {
+   "name": "reading/comment",
+   "family": "Sofia Sans",
+   "style": "Regular",
+   "size": 15,
+   "lineHeight": 22,
+   "letterSpacingPct": 0,
+   "note": "Σχόλιο, γνώμη, απάντηση"
+  },
+  {
+   "name": "reading/definition",
+   "family": "Sofia Sans",
+   "style": "Regular",
+   "size": 15,
+   "lineHeight": 22,
+   "letterSpacingPct": 0,
+   "note": "Ορισμός στο Λεξικό"
+  },
+  {
+   "name": "reading/notice",
+   "family": "Sofia Sans",
+   "style": "Medium",
+   "size": 14,
+   "lineHeight": 20,
+   "letterSpacingPct": 0,
+   "note": "Ειδοποίηση φάσης, κλείδωμα"
+  },
+  {
+   "name": "reading/help",
+   "family": "Sofia Sans",
+   "style": "Regular",
+   "size": 13,
+   "lineHeight": 18,
+   "letterSpacingPct": 0,
+   "note": "Βοηθητικό κείμενο"
+  },
+  {
+   "name": "title/page",
+   "family": "Sofia Sans Semi Condensed",
+   "style": "Bold",
+   "size": 19,
+   "lineHeight": 23,
+   "letterSpacingPct": 0,
+   "note": "Τίτλος διαβούλευσης στη μπάρα (κινητό 17/21)"
+  },
+  {
+   "name": "title/section",
+   "family": "Sofia Sans Semi Condensed",
+   "style": "Bold",
+   "size": 23,
+   "lineHeight": 28,
+   "letterSpacingPct": 0,
+   "note": "Τίτλος άρθρου στο Κείμενο"
+  },
+  {
+   "name": "title/panel",
+   "family": "Sofia Sans Semi Condensed",
+   "style": "Bold",
+   "size": 18,
+   "lineHeight": 23,
+   "letterSpacingPct": 0,
+   "note": "Τίτλος πάνελ / λεπτομέρειας"
+  },
+  {
+   "name": "title/card",
+   "family": "Sofia Sans Semi Condensed",
+   "style": "SemiBold",
+   "size": 16,
+   "lineHeight": 20,
+   "letterSpacingPct": 0,
+   "note": "Τίτλος κάρτας"
+  },
+  {
+   "name": "title/zone-tab",
+   "family": "Sofia Sans Semi Condensed",
+   "style": "Bold",
+   "size": 15,
+   "lineHeight": 20,
+   "letterSpacingPct": 0,
+   "note": "Καρτέλες Πρόταση / Συζήτηση"
+  },
+  {
+   "name": "title/author",
+   "family": "Sofia Sans Semi Condensed",
+   "style": "SemiBold",
+   "size": 14,
+   "lineHeight": 18,
+   "letterSpacingPct": 0,
+   "note": "Όνομα συντάκτη σχολίου"
+  },
+  {
+   "name": "title/term",
+   "family": "Sofia Sans Semi Condensed",
+   "style": "Bold",
+   "size": 17,
+   "lineHeight": 22,
+   "letterSpacingPct": 0,
+   "note": "Όρος Λεξικού"
+  },
+  {
+   "name": "title/button",
+   "family": "Sofia Sans Semi Condensed",
+   "style": "SemiBold",
+   "size": 14,
+   "lineHeight": 20,
+   "letterSpacingPct": 0,
+   "note": "Κουμπί"
+  },
+  {
+   "name": "label/default",
+   "family": "Sofia Sans Condensed",
+   "style": "SemiBold",
+   "size": 13,
+   "lineHeight": 16,
+   "letterSpacingPct": 0,
+   "note": "Ετικέτα πεδίου / ενότητας"
+  },
+  {
+   "name": "label/meta",
+   "family": "Sofia Sans Condensed",
+   "style": "Medium",
+   "size": 13,
+   "lineHeight": 17,
+   "letterSpacingPct": 0,
+   "note": "Μεταδεδομένα: ημερομηνίες, συντάκτες"
+  },
+  {
+   "name": "label/chip",
+   "family": "Sofia Sans Condensed",
+   "style": "SemiBold",
+   "size": 12,
+   "lineHeight": 16,
+   "letterSpacingPct": 0,
+   "note": "Τσιπ τύπου (Βελτίωση, Ένσταση…)"
+  },
+  {
+   "name": "label/caption",
+   "family": "Sofia Sans Condensed",
+   "style": "Bold",
+   "size": 12,
+   "lineHeight": 14,
+   "letterSpacingPct": 3,
+   "note": "Λεζάντα ζώνης στην Κονσόλα"
+  },
+  {
+   "name": "label/face",
+   "family": "Sofia Sans Condensed",
+   "style": "SemiBold",
+   "size": 11,
+   "lineHeight": 12,
+   "letterSpacingPct": 0,
+   "note": "Λεζάντα κάτω από πρόσωπα γνώμης"
+  },
+  {
+   "name": "label/tab",
+   "family": "Sofia Sans Condensed",
+   "style": "SemiBold",
+   "size": 14,
+   "lineHeight": 20,
+   "letterSpacingPct": 0,
+   "note": "Καρτέλα"
+  },
+  {
+   "name": "label/tab-small",
+   "family": "Sofia Sans Condensed",
+   "style": "SemiBold",
+   "size": 13,
+   "lineHeight": 18,
+   "letterSpacingPct": 0,
+   "note": "Μικρή καρτέλα / segmented"
+  },
+  {
+   "name": "label/console",
+   "family": "Sofia Sans Condensed",
+   "style": "SemiBold",
+   "size": 14,
+   "lineHeight": 16,
+   "letterSpacingPct": 0,
+   "note": "Κουμπί Κονσόλας"
+  },
+  {
+   "name": "label/link",
+   "family": "Sofia Sans Condensed",
+   "style": "SemiBold",
+   "size": 13,
+   "lineHeight": 16,
+   "letterSpacingPct": 0,
+   "note": "Σύνδεσμος-κουμπί"
+  },
+  {
+   "name": "label/crumb",
+   "family": "Sofia Sans Condensed",
+   "style": "Medium",
+   "size": 13,
+   "lineHeight": 16,
+   "letterSpacingPct": 0,
+   "note": "Διαδρομή (breadcrumb)"
+  },
+  {
+   "name": "label/group",
+   "family": "Sofia Sans Condensed",
+   "style": "Bold",
+   "size": 13,
+   "lineHeight": 16,
+   "letterSpacingPct": 2,
+   "note": "Επικεφαλίδα ομάδας λίστας"
+  },
+  {
+   "name": "number/code",
+   "family": "Sofia Sans Extra Condensed",
+   "style": "Bold",
+   "size": 13,
+   "lineHeight": 16,
+   "letterSpacingPct": 2,
+   "note": "Κωδικός: B-024, §3.2"
+  },
+  {
+   "name": "number/paragraph-code",
+   "family": "Sofia Sans Extra Condensed",
+   "style": "Bold",
+   "size": 15,
+   "lineHeight": 28,
+   "letterSpacingPct": 0,
+   "note": "Αριθμός παραγράφου (§3.1)"
+  },
+  {
+   "name": "number/count",
+   "family": "Sofia Sans Extra Condensed",
+   "style": "Bold",
+   "size": 13,
+   "lineHeight": 16,
+   "letterSpacingPct": 0,
+   "note": "Μετρητής"
+  },
+  {
+   "name": "number/gauge",
+   "family": "Sofia Sans Extra Condensed",
+   "style": "Bold",
+   "size": 26,
+   "lineHeight": 26,
+   "letterSpacingPct": 0,
+   "note": "Μεγάλος αριθμός οργάνου"
+  },
+  {
+   "name": "number/kbd",
+   "family": "Sofia Sans Extra Condensed",
+   "style": "Bold",
+   "size": 11,
+   "lineHeight": 11,
+   "letterSpacingPct": 0,
+   "note": "Πλήκτρο συντόμευσης"
+  },
+  {
+   "name": "number/stage",
+   "family": "Sofia Sans Extra Condensed",
+   "style": "Bold",
+   "size": 11,
+   "lineHeight": 11,
+   "letterSpacingPct": 0,
+   "note": "Αριθμός σταδίου"
+  },
+  {
+   "name": "number/deadline",
+   "family": "Sofia Sans Extra Condensed",
+   "style": "Bold",
+   "size": 15,
+   "lineHeight": 16,
+   "letterSpacingPct": 0,
+   "note": "Μέρες ως την προθεσμία"
+  },
+  {
+   "name": "brand/wordmark",
+   "family": "Sofia Sans Extra Condensed",
+   "style": "Bold",
+   "size": 21,
+   "lineHeight": 21,
+   "letterSpacingPct": 2,
+   "note": "Agora X"
+  }
+ ]
+}
