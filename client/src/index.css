@@ -96,6 +96,10 @@
     --ring: 210 85% 29.6%;               /* kyanós */
     --radius: 0.75rem;                   /* 12px — the one radius; every
                                             rounded-* scale derives from it */
+    /* The strong action (primary buttons, the current stage, the top bar):
+       the accent in most themes, surface/inverse in Agora. */
+    --action-strong: var(--kyanos);
+    --on-action-strong: hsl(var(--accent-foreground));
     /* Keyboard focus: the accent, drawn 3px off the edge. */
     --focus-ring: var(--kyanos);
     --focus-offset: 3px;
@@ -497,6 +501,8 @@
     --antip:        var(--ag-zone-proposal-foreground);
     --antip-deep:   var(--ag-zone-proposal-foreground);
     --antip-wash:   var(--ag-zone-proposal-background);
+    --action-strong:    var(--ag-surface-inverse);
+    --on-action-strong: var(--ag-text-inverse);
     /* Focus: 2px of proposal navy, 2px off the edge */
     --focus-ring:   var(--ag-zone-proposal-foreground);
     --focus-offset: 2px;

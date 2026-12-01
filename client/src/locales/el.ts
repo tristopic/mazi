@@ -4,6 +4,7 @@
 import { TranslationDictionary } from '../lib/i18n-types';
 
 import { redesignShellEl } from './redesign-shell';
+import { agoraV4El } from './agora-v4';
 
 import { redesignCommunityEl } from './redesign-community';
 
@@ -2393,6 +2394,7 @@ const el: TranslationDictionary = {
   ...(redesignFeedEl as TranslationDictionary),
   ...(redesignMediaEl as TranslationDictionary),
   ...(redesignPersonalEl as TranslationDictionary),
+  ...(agoraV4El as TranslationDictionary),
 };
 
 export default el;

@@ -3,6 +3,7 @@
  */
 import type { TranslationDictionary } from '../lib/i18n-types';
 import { redesignShellEn } from './redesign-shell';
+import { agoraV4En } from './agora-v4';
 import { redesignCommunityEn } from './redesign-community';
 import { redesignSurveysEn } from './redesign-surveys';
 import { redesignFeedEn } from './redesign-feed';
@@ -2387,6 +2388,7 @@ const en: TranslationDictionary = {
   ...(redesignFeedEn as TranslationDictionary),
   ...(redesignMediaEn as TranslationDictionary),
   ...(redesignPersonalEn as TranslationDictionary),
+  ...(agoraV4En as TranslationDictionary),
 };
 
 export default en;

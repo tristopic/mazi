@@ -54,6 +54,8 @@ export default {
       },
       colors: {
         ag: agoraColors,
+        /* The strong action: the theme accent, or surface/inverse in Agora. */
+        strong: { DEFAULT: "var(--action-strong)", fg: "var(--on-action-strong)" },
         /* ── Mazi named palette (design-system tokens) ── */
         paper: "var(--paper)",
         surface: "var(--surface)",
