@@ -660,6 +660,14 @@
     outline: 2px solid var(--focus-ring);
     outline-offset: var(--focus-offset);
   }
+  /* Agora draws focus as two rings (Figma: Κατάσταση=Εστίαση): 2px of
+     surface/canvas, then 2px of zone/proposal-foreground. The light gap
+     keeps it visible on the dark top bar too. */
+  :root:not([data-accent]) :focus-visible,
+  [data-accent="agora"] :focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--ag-surface-canvas), 0 0 0 4px var(--ag-zone-proposal-foreground);
+  }
 
   img, video { max-width: 100%; }
   [role="dialog"] { overflow-wrap: anywhere; }
@@ -896,40 +904,65 @@
     padding: 4px 0 24px;
     scrollbar-width: thin;
   }
+  /* v4 / Μπάρα κορυφής (Figma 22:7269): the top bar is surface/inverse in
+     every theme. Inside it the theme's ink, line and surface tokens turn
+     inverse, so search, menus' triggers and icons need no variants of
+     their own. Popovers render in a portal and keep the page's colours. */
+  .ag-top-bar {
+    --paper: var(--ag-surface-inverse);
+    --surface: var(--ag-surface-inverse-raised);
+    --sunken: var(--ag-surface-inverse-raised);
+    --line: var(--ag-border-inverse);
+    --line-strong: var(--ag-border-inverse);
+    --ink: var(--ag-text-inverse);
+    --ink-soft: var(--ag-text-inverse-muted);
+    --ink-faint: var(--ag-text-inverse-muted);
+    --kyanos: var(--ag-text-inverse);
+    --kyanos-deep: var(--ag-text-inverse);
+    --kyanos-wash: var(--ag-surface-inverse-raised);
+    background: var(--ag-surface-inverse);
+    color: var(--ag-text-inverse);
+  }
+
+  /* Navigation rows follow v4 / Γραμμή Χάρτη (21:6445): radius 2–4,
+     title/author, hover surface/hover, selected state/selected. */
   .platform-navigation-link {
     display: flex;
     align-items: center;
-    gap: 14px;
-    min-height: 48px;
-    border-radius: 12px;
-    padding: 12px 14px;
+    gap: 10px;
+    min-height: 36px;
+    border-radius: calc(var(--radius) - 4px);
+    padding: 8px 10px;
     color: var(--ink);
-    font-size: 15px;
-    font-weight: 500;
-    line-height: 1.35;
+    font-family: var(--font-heading);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.125rem;
     transition: background var(--t-fast), color var(--t-fast);
   }
   .platform-navigation-link:hover { background: var(--sunken); }
   .platform-navigation-link-active {
     background: var(--kyanos-wash);
-    color: var(--kyanos);
-    font-weight: 650;
+    color: var(--ink);
   }
+  /* The one create action: v4 / Κουμπί, Κύριο. */
   .platform-navigation-create {
     display: flex;
-    min-height: 48px;
+    min-height: 34px;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    margin: 20px 6px 28px;
-    border-radius: 999px;
-    background: var(--kyanos);
-    color: hsl(var(--accent-foreground));
-    padding: 12px;
-    font-size: 14px;
+    gap: 6px;
+    margin: 16px 0 24px;
+    border-radius: calc(var(--radius) - 4px);
+    background: var(--action-strong);
+    color: var(--on-action-strong);
+    padding: 0 14px 0 12px;
+    font-family: var(--font-label);
+    font-size: 0.875rem;
     font-weight: 600;
+    line-height: 1rem;
   }
-  .platform-navigation-create:hover { background: var(--kyanos-deep); }
+  .platform-navigation-create:hover { opacity: 0.9; }
   .platform-navigation-communities {
     border-top: 1px solid var(--line);
     padding-top: 20px;
@@ -945,7 +978,7 @@
   .platform-context { min-width: 0; padding-bottom: 24px; }
   .platform-context-disclosure > summary::-webkit-details-marker { display: none; }
   .platform-bottom-navigation { display: block; }
-  .platform-header [data-testid="search-input"] { height: 44px; border-radius: 999px; }
+  .platform-header [data-testid="search-input"] { height: 34px; }
   .platform-header p { margin-bottom: 0; }
   .platform-navigation p { margin-bottom: 0; }
 
@@ -955,7 +988,7 @@
     .platform-body { grid-template-columns: 64px minmax(0, 1fr); padding-top: 24px; }
     .platform-navigation { display: block; }
     .platform-navigation-label, .platform-navigation-communities { display: none; }
-    .platform-navigation-link { justify-content: center; padding: 12px; }
+    .platform-navigation-link { justify-content: center; padding: 8px; }
     .platform-navigation-create { margin-left: 6px; margin-right: 6px; }
     .platform-community-shortcuts { display: none; }
     .platform-main { padding-top: 4px; }
@@ -964,7 +997,7 @@
   @media (min-width: 1100px) {
     .platform-body { grid-template-columns: 232px minmax(0, 1fr); padding: 28px 24px 40px; gap: 32px; }
     .platform-navigation-label, .platform-navigation-communities { display: block; }
-    .platform-navigation-link { justify-content: flex-start; padding: 12px 14px; }
+    .platform-navigation-link { justify-content: flex-start; padding: 8px 10px; }
   }
   @media (min-width: 1440px) {
     .platform-body-with-context { max-width: 1480px; grid-template-columns: 232px minmax(0, 1fr) 272px; gap: 28px; }

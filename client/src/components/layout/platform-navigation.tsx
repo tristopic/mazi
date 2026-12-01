@@ -53,13 +53,13 @@ export default function PlatformNavigation() {
             return (
               <Link key={item.href} href={item.href} title={item.label} aria-current={item.active ? 'page' : undefined}
                 className={cn('platform-navigation-link', item.active && 'platform-navigation-link-active')}>
-                <Icon className="h-[22px] w-[22px] shrink-0" aria-hidden="true" />
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span className="platform-navigation-label">{item.label}</span>
               </Link>
             );
           })}
           <Link href="/communities?view=discover" title={t('shell.exploreCommunities')} aria-current={exploring ? 'page' : undefined} className={cn("platform-navigation-link text-ink-soft", exploring && "platform-navigation-link-active")}>
-            <Compass className="h-[22px] w-[22px] shrink-0" aria-hidden="true" />
+            <Compass className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span className="platform-navigation-label">{t('shell.exploreCommunities')}</span>
           </Link>
         </nav>
@@ -89,7 +89,7 @@ export default function PlatformNavigation() {
           </>
         )}
         <Link href="/walkthrough" className="platform-navigation-link mt-6 text-ink-faint" title={t('nav.help')}>
-          <HelpCircle className="h-[22px] w-[22px] shrink-0" aria-hidden="true" />
+          <HelpCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
           <span className="platform-navigation-label">{t('nav.help')}</span>
         </Link>
       </div>

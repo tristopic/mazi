@@ -1,6 +1,5 @@
 import { ReactNode } from 'react';
-import { Link } from 'wouter';
-import { ChevronRight, ChevronDown, ArrowLeft } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import Header from '@/components/layout/header';
 import Footer from '@/components/layout/footer';
 import PlatformNavigation, { MyCommunityShortcuts } from '@/components/layout/platform-navigation';
@@ -20,6 +19,12 @@ interface AppShellProps {
   rightRail?: ReactNode;
   /** Public legal/contact channels stay usable without participation consent. */
   requireConsent?: boolean;
+  /**
+   * The v4 workspace (the deliberation page): the page's title and code go
+   * in the top bar, and the content takes the full width, without the left
+   * navigation, so its own columns can.
+   */
+  workspace?: { title: ReactNode; code?: string };
   children: ReactNode;
 }
 
@@ -34,7 +39,7 @@ function RailRegion({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-export default function AppShell({ title, breadcrumb, actions, leftRail, rightRail, requireConsent = true, children }: AppShellProps) {
+export default function AppShell({ title, breadcrumb, actions, leftRail, rightRail, requireConsent = true, workspace, children }: AppShellProps) {
   const { user } = useAuth();
   const { t } = useTranslation();
   useNotificationStream(!!user);
@@ -43,34 +48,19 @@ export default function AppShell({ title, breadcrumb, actions, leftRail, rightRa
   return (
     <div className="platform-shell flex min-h-screen flex-col">
       <a href="#main-content" className="platform-skip-link">{t('shell.skipContent')}</a>
-      <Header compact />
+      <Header compact crumbs={breadcrumb} title={workspace?.title} code={workspace?.code} wide={!!workspace} />
+      {workspace ? (
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">{children}</main>
+      ) : (
       <div className={`platform-body ${hasRails ? 'platform-body-with-context' : ''}`}>
         <PlatformNavigation />
         <div className="platform-content-column min-w-0">
           <MyCommunityShortcuts />
           <main id="main-content" tabIndex={-1} className="platform-main min-w-0 focus:outline-none">
-            {((breadcrumb && breadcrumb.length > 0) || actions) && (
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                {breadcrumb && breadcrumb.length > 0 ? (
-                  <nav aria-label={t('shell.primaryNavigation')} data-testid="appshell-breadcrumb">
-                    <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-faint">
-                      {breadcrumb.map((item, idx) => {
-                        const isLast = idx === breadcrumb.length - 1;
-                        return (
-                          <li key={`${item.label}-${idx}`} className="flex min-w-0 items-center gap-2">
-                            {idx === 0 && <ArrowLeft className="h-4 w-4 shrink-0 text-ink-faint" aria-hidden="true" />}
-                            {item.href && !isLast ? <Link href={item.href} className="text-kyanos hover:underline underline-offset-2">{item.label}</Link> : <span aria-current={isLast ? 'page' : undefined} className="text-ink-soft">{item.label}</span>}
-                            {!isLast && <ChevronRight className="h-3 w-3 text-line-strong" aria-hidden="true" />}
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </nav>
-                ) : <span />}
-                {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-              </div>
+            {actions && (
+              <div className="mb-6 flex flex-wrap items-center justify-end gap-2">{actions}</div>
             )}
-            {title && <h1 className="mb-7 text-3xl font-semibold tracking-tight text-ink sm:text-4xl" data-testid="appshell-title">{title}</h1>}
+            {title && <h1 className="mb-6 ag-title-section text-ink" data-testid="appshell-title">{title}</h1>}
             {children}
           </main>
         </div>
@@ -81,6 +71,7 @@ export default function AppShell({ title, breadcrumb, actions, leftRail, rightRa
           </div>
         )}
       </div>
+      )}
       <Footer />
       {requireConsent && <ConsentInterstitial />}
     </div>
