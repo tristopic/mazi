@@ -1,4 +1,4 @@
-import { boolean, customType, index, integer, jsonb, numeric, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, customType, index, integer, jsonb, numeric, pgTable, primaryKey, serial, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -34,21 +34,22 @@ export const proposalVotes = pgTable("proposal_votes", {
   proposalChainIdx: uniqueIndex('proposal_votes_proposal_id_idx').on(table.proposalId, table.id),
 }));
 
-// Anonymous-voting key store. One RSA keypair per proposal that runs in
-// voting_mode='anonymous'. The private exponent d is AES-256-GCM encrypted
+// Anonymous-voting key store. One RSA keypair per anonymous election: most
+// proposals have one (round 1), a living text has one per ballot. The private exponent d is AES-256-GCM encrypted
 // at rest using a key derived (HKDF-SHA256) from the server-only
 // SIGNING_MASTER_KEY env var, with the proposal id as the HKDF info field.
 export const blindSigKeys = pgTable("blind_sig_keys", {
-  proposalId: integer("proposal_id")
-    .primaryKey()
-    .references(() => proposals.id, { onDelete: "cascade" }),
+  proposalId: integer("proposal_id").notNull().references(() => proposals.id, { onDelete: "cascade" }),
+  round: smallint("round").notNull().default(1),
   publicN: text("public_n").notNull(),
   publicE: text("public_e").notNull(),
   secretDCiphertext: text("secret_d_ciphertext").notNull(),
   secretDIv: text("secret_d_iv").notNull(),
   secretDTag: text("secret_d_tag").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => ({
+  pk: primaryKey({ name: 'blind_sig_keys_pkey', columns: [table.proposalId, table.round] }),
+}));
 
 // Issuance ledger — proves one-blind-sig-per-(member, proposal) without
 // recording the token itself. Operator sees "user X participated in
@@ -57,9 +58,10 @@ export const blindSigIssuance = pgTable("blind_sig_issuance", {
   id: serial("id").primaryKey(),
   proposalId: integer("proposal_id").notNull().references(() => proposals.id, { onDelete: "cascade" }),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  round: smallint("round").notNull().default(1),
   issuedAt: timestamp("issued_at").notNull().defaultNow(),
 }, (table) => ({
-  unique: uniqueIndex('blind_sig_issuance_unique').on(table.proposalId, table.userId),
+  unique: uniqueIndex('blind_sig_issuance_unique').on(table.proposalId, table.round, table.userId),
 }));
 
 export const voteChainAnchors = pgTable("vote_chain_anchors", {

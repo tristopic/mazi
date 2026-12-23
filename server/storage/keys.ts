@@ -2,7 +2,7 @@
  * Key Repository
  *
  * Where the signing keys are kept: one blind-signature key per anonymous
- * vote, and the enrollment key of the polling panel. The private part is
+ * election (a proposal has one, a living text one per ballot, by `round`), and the enrollment key of the polling panel. The private part is
  * stored encrypted; encrypting and decrypting it is the vaults' job
  * (server/utils/blind-sig-vault.ts, server/utils/panel-vault.ts), not this
  * module's. Nothing here ever sees a private key in the clear.
@@ -10,7 +10,7 @@
 
 import { db } from '../db';
 import { blindSigKeys, panelEnrollmentKeys, type BlindSigKey, type PanelEnrollmentKey } from '../../shared/schema';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 export interface SealedKey {
   publicN: string;
@@ -21,10 +21,11 @@ export interface SealedKey {
 }
 
 export class KeyRepository {
-  // ── one key per anonymous vote ─────────────────────────────────────────
+  // ── one key per anonymous election ─────────────────────────────────────
 
-  async getProposalKey(proposalId: number): Promise<BlindSigKey | undefined> {
-    const [row] = await db.select().from(blindSigKeys).where(eq(blindSigKeys.proposalId, proposalId)).limit(1);
+  async getProposalKey(proposalId: number, round = 1): Promise<BlindSigKey | undefined> {
+    const [row] = await db.select().from(blindSigKeys)
+      .where(and(eq(blindSigKeys.proposalId, proposalId), eq(blindSigKeys.round, round))).limit(1);
     return row || undefined;
   }
 
@@ -32,15 +33,16 @@ export class KeyRepository {
    * Store a proposal's key unless it already has one, and return the key that
    * is stored. Two requests arriving together both get the same key back.
    */
-  async putProposalKeyIfAbsent(proposalId: number, key: SealedKey): Promise<BlindSigKey> {
-    await db.insert(blindSigKeys).values({ proposalId, ...key }).onConflictDoNothing();
-    const stored = await this.getProposalKey(proposalId);
+  async putProposalKeyIfAbsent(proposalId: number, key: SealedKey, round = 1): Promise<BlindSigKey> {
+    await db.insert(blindSigKeys).values({ proposalId, round, ...key }).onConflictDoNothing();
+    const stored = await this.getProposalKey(proposalId, round);
     if (!stored) throw new Error('key store: failed to persist the proposal key');
     return stored;
   }
 
-  async replaceProposalKey(proposalId: number, key: SealedKey): Promise<BlindSigKey> {
-    const [row] = await db.update(blindSigKeys).set(key).where(eq(blindSigKeys.proposalId, proposalId)).returning();
+  async replaceProposalKey(proposalId: number, key: SealedKey, round = 1): Promise<BlindSigKey> {
+    const [row] = await db.update(blindSigKeys).set(key)
+      .where(and(eq(blindSigKeys.proposalId, proposalId), eq(blindSigKeys.round, round))).returning();
     if (!row) throw new Error('key store: no proposal key to replace');
     return row;
   }

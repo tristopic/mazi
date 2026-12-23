@@ -19,6 +19,7 @@ import { requireProposalContentAccess } from '../utils/community-visibility';
 import { computeVoteResults } from '../utils/vote-results';
 import { reportRouteError } from '../utils/route-error';
 import { errorText, isUniqueViolation } from '../utils/db-errors';
+import { VotingClosedError } from '../voting/vote-chain';
 
 /**
  * Whether a proposal's ballot takes this choice, or why not. A statute voted
@@ -290,6 +291,10 @@ export function registerProposalVotingRoutes(app: Express): void {
           mode: 'anonymous',
         });
       } catch (err: any) {
+        // The vote ended while this ballot was on its way.
+        if (err instanceof VotingClosedError) {
+          return res.status(409).json({ message: "Proposal is not in the voting phase" });
+        }
         // Postgres unique-violation on (proposal_id, vote_token) → double-spend.
         if (isUniqueViolation(err)) {
           return res.status(409).json({ message: "This token has already been used" });

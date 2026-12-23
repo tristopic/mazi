@@ -320,9 +320,9 @@ export class ProposalRepository {
    * `sign` must not touch the database: it runs while the transaction holds
    * a connection, and waiting for a second one is how the pool ran dry.
    */
-  async issueBlindSignature(proposalId: number, userId: number, sign: () => string | Promise<string>): Promise<string> {
+  async issueBlindSignature(proposalId: number, userId: number, sign: () => string | Promise<string>, round = 1): Promise<string> {
     return db.transaction(async (tx) => {
-      await tx.insert(blindSigIssuance).values({ proposalId, userId });
+      await tx.insert(blindSigIssuance).values({ proposalId, userId, round });
       return sign();
     });
   }
@@ -331,8 +331,8 @@ export class ProposalRepository {
    * Cast an anonymous ballot on the vote connection: a database role that
    * cannot read identity tables when VOTE_DATABASE_URL is set.
    */
-  async castAnonymousBallot(proposalId: number, voteToken: string, choice: string) {
-    return castAnonymousVoteWithChain({ proposalId, voteToken, choice, database: voteDb });
+  async castAnonymousBallot(proposalId: number, voteToken: string, choice: string, options: { replace?: boolean } = {}) {
+    return castAnonymousVoteWithChain({ proposalId, voteToken, choice, replace: options.replace, database: voteDb });
   }
 
   /** Whether a ballot with this row hash is in the proposal's chain. Never the choice. */
@@ -351,6 +351,7 @@ export class ProposalRepository {
       .select({ castAt: proposalVotes.castAt, rowHash: proposalVotes.rowHash })
       .from(proposalVotes)
       .where(and(eq(proposalVotes.proposalId, proposalId), eq(proposalVotes.voteToken, voteToken)))
+      .orderBy(desc(proposalVotes.id))
       .limit(1);
     return row || undefined;
   }

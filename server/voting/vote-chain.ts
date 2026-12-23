@@ -187,14 +187,27 @@ export async function castProposalVoteWithChain(args: {
  * request shape (we deliberately do not capture req.user here).
  *
  * Double-spend is prevented at the DB layer by the
- * proposal_votes_token_unique index (unique on (proposal_id, vote_token)
- * WHERE vote_token IS NOT NULL).
+ * proposal_votes_token_unique index: one row per (proposal_id, vote_token)
+ * that has not been superseded. With `replace`, casting again with the same
+ * token changes the ballot: the earlier row stays in the chain, marked as
+ * superseded, and only the new one counts.
+ *
+ * The proposal's status is read again under the lock, so a ballot that
+ * arrives while the vote is being closed is either counted or refused, never
+ * accepted and left out.
  */
+export class VotingClosedError extends Error {
+  constructor(public readonly proposalId: number) {
+    super(`Proposal ${proposalId} is not in the voting phase`);
+  }
+}
+
 export async function castAnonymousVoteWithChain(args: {
   proposalId: number;
   voteToken: string;
   choice: string;
   weight?: string;
+  replace?: boolean;
   /**
    * Optional database instance. When provided, the vote is cast using
    * this connection — used for B3 DB-grant enforcement (mazi_vote role).
@@ -207,7 +220,8 @@ export async function castAnonymousVoteWithChain(args: {
   const targetDb = args.database ?? db;
 
   return await targetDb.transaction(async (tx: Parameters<Parameters<DrizzleDb['transaction']>[0]>[0]) => {
-    await tx.execute(sql`SELECT id FROM proposals WHERE id = ${proposalId} FOR UPDATE`);
+    const locked = await tx.execute(sql`SELECT status FROM proposals WHERE id = ${proposalId} FOR UPDATE`);
+    if (locked.rows[0]?.status !== 'voting') throw new VotingClosedError(proposalId);
 
     const [prev] = await tx
       .select({ rowHash: proposalVotes.rowHash })
@@ -227,6 +241,14 @@ export async function castAnonymousVoteWithChain(args: {
       castAt,
     });
 
+    // A row can only point at one that exists, so the ballot being replaced
+    // points at itself until the new row has an id.
+    const [replaced] = args.replace
+      ? await tx.update(proposalVotes).set({ supersededById: sql`${proposalVotes.id}` })
+        .where(and(eq(proposalVotes.proposalId, proposalId), eq(proposalVotes.voteToken, voteToken), isNull(proposalVotes.supersededById)))
+        .returning({ id: proposalVotes.id })
+      : [];
+
     const [inserted] = await tx
       .insert(proposalVotes)
       .values({
@@ -241,6 +263,8 @@ export async function castAnonymousVoteWithChain(args: {
         rowHash,
       })
       .returning();
+
+    if (replaced) await tx.update(proposalVotes).set({ supersededById: inserted.id }).where(eq(proposalVotes.id, replaced.id));
 
     return {
       ...inserted,
