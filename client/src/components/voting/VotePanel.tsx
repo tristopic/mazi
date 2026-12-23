@@ -1,3 +1,4 @@
+import { KindChip } from '@/components/agora/primitives';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ReadableText } from '@/components/proposal/ReadableText';
 import { useLocation } from 'wouter';
@@ -475,17 +476,17 @@ export default function VotePanel({
         {/* Mode badge — always visible so the voter sees the privacy property */}
         <div className="flex items-center gap-2 text-xs">
           {isAnonymous ? (
-            <Badge variant="default" className="gap-1 bg-yper hover:bg-yper text-ag-vote-on-solid border-transparent">
-              <ShieldCheck className="w-3 h-3" />
+            <Badge className="bg-yper-wash text-yper">
+              <ShieldCheck />
               {t('vote.anonymousMode') || 'Ανώνυμη / Anonymous'}
             </Badge>
           ) : (
-            <Badge variant="secondary" className="gap-1">
-              <Eye className="w-3 h-3" />
+            <Badge variant="secondary">
+              <Eye />
               {t('vote.pseudonymousMode') || 'Ψευδώνυμη / Pseudonymous'}
             </Badge>
           )}
-          <span className="text-muted-foreground">
+          <span className="ag-label-meta text-ink-soft">
             {isAnonymous
               ? (t('vote.anonymousModeHint') || 'Η ψήφος σας δεν συνδέεται με την ταυτότητά σας — ούτε από τον διαχειριστή. Μία ψήφος, χωρίς δυνατότητα αλλαγής.')
               : (t('vote.pseudonymousModeHint') || 'Η ψήφος σας αποθηκεύεται μαζί με την ταυτότητά σας. Μπορείτε να την αλλάξετε όσο η ψηφοφορία είναι ανοιχτή.')}
@@ -500,13 +501,13 @@ export default function VotePanel({
         )}
 
         {isVoting && (
-          <div className="rounded-md border border-yper/30 bg-yper-wash px-3 py-2 text-xs text-yper">
+          <div className="rounded-sm bg-ag-zone-proposal-background px-3 py-2 ag-reading-help text-ink">
             {tk('vote.phaseHint') || 'Φάση: Ψηφοφορία. Η δεσμευτική ψήφος γίνεται στο τελικό κείμενο. Όταν ο συγγραφέας ή ένας διαχειριστής οριστικοποιήσει την ψηφοφορία, η πρόταση μεταβαίνει στο «Αποφασίστηκε» ή στο «Αρχειοθετήθηκε» (αν δεν καλύφθηκε η απαρτία ή δεν υπήρξε αποφασιστική ψήφος).'}
           </div>
         )}
-        {!canParticipate && isVoting && joinAction && <div className="rounded-xl border border-line bg-surface p-4"><p className="mb-3 text-sm text-ink-soft">{t('proposal.joinToVote')}</p>{joinAction}</div>}
+        {!canParticipate && isVoting && joinAction && <div className="rounded-sm border border-line bg-surface p-3"><p className="mb-2 ag-reading-help text-ink-soft">{t('proposal.joinToVote')}</p>{joinAction}</div>}
         {!user && isVoting && !joinAction && (
-          <div className="p-3 bg-muted rounded text-sm text-muted-foreground">
+          <div className="rounded-sm bg-sunken p-3 ag-reading-help text-ink-soft">
             {t('auth.loginToVote')}
           </div>
         )}
@@ -528,7 +529,7 @@ export default function VotePanel({
         {/* A statute voted article by article and on the whole. */}
         {showVoteButtons && user && !pendingBallot && articleBallot && (
           <div>
-            <div className="text-sm text-muted-foreground mb-3">
+            <div className="mb-2 ag-label-default text-ink">
               {userVoted ? t('vote.changeYourVote') : tk('vote.castYourVote')}
             </div>
             <ArticleBallotForm
@@ -543,7 +544,7 @@ export default function VotePanel({
 
         {showVoteButtons && user && !pendingBallot && !articleBallot && isOptionBallot && ballotOptions && (
           <div>
-            <div className="text-sm text-muted-foreground mb-3">
+            <div className="mb-2 ag-label-default text-ink">
               {userVoted ? t('vote.changeYourVote') : tk('vote.castYourVote')}
             </div>
             <div role="radiogroup" aria-label={tk('vote.panelTitle')} className="space-y-2">
@@ -553,19 +554,18 @@ export default function VotePanel({
                 return (
                   <div
                     key={opt.id}
-                    className={`rounded-md border transition-colors ${
+                    className={`relative overflow-hidden rounded-sm border bg-surface transition-colors ${
                       selected
-                        ? 'border-yper bg-yper-wash'
-                        : isCounter
-                        ? 'border-antip/40 bg-antip-wash/30 hover:border-antip/60'
-                        : 'hover:border-ink-faint'
+                        ? 'border-ag-vote-solid ring-1 ring-ag-vote-solid'
+                        : 'border-line hover:border-line-strong'
                     }`}
                   >
+                    {(selected || isCounter) && <span aria-hidden className={`absolute inset-y-0 left-0 w-[3px] ${selected ? 'bg-ag-vote-solid' : 'bg-antip'}`} />}
                     <button
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      className="flex w-full items-center gap-3 p-3 text-left disabled:opacity-60"
+                      className="flex w-full items-center gap-3 py-2.5 pl-3.5 pr-3 text-left disabled:opacity-60"
                       onClick={() => setSelectedOption(opt.id)}
                       disabled={voting}
                       data-testid={`vote-option-${opt.id}`}
@@ -573,16 +573,14 @@ export default function VotePanel({
                       <span
                         aria-hidden="true"
                         className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                          selected ? 'border-yper' : isCounter ? 'border-antip' : 'border-muted-foreground'
+                          selected ? 'border-ag-vote-solid' : 'border-line-strong'
                         }`}
                       >
-                        {selected && <span className="h-2 w-2 rounded-full bg-yper" />}
+                        {selected && <span className="h-2 w-2 rounded-full bg-ag-vote-solid" />}
                       </span>
-                      <span className="flex-1 text-sm font-medium">{opt.label}</span>
+                      <span className="flex-1 ag-title-card text-ink">{opt.label}</span>
                       {isCounter && (
-                        <Badge className="shrink-0 border border-antip/30 bg-antip-wash text-antip-deep hover:bg-antip-wash">
-                          {t('vote.option_counterBadge') || 'Αντιπρόταση'}
-                        </Badge>
+                        <KindChip kind="proposal" label={t('vote.option_counterBadge') || 'Αντιπρόταση'} />
                       )}
                       {results.userVote === opt.id && (
                         <Badge variant="secondary" className="shrink-0">
@@ -597,10 +595,10 @@ export default function VotePanel({
                           if ((e.currentTarget as HTMLDetailsElement).open) ensureFinalReview();
                         }}
                       >
-                        <summary className="cursor-pointer select-none text-xs text-muted-foreground underline-offset-2 hover:underline">
+                        <summary className="cursor-pointer select-none ag-label-link text-ag-zone-proposal-foreground underline-offset-2 hover:underline">
                           {t('vote.option_fullText') || 'Δείτε το πλήρες κείμενο'}
                         </summary>
-                        <div className="mt-2 max-h-80 overflow-y-auto border-l-2 pl-3 text-sm text-muted-foreground">
+                        <div className="mt-2 max-h-80 overflow-y-auto border-l-2 border-line pl-3 ag-reading-help text-ink-soft">
                           {finalReviewLoading
                             ? t('general.loading')
                             : finalReviewError
@@ -616,7 +614,8 @@ export default function VotePanel({
               })}
             </div>
             <Button
-              className="mt-3 w-full gap-2"
+              variant="vote"
+              className="mt-3 w-full"
               onClick={() => {
                 const choice = selectedOption ?? results.userVote;
                 if (choice) handleCastVote(choice);
@@ -624,7 +623,7 @@ export default function VotePanel({
               disabled={voting || !(selectedOption ?? results.userVote)}
               data-testid="vote-option-confirm"
             >
-              <Vote className="w-4 h-4" />
+              <Vote />
               {voting ? t('general.loading') : t('vote.option_confirm') || 'Επιβεβαίωση ψήφου'}
             </Button>
             {changing && (
@@ -637,7 +636,7 @@ export default function VotePanel({
 
         {showVoteButtons && user && !pendingBallot && !articleBallot && !isOptionBallot && (
           <div>
-            <div className="text-sm text-muted-foreground mb-3">
+            <div className="mb-2 ag-label-default text-ink">
               {userVoted ? t('vote.changeYourVote') : tk('vote.castYourVote')}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -645,28 +644,28 @@ export default function VotePanel({
                 variant={results.userVote === 'yes' ? 'default' : 'outline'}
                 className={
                   results.userVote === 'yes'
-                    ? 'gap-2 bg-yper hover:bg-yper text-ag-vote-on-solid border-transparent'
-                    : 'gap-2 border-yper text-yper hover:bg-yper-wash'
+                    ? 'bg-yper hover:bg-yper text-ag-vote-on-solid border-transparent'
+                    : 'border-yper text-yper hover:bg-yper-wash'
                 }
                 onClick={() => handleCastVote('yes')}
                 disabled={voting}
                 data-testid="vote-button-yes"
               >
-                <ThumbsUp className="w-4 h-4" />
+                <ThumbsUp />
                 {t('proposal.support')}
               </Button>
               <Button
                 variant={results.userVote === 'no' ? 'default' : 'outline'}
                 className={
                   results.userVote === 'no'
-                    ? 'gap-2 bg-kata hover:bg-kata text-ag-vote-on-solid border-transparent'
-                    : 'gap-2 border-kata text-kata hover:bg-kata-wash'
+                    ? 'bg-kata hover:bg-kata text-ag-vote-on-solid border-transparent'
+                    : 'border-kata text-kata hover:bg-kata-wash'
                 }
                 onClick={() => handleCastVote('no')}
                 disabled={voting}
                 data-testid="vote-button-no"
               >
-                <ThumbsDown className="w-4 h-4" />
+                <ThumbsDown />
                 {t('proposal.oppose')}
               </Button>
               <Button
@@ -676,7 +675,7 @@ export default function VotePanel({
                 disabled={voting}
                 data-testid="vote-button-abstain"
               >
-                <MinusCircle className="w-4 h-4" />
+                <MinusCircle />
                 {t('proposal.abstain')}
               </Button>
             </div>
@@ -786,7 +785,7 @@ export default function VotePanel({
 
         {/* Ballot-box fingerprint — copyable, with a link to the public audit. */}
         {box && (
-          <details className="rounded-xl border border-line bg-surface p-4">
+          <details className="rounded-sm border border-line bg-surface px-3 py-2">
             <summary className="min-h-11 cursor-pointer text-sm font-medium text-ink">{t('proposal.verifyVote')}</summary>
           <div className="pt-3 space-y-1.5" data-testid="ballot-box-fingerprint">
             <div className="flex items-center gap-2 text-sm font-medium">

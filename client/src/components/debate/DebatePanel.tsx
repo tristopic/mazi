@@ -9,10 +9,12 @@
  * error.
  */
 
+import { Reply } from 'lucide-react';
+import { initials } from '@/lib/initials';
+import { EmptyState, Notice } from '@/components/agora/primitives';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation } from 'wouter';
 import { ChevronDown, ChevronUp, MessageSquare, ThumbsDown, ThumbsUp } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError } from '@/lib/api';
@@ -141,9 +143,9 @@ export function DebatePanel({ proposalId, proposalStatus, allowParticipation = t
   return (
     <div className="space-y-4" data-testid="debate-panel">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-          <span className="flex items-center gap-1.5 font-medium text-foreground">
-            <MessageSquare className="w-4 h-4" />
+        <div className="flex flex-wrap items-center gap-3 ag-label-meta text-ink-soft">
+          <span className="flex items-center gap-1.5 ag-title-card text-ink">
+            <MessageSquare className="size-4 text-ag-zone-talk-foreground" aria-hidden="true" />
             {t('debate.title')}
           </span>
           <span data-testid="debate-thread-count">
@@ -161,7 +163,7 @@ export function DebatePanel({ proposalId, proposalStatus, allowParticipation = t
         {user ? (
           <div className="flex items-center gap-2">
             {!debateOpen && (
-              <span className="text-xs text-muted-foreground" data-testid="debate-closed-notice">
+              <span className="ag-label-meta text-ink-soft" data-testid="debate-closed-notice">
                 {t('debate.closedNotice')}
               </span>
             )}
@@ -184,9 +186,8 @@ export function DebatePanel({ proposalId, proposalStatus, allowParticipation = t
       </div>
 
       {composerOpen && canParticipate && (
-        <Card>
-          <CardContent className="p-4">
-            <form onSubmit={handleNewThread} className="space-y-3">
+        <div className="rounded-sm border border-ag-zone-talk-border bg-surface p-2.5">
+            <form onSubmit={handleNewThread} className="space-y-2">
               <Textarea
                 value={composerText}
                 onChange={(e) => setComposerText(e.target.value)}
@@ -216,32 +217,19 @@ export function DebatePanel({ proposalId, proposalStatus, allowParticipation = t
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
+        </div>
       )}
 
       {error && (
-        <Card>
-          <CardContent className="p-4 text-sm text-kata" data-testid="debate-error">
-            {error}
-          </CardContent>
-        </Card>
+        <Notice tone="error" data-testid="debate-error">{error}</Notice>
       )}
 
       {loading ? (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            {t('general.loading')}
-          </CardContent>
-        </Card>
+        <p className="ag-reading-help text-ink-soft">{t('general.loading')}</p>
       ) : threads.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground" data-testid="debate-empty">
-            {t('debate.empty')}
-          </CardContent>
-        </Card>
+        <div data-testid="debate-empty"><EmptyState>{t('debate.empty')}</EmptyState></div>
       ) : (
-        <div className="space-y-3" data-testid="debate-thread-list">
+        <div className="divide-y divide-line" data-testid="debate-thread-list">
           {threads.map((thread) => (
             <ThreadCard
               key={thread.id}
@@ -287,115 +275,111 @@ function ThreadCard({ thread, canParticipate, onVote, onReply, depth = 0 }: Thre
 
   const upvotes = thread.upvotes ?? 0;
   const downvotes = thread.downvotes ?? 0;
-  const indentClass = depth > 0 ? 'ml-4 sm:ml-8 border-l-2 pl-4 border-muted' : '';
+  const author = thread.authorName ?? thread.authorUsername ?? t('proposal.userWithId', { id: thread.authorId });
+  // v4 / Σχόλιο: a reply sits on the discussion's brown rail.
+  const indentClass = depth > 0 ? 'ml-4 border-l-2 border-ag-zone-talk-border pl-2.5' : '';
 
   return (
     <div className={indentClass} data-testid={`debate-thread-${thread.id}`}>
-      <Card>
-        <CardContent className="p-4">
-          <div className="flex items-start gap-3">
-            <div className="flex flex-col items-center gap-1 pt-1">
-              <button
-                type="button"
-                disabled={!canParticipate}
-                onClick={() => onVote(thread.id, 'up')}
-                className="text-muted-foreground hover:text-yper disabled:opacity-50 disabled:cursor-not-allowed"
-                data-testid={`debate-upvote-${thread.id}`}
-                aria-label="upvote"
-              >
-                <ThumbsUp className="w-4 h-4" />
-              </button>
-              <span className="text-xs font-medium" data-testid={`debate-score-${thread.id}`}>
-                {upvotes - downvotes}
-              </span>
-              <button
-                type="button"
-                disabled={!canParticipate}
-                onClick={() => onVote(thread.id, 'down')}
-                className="text-muted-foreground hover:text-kata disabled:opacity-50 disabled:cursor-not-allowed"
-                data-testid={`debate-downvote-${thread.id}`}
-                aria-label="downvote"
-              >
-                <ThumbsDown className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-                <span className="font-medium text-foreground">
-                  {thread.authorName ?? thread.authorUsername ?? t('proposal.userWithId', { id: thread.authorId })}
-                </span>
-                <span>·</span>
-                <span>{formatTimestamp(thread.createdAt)}</span>
-                <span>·</span>
-                <span>↑ {upvotes}</span>
-                <span>↓ {downvotes}</span>
-              </div>
-              <p className="text-sm whitespace-pre-wrap mb-2">{thread.content}</p>
-              <div className="flex items-center gap-2">
-                {canParticipate && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setReplyOpen((v) => !v)}
-                    data-testid={`debate-reply-toggle-${thread.id}`}
-                  >
-                    {t('debate.reply')}
-                  </Button>
-                )}
-                {thread.replies.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCollapsed((v) => !v)}
-                    data-testid={`debate-collapse-${thread.id}`}
-                  >
-                    {collapsed ? <ChevronDown className="w-4 h-4 mr-1" /> : <ChevronUp className="w-4 h-4 mr-1" />}
-                    {thread.replies.length}
-                  </Button>
-                )}
-              </div>
+      <div className="flex flex-col gap-1 py-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-sunken ag-label-face text-ink-soft" aria-hidden="true">
+            {initials(author)}
+          </span>
+          <span className="ag-title-author text-ink">{author}</span>
+          <span className="ag-label-meta text-ink-faint">{formatTimestamp(thread.createdAt)}</span>
+        </div>
+        <p className="m-0 whitespace-pre-wrap ag-reading-comment text-ink">{thread.content}</p>
+        <div className="flex flex-wrap items-center gap-0.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={!canParticipate}
+            onClick={() => onVote(thread.id, 'up')}
+            data-testid={`debate-upvote-${thread.id}`}
+            aria-label="upvote"
+          >
+            <ThumbsUp />
+            {upvotes}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={!canParticipate}
+            onClick={() => onVote(thread.id, 'down')}
+            data-testid={`debate-downvote-${thread.id}`}
+            aria-label="downvote"
+          >
+            <ThumbsDown />
+            {downvotes}
+          </Button>
+          <span className="px-1 ag-number-count text-ink-soft" data-testid={`debate-score-${thread.id}`}>
+            {upvotes - downvotes}
+          </span>
+          {canParticipate && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setReplyOpen((v) => !v)}
+              data-testid={`debate-reply-toggle-${thread.id}`}
+            >
+              <Reply />
+              {t('debate.reply')}
+            </Button>
+          )}
+          {thread.replies.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setCollapsed((v) => !v)}
+              data-testid={`debate-collapse-${thread.id}`}
+            >
+              {collapsed ? <ChevronDown /> : <ChevronUp />}
+              {thread.replies.length}
+            </Button>
+          )}
+        </div>
 
-              {replyOpen && canParticipate && (
-                <form onSubmit={submitReply} className="mt-3 space-y-2">
-                  <Textarea
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    placeholder={t('debate.replyPlaceholder')}
-                    rows={3}
-                    data-testid={`debate-reply-input-${thread.id}`}
-                  />
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setReplyOpen(false);
-                        setReplyText('');
-                      }}
-                    >
-                      {t('debate.cancel')}
-                    </Button>
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={submitting || !replyText.trim()}
-                      data-testid={`debate-reply-submit-${thread.id}`}
-                    >
-                      {submitting ? t('general.loading') : t('debate.post')}
-                    </Button>
-                  </div>
-                </form>
-              )}
+        {replyOpen && canParticipate && (
+          <form onSubmit={submitReply} className="mt-1 space-y-2">
+            <Textarea
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              placeholder={t('debate.replyPlaceholder')}
+              rows={3}
+              data-testid={`debate-reply-input-${thread.id}`}
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setReplyOpen(false);
+                  setReplyText('');
+                }}
+              >
+                {t('debate.cancel')}
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={submitting || !replyText.trim()}
+                data-testid={`debate-reply-submit-${thread.id}`}
+              >
+                {submitting ? t('general.loading') : t('debate.post')}
+              </Button>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          </form>
+        )}
+      </div>
 
       {!collapsed && thread.replies.length > 0 && (
-        <div className="mt-2 space-y-2">
+        <div className="space-y-1">
           {thread.replies.map((reply) => (
             <ThreadCard
               key={reply.id}

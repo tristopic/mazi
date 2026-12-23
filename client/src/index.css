@@ -874,6 +874,12 @@
     background: var(--paper);
   }
   .platform-shell-workspace { padding-bottom: 0; }
+  /* On the deliberation page the console and the column switch hold the
+     bottom of the screen; the feedback button waits above them. */
+  body:has(.platform-shell-workspace) .feedback-widget-button { bottom: calc(10.5rem + env(safe-area-inset-bottom, 0px)); }
+  @media (min-width: 1280px) {
+    body:has(.platform-shell-workspace) .feedback-widget-button { bottom: 6.5rem; }
+  }
   .platform-skip-link {
     position: fixed;
     top: 8px;

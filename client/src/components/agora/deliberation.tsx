@@ -194,7 +194,7 @@ export function ConsoleBar({ target, children }: { target?: ReactNode; children:
     >
       <div className="flex flex-wrap items-stretch gap-2 lg:flex-nowrap">
         {target && (
-          <div className="flex min-w-0 shrink-0 items-center gap-2 lg:w-[220px] lg:flex-col lg:items-start lg:justify-center lg:gap-1">
+          <div className="flex min-w-0 items-center gap-2 max-lg:w-full lg:w-[220px] lg:shrink-0 lg:flex-col lg:items-start lg:justify-center lg:gap-1">
             <span className="ag-label-caption uppercase text-ink-soft">{t('v4.console.for')}</span>
             <span className="flex min-w-0 items-center gap-1.5">{target}</span>
           </div>
