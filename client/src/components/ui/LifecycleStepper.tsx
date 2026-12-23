@@ -18,7 +18,7 @@ interface LifecycleStepperProps {
 //   with co-drafting:    Σε συνδιαμόρφωση → Σε ψηφοφορία → Ολοκληρωμένο
 // Internal states map onto the step that contains them, so legacy proposals
 // in author_review/sortition still render. A draft sits before the first.
-type MacroStep = { key: string; labelEl: string; labelEn: string; states: ProposalState[] };
+export type MacroStep = { key: string; labelEl: string; labelEn: string; states: ProposalState[] };
 const CODRAFTING_STEP: MacroStep = {
   key: 'codrafting', labelEl: 'Σε συνδιαμόρφωση', labelEn: 'Co-drafting',
   states: ['review', 'author_review', 'community_signal', 'sortition_synthesis', 'final_review'],
@@ -26,7 +26,7 @@ const CODRAFTING_STEP: MacroStep = {
 const VOTING_STEP: MacroStep = { key: 'vote', labelEl: 'Σε ψηφοφορία', labelEn: 'Voting', states: ['voting'] };
 const COMPLETED_STEP: MacroStep = { key: 'completed', labelEl: 'Ολοκληρωμένο', labelEn: 'Completed', states: ['decided'] };
 
-function macroSteps(track?: string): MacroStep[] {
+export function macroSteps(track?: string): MacroStep[] {
   return track === 'vote'
     ? [VOTING_STEP, COMPLETED_STEP]
     : [CODRAFTING_STEP, VOTING_STEP, COMPLETED_STEP];

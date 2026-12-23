@@ -60,6 +60,10 @@ export default function BottomNav({ user }: BottomNavProps) {
       // Creating is «Νέο», not browsing the votes.
       && !(path === '/proposals' && location.startsWith('/proposals/new')));
 
+  // The deliberation page brings its own bottom bars (console and column
+  // switch), so the navigation steps aside there.
+  if (/^\/proposals\/\d+$/.test(location)) return null;
+
   return (
     <nav
       className="platform-bottom-navigation fixed bottom-0 left-0 right-0 z-40 border-t border-line bg-surface safe-area-inset-bottom"

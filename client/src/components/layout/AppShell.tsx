@@ -46,7 +46,7 @@ export default function AppShell({ title, breadcrumb, actions, leftRail, rightRa
   const hasRails = Boolean(leftRail || rightRail);
 
   return (
-    <div className="platform-shell flex min-h-screen flex-col">
+    <div className={`platform-shell flex min-h-screen flex-col ${workspace ? 'platform-shell-workspace' : ''}`}>
       <a href="#main-content" className="platform-skip-link">{t('shell.skipContent')}</a>
       <Header compact crumbs={breadcrumb} title={workspace?.title} code={workspace?.code} wide={!!workspace} />
       {workspace ? (

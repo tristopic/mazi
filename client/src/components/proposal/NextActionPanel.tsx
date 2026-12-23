@@ -41,17 +41,17 @@ export default function NextActionPanel({ status, proposalId, userIsAuthor, comm
     if (onNavigate) onNavigate(target);
     else document.getElementById(target === 'vote' ? 'proposal-ballot' : 'proposal-participation')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
-  return <section className="mb-6 rounded-2xl border border-kyanos/25 bg-kyanos-wash p-5" data-testid="proposal-next-action">
-    <h2 className="flex items-center gap-2 text-base font-semibold text-kyanos">{icon}{t('workspace.nextAction')}</h2>
-    <p className="mt-2 text-base leading-relaxed text-ink">{helper === helperKey ? t(`workspace.action.${status}`) : helper}</p>
-    {!canParticipate && !closed && communityId ? <div className="mt-4"><p className="mb-3 text-sm text-ink-soft">{t('proposal.joinToParticipate')}</p><CommunityJoinAction communityId={communityId} /></div> : <div className="mt-4 flex flex-wrap gap-2">
-      {status === 'draft' && userIsAuthor && <Button className="min-h-11 rounded-xl" onClick={submitDraft} disabled={submitting || submittingDraft} data-testid="proposal-draft-submit">{(submitting || submittingDraft) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('workspace.action.draftButton')}</Button>}
-      {(status === 'author_review' || (status === 'community_signal' && !collectsOptions)) && userIsAuthor && <Button className="min-h-11 rounded-xl" asChild><Link href={`/proposals/${proposalId}/amendments/review`}>{t('workspace.action.authorReviewButton')}</Link></Button>}
-      {status === 'community_signal' && <Button className="min-h-11 rounded-xl" variant={userIsAuthor && !collectsOptions ? 'outline' : 'default'} onClick={() => navigate(collectsOptions ? 'options' : 'amendments')}>{t(collectsOptions ? 'proposal.viewOptions' : 'proposal.viewAmendments')}</Button>}
-      {status === 'sortition_synthesis' && <Button className="min-h-11 rounded-xl" variant="outline" asChild><Link href={`/proposals/${proposalId}/sortition`}>{t('workspace.action.sortitionSynthesisButton')}</Link></Button>}
-      {status === 'final_review' && <Button className="min-h-11 rounded-xl" onClick={() => navigate('finalReview')}>{t('proposal.reviewFinal')}</Button>}
-      {(status === 'voting' || status === 'decided') && <Button className="min-h-11 rounded-xl" onClick={() => navigate('vote')}>{t(status === 'voting' ? 'proposal.goToVote' : 'proposal.goToResults')}</Button>}
+  return <section className="rounded-sm border border-line bg-surface p-3" data-testid="proposal-next-action">
+    <h2 className="m-0 flex items-center gap-1.5 ag-title-card text-ink [&_svg]:size-[18px] [&_svg]:text-ink-soft">{icon}{t('workspace.nextAction')}</h2>
+    <p className="mb-0 mt-1 ag-reading-notice text-ink">{helper === helperKey ? t(`workspace.action.${status}`) : helper}</p>
+    {!canParticipate && !closed && communityId ? <div className="mt-3"><p className="mb-2 ag-reading-help text-ink-soft">{t('proposal.joinToParticipate')}</p><CommunityJoinAction communityId={communityId} /></div> : <div className="mt-3 flex flex-wrap gap-1.5">
+      {status === 'draft' && userIsAuthor && <Button onClick={submitDraft} disabled={submitting || submittingDraft} data-testid="proposal-draft-submit">{(submitting || submittingDraft) && <Loader2 className="animate-spin" />}{t('workspace.action.draftButton')}</Button>}
+      {(status === 'author_review' || (status === 'community_signal' && !collectsOptions)) && userIsAuthor && <Button asChild><Link href={`/proposals/${proposalId}/amendments/review`}>{t('workspace.action.authorReviewButton')}</Link></Button>}
+      {status === 'community_signal' && <Button variant={userIsAuthor && !collectsOptions ? 'outline' : 'default'} onClick={() => navigate(collectsOptions ? 'options' : 'amendments')}>{t(collectsOptions ? 'proposal.viewOptions' : 'proposal.viewAmendments')}</Button>}
+      {status === 'sortition_synthesis' && <Button variant="outline" asChild><Link href={`/proposals/${proposalId}/sortition`}>{t('workspace.action.sortitionSynthesisButton')}</Link></Button>}
+      {status === 'final_review' && <Button onClick={() => navigate('finalReview')}>{t('proposal.reviewFinal')}</Button>}
+      {(status === 'voting' || status === 'decided') && <Button onClick={() => navigate('vote')}>{t(status === 'voting' ? 'proposal.goToVote' : 'proposal.goToResults')}</Button>}
     </div>}
-    {(submitError || draftSubmitError) && <p className="mt-3 text-sm text-destructive" role="alert">{submitError || draftSubmitError}</p>}
+    {(submitError || draftSubmitError) && <p className="mb-0 mt-2 ag-reading-help text-kata" role="alert">{submitError || draftSubmitError}</p>}
   </section>;
 }
