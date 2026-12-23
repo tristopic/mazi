@@ -11,7 +11,9 @@
 | `client/src/index.css` | το θέμα `agora`: τα tokens του Mazi και του shadcn δείχνουν στα Agora |
 | `tailwind.config.ts` | `ag-*` χρώματα, `rounded-ag-*`, `font-body/semi/cond/xcond` |
 | `shared/theme.ts` | `agora` πρώτο και προεπιλογή· light / dark / system |
-| `tests/integration/agora-design-tokens.test.ts` | ελέγχει τους κανόνες 1 και 6 και ότι τα HSL ταιριάζουν με τα hex |
+| `client/src/styles/agora-tokens.figma.json` | η εξαγωγή του Figma (1/12/2026): 64 χρώματα light/dark, διαστάσεις, 32 στυλ κειμένου |
+| `client/src/components/agora/` | τα v4 components (βλ. παρακάτω) |
+| `tests/integration/agora-design-tokens.test.ts` | κάθε τιμή = Figma, κανόνες 1 και 6, HSL = hex, μία κλάση ανά στυλ |
 
 ## Οι έξι κανόνες
 
@@ -41,7 +43,7 @@
 | text / icon | `text-primary` `text-secondary` `text-tertiary` `text-inverse` `text-inverse-muted` `icon-inverse` |
 | action / state | `action-default` `state-selected-background` `state-lock-foreground` `state-lock-background` `overlay-scrim` |
 | status | `information` `error` `pending` `success` `warning` × `-foreground` / `-background` |
-| tag | `phase` `kind` `governance` `relationship` `success` `warning` `error` `privacy` × `-background` / `-foreground` |
+| tag | `phase` `kind` `governance` `relationship` `success` `warning` `error` `privacy` × `-bg` / `-fg` (όπως στο Figma) |
 | zone | `talk`, `proposal` × `-foreground` / `-background` / `-border` |
 | vote | `vote-solid` `vote-on-solid` |
 | kind | `improvement` `objection` `question` `source` × `-foreground` / `-background` |
@@ -112,3 +114,46 @@
    (π.χ. `--background`), άλλαξέ το κι εκεί.
 4. `npx vitest run tests/integration/agora-design-tokens.test.ts`: ελέγχει
    γκρι, αντιθέσεις και ότι HSL και hex συμφωνούν.
+
+## v4 components στον κώδικα
+
+Από τα specs της εξαγωγής (`specs/components.json`). Οι ουδέτερες επιφάνειες
+παίρνουν τα tokens του θέματος (`--surface`, `--line`, `--ink`…), τα χρώματα
+νοήματος τα `--ag-*`. Οι γραμματοσειρές περνούν από `--font-ui`,
+`--font-heading`, `--font-label`, `--font-number` (Agora: τα τέσσερα πλάτη της
+Sofia Sans), οπότε τα άλλα θέματα κρατούν τις δικές τους.
+
+| Figma | Κώδικας |
+|---|---|
+| Κουμπί (Κύριο / Δευτερεύον / Ghost / Ψηφοφορία · 34 / 28 / 44) | `ui/button.tsx`: `default`, `outline`, `ghost`, `vote` · `default`, `sm`, `lg` |
+| Κουμπί εικονιδίου | `Button size="icon"` |
+| Τσιπ τύπου, Μετρητής, Ειδοποίηση, Χάπι προθεσμίας, Μπάρα στήριξης, Βήμα πορείας, Τσιπ προσοχής, Κενή κατάσταση, Πλήκτρο | `agora/primitives.tsx` |
+| Κάρτα, Καρτέλα ζώνης | `agora/cards.tsx` |
+| Πορεία, στήλες, Γραμμή Χάρτη, Κονσόλα, Μπάρα κατάστασης, Εναλλαγή στηλών | `agora/deliberation.tsx` |
+| Μπάρα κορυφής | `layout/header.tsx` (κλάση `.ag-top-bar`) |
+| Επιλογέας | `ui/tabs.tsx` |
+| Πεδίο κειμένου | `ui/input.tsx`, `ui/textarea.tsx` |
+| Συμβουλή, Ενημέρωση | `ui/tooltip.tsx`, `ui/toast.tsx` |
+| Παράγραφος | `proposal/ReadableText.tsx` (κωδικοί §) |
+| Σχόλιο | `debate/DebatePanel.tsx` |
+| Επιλογή ψηφοδελτίου | `voting/VotePanel.tsx` |
+
+Τα είδη και τα χρώματά τους είναι σε έναν πίνακα: `agora/kinds.ts`. Το
+«ισχυρό» κουμπί (`bg-strong`) είναι το `surface/inverse` στο Agora και το
+accent στα άλλα θέματα.
+
+## Η σελίδα διαβούλευσης
+
+Η σελίδα πρότασης ακολουθεί τις οθόνες της σελίδας 09: μπάρα κορυφής με
+κωδικό και τίτλο, Πορεία, τρεις στήλες (Δομή · Κείμενο · Λεπτομέρειες με τις
+ζώνες Πρόταση / Συζήτηση), Κονσόλα ανά ζώνη και μπάρα κατάστασης. Στο κινητό
+μία στήλη τη φορά. Δείχνει μόνο ό,τι κάνει ήδη το mazi: κανένας κανόνας δεν
+άλλαξε.
+
+Σχεδιασμένα στο Figma αλλά **όχι ακόμα** στον κώδικα, γιατί το mazi δεν έχει
+τα αντίστοιχα (επόμενα ορόσημα): Ένσταση και Ερώτηση ως είδη, στηρίξεις με
+όριο, μετρητές ανά παράγραφο, Γνώμες (πρόσωπα), Λεξικό, Απλή / Πλήρης,
+εκδόσεις κειμένου (v1.3), «Δικά μου», «μπαίνει σε 2 ημ.».
+
+Οι οθόνες feed, κοινότητας, αποτελεσμάτων και σύνδεσης δεν σχεδιάστηκαν· είναι
+χτισμένες από τα ίδια components και κανόνες.
