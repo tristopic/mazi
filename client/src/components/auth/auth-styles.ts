@@ -12,20 +12,20 @@
  */
 
 export const EYEBROW =
-  "text-xs uppercase tracking-[0.14em] font-semibold text-ink-faint";
+  "ag-label-caption uppercase text-ink-soft";
 
 export const BUTTON_BASE =
-  "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-6 py-3 text-base font-medium transition-colors duration-[120ms] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-11 w-full items-center justify-center gap-2 rounded-sm px-4 ag-label-console transition-[opacity,background-color] duration-[120ms] disabled:cursor-not-allowed disabled:opacity-40";
 
-export const BUTTON_PRIMARY = `${BUTTON_BASE} bg-primary text-primary-foreground hover:bg-primary/90`;
+export const BUTTON_PRIMARY = `${BUTTON_BASE} bg-strong text-strong-fg hover:opacity-90`;
 
 export const BUTTON_SECONDARY = `${BUTTON_BASE} border border-line bg-surface text-ink hover:bg-sunken`;
 
 export const LINK_CLASS =
-  "text-sm text-kyanos transition-colors duration-[120ms] hover:underline underline-offset-2";
+  "ag-label-link text-kyanos transition-colors duration-[120ms] hover:underline underline-offset-2";
 
 export const INPUT_CLASS =
-  "h-11 rounded-lg border-line bg-paper text-base text-ink placeholder:text-ink-faint transition-colors duration-[120ms] ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:border-line-strong";
+  "h-[42px] rounded-sm border-line-strong bg-surface ag-reading-comment text-ink placeholder:text-ink-faint transition-colors duration-[120ms] focus-visible:outline-none focus-visible:border-transparent focus-visible:shadow-[inset_0_0_0_2px_hsl(var(--ring))]";
 
 export const CHECKBOX_CLASS =
-  "mt-0.5 h-4 w-4 rounded-[5px] border border-ink bg-paper data-[state=checked]:bg-ink data-[state=checked]:text-paper";
+  "mt-0.5 h-4 w-4 rounded-[2px] border border-ink bg-surface data-[state=checked]:bg-ink data-[state=checked]:text-paper";

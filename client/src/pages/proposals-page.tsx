@@ -77,7 +77,7 @@ const CATEGORIES = ['education', 'healthcare', 'infrastructure', 'environment', 
 
 /* Toolbar vocabulary: tracked eyebrow labels, flat token-bound controls. */
 const FIELD_LABEL = 'text-sm font-medium text-ink-soft';
-const FIELD_CONTROL = 'min-h-11 rounded-lg border-line bg-surface text-base text-ink';
+const FIELD_CONTROL = 'min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-lg border-line bg-surface text-base text-ink';
 
 function parseScore(value: Proposal['llmScore']): number | null {
   if (value === null || value === undefined) return null;
@@ -229,7 +229,7 @@ export default function ProposalsPage() {
       }
     >
       <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t('activity.scope')}>
-        {['mine', 'all'].map(value => <button key={value} type="button" aria-pressed={scope === value} onClick={() => setScope(value)} className={`min-h-11 rounded-full px-4 text-base font-medium ${scope === value ? 'bg-ink text-paper' : 'bg-surface text-ink-soft'}`}>{t(`activity.${value}`)}</button>)}
+        {['mine', 'all'].map(value => <button key={value} type="button" aria-pressed={scope === value} onClick={() => setScope(value)} className={`min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-full px-4 text-base font-medium ${scope === value ? 'bg-ink text-paper' : 'bg-surface text-ink-soft'}`}>{t(`activity.${value}`)}</button>)}
       </div>
       {/* ── The viewer's own drafts, apart from the register ── */}
       {myDrafts.length > 0 && (
@@ -293,7 +293,7 @@ export default function ProposalsPage() {
             <SelectTrigger
               data-testid="proposals-sort"
               aria-label={t('proposals.sort')}
-              className="min-h-11 w-auto gap-1 border-0 bg-transparent px-1 text-sm text-ink-soft shadow-none"
+              className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 w-auto gap-1 border-0 bg-transparent px-1 text-sm text-ink-soft shadow-none"
             >
               <SelectValue />
             </SelectTrigger>
@@ -308,14 +308,14 @@ export default function ProposalsPage() {
             type="button"
             onClick={clearFilters}
             data-testid="proposals-clear-filters"
-            className="min-h-11 text-sm font-medium text-kyanos underline-offset-2 hover:underline"
+            className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 text-sm font-medium text-kyanos underline-offset-2 hover:underline"
           >
             {t('proposals.clearFilters')}
           </button>
         </div>
       </section>
 
-      {proposalQuery.isError || directory.isError ? <div role="alert" className="rounded-xl border border-line bg-surface p-6"><p>{t('activity.loadFailed')}</p><button type="button" className="mt-4 min-h-11 text-kyanos" onClick={() => { void proposalQuery.refetch(); void directory.refetch(); }}>{t('activity.retry')}</button></div> : loading ? (
+      {proposalQuery.isError || directory.isError ? <div role="alert" className="rounded-sm border border-line bg-surface p-6"><p>{t('activity.loadFailed')}</p><button type="button" className="mt-4 min-h-[34px] [@media(pointer:coarse)]:min-h-11 text-kyanos" onClick={() => { void proposalQuery.refetch(); void directory.refetch(); }}>{t('activity.retry')}</button></div> : loading ? (
         <LoadingState label={t('general.loading')} />
       ) : visible.length === 0 ? (
         <EmptyState

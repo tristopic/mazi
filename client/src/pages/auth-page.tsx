@@ -29,7 +29,7 @@ import {
   LINK_CLASS,
 } from "@/components/auth/auth-styles";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
-import { MaziLogo } from "@/components/brand/MaziLogo";
+import { Wordmark } from "@/components/brand/Wordmark";
 import FingerprintJS from '@fingerprintjs/fingerprintjs';
 import { safeAuthReturnTo } from '@/lib/auth-return';
 
@@ -127,23 +127,23 @@ export default function AuthPage() {
   ];
 
   const tabClass = (active: boolean) =>
-    `min-h-11 flex-1 rounded-lg px-4 py-3 text-base transition-colors duration-[120ms] ${
+    `min-h-[34px] flex-1 rounded-sm px-3 ag-label-tab transition-colors duration-[120ms] ${
       active
-        ? "bg-primary font-semibold text-primary-foreground"
-        : "font-medium text-ink-soft hover:bg-muted"
+        ? "bg-kyanos-wash text-ink"
+        : "text-ink-soft hover:bg-sunken hover:text-ink"
     }`;
 
   return (
     <div className="flex min-h-screen flex-col bg-paper text-ink">
       {/* ————— Slim masthead strip: wordmark + language toggle ————— */}
-      <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <a href="/" className="flex items-center gap-2" aria-label={t('brand.name')}>
-            <MaziLogo className="h-9 w-auto" />
+      <header className="ag-top-bar">
+        <div className="mx-auto flex min-h-[52px] w-full max-w-6xl items-center justify-between px-4 py-2 sm:min-h-[60px] sm:px-6">
+          <a href="/" className="flex items-center gap-2">
+            <Wordmark />
             {/* Shown before sign-up too: people deciding whether to join
                 should know the platform is still under construction. */}
             <span
-              className="rounded-sm border border-kyanos/40 bg-kyanos-wash px-1 py-0.5 font-sans text-[10px] font-semibold uppercase leading-none tracking-[0.12em] text-kyanos"
+              className="rounded-sm border border-line px-1 py-0.5 font-sans text-[10px] font-semibold uppercase leading-none tracking-[0.12em] text-ink-soft"
               data-testid="badge-beta"
             >
               Beta
@@ -152,7 +152,7 @@ export default function AuthPage() {
           <div className="flex items-center gap-4">
             {/* Reachable before you have an account — the people who need help
                 most are the ones who can't get in. */}
-            <ContactDialog triggerClassName="text-sm text-ink-soft underline underline-offset-4 hover:text-ink" />
+            <ContactDialog triggerClassName="ag-label-link text-ink-soft underline underline-offset-4 hover:text-ink" />
             <LanguageSwitcher />
           </div>
         </div>
@@ -161,15 +161,15 @@ export default function AuthPage() {
       <main className="mx-auto grid w-full max-w-5xl flex-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:gap-12 lg:py-12">
         {/* ————— Ink panel: statement band on mobile, full column on desktop ————— */}
         <aside className="hidden lg:block lg:order-2">
-          <div className="rounded-2xl bg-primary/5 p-8">
-            <h2 className="text-balance text-3xl font-semibold leading-tight text-ink">{t('redesign.personal.authAbout')}</h2>
-            <p className="mt-4 text-base leading-relaxed text-ink-soft">{t('redesign.personal.authAboutHint')}</p>
+          <div className="rounded-sm border border-line bg-surface p-6">
+            <h2 className="m-0 text-balance ag-title-section text-ink">{t('redesign.personal.authAbout')}</h2>
+            <p className="mb-0 mt-2 ag-reading-comment text-ink-soft">{t('redesign.personal.authAboutHint')}</p>
 
             <div className="mt-6 divide-y divide-line">
               {features.map((feature, index) => (
                 <div key={index} className="flex gap-5 py-5">
                   <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken ag-number-count text-ink"
                     aria-hidden="true"
                   >
                     {String(index + 1).padStart(2, "0")}
@@ -190,12 +190,12 @@ export default function AuthPage() {
 
         {/* ————— Form column ————— */}
         <div className="lg:order-1">
-          <div className="w-full rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-8">
-            <h1 className="text-2xl font-semibold">{t(tab === 'login' ? 'auth.login' : 'auth.register')}</h1>
+          <div className="w-full rounded-sm border border-line bg-surface p-5 sm:p-6">
+            <h1 className="m-0 ag-title-section text-ink">{t(tab === 'login' ? 'auth.login' : 'auth.register')}</h1>
             <p className="mt-2 text-base leading-relaxed text-muted-foreground">{t(tab === 'login' ? 'redesign.personal.authIntro' : 'redesign.personal.registerIntro')}</p>
 
             {/* Underline tab rail */}
-            <div className="mt-6 flex gap-2 rounded-xl bg-muted/50 p-1" role="tablist">
+            <div className="mt-4 flex gap-0.5 rounded-md border border-line bg-surface p-0.5" role="tablist">
               <button
                 type="button"
                 role="tab"

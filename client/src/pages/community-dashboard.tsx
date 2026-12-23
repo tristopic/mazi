@@ -302,50 +302,50 @@ export default function CommunityDashboardPage() {
   const proposalPolicy = summary?.proposalPolicy ?? 'all_members';
 
   const joinAction = !isMember ? <CommunityJoinAction communityId={community.id} onJoined={() => { void Promise.all([refreshSummary(), refreshMembers()]); }} className="w-full" /> : viewerCanPropose ? (
-    <Button className="min-h-11 rounded-xl" onClick={() => setLocation(`/proposals/new?community=${communityId}`)}>
+    <Button className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-sm" onClick={() => setLocation(`/proposals/new?community=${communityId}`)}>
       <Plus className="mr-2 h-4 w-4" />{t('home.submitProposal')}
     </Button>
   ) : <p className="text-sm leading-relaxed text-ink-soft" data-testid="community-propose-restricted">{t(proposalPolicy === 'founder' ? 'community.proposeFounderOnly' : 'community.proposeAdminsOnly')}</p>;
 
   return (
     <AppShell breadcrumb={[{ label: t('nav.communities'), href: '/communities' }, { label: community.name }]}>
-      <header className="mb-6 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+      <header className="mb-6 rounded-sm border border-line bg-surface p-5 sm:p-6">
         <div className="flex items-start gap-4">
-          <div className="w-16 shrink-0 sm:w-20"><Thumbnail src={mediaUrl(community.avatarPath || community.coverPath)} thumbnailKey={community.thumbnailKey} seed={`community-avatar-${community.id}`} subject="community" ratio="1:1" compact className="rounded-2xl" /></div>
+          <div className="w-16 shrink-0 sm:w-20"><Thumbnail src={mediaUrl(community.avatarPath || community.coverPath)} thumbnailKey={community.thumbnailKey} seed={`community-avatar-${community.id}`} subject="community" ratio="1:1" compact className="rounded-sm" /></div>
           <div className="min-w-0 flex-1">
-            <h1 className="break-words text-2xl font-semibold leading-tight text-ink sm:text-3xl">{community.name}</h1>
+            <h1 className="break-words ag-title-section text-ink">{community.name}</h1>
             <p className="mt-2 text-sm text-ink-soft">{t('community.memberSummary', { count: memberCount, active: activeProposals.length })}</p>
             <p className="mt-1 text-sm text-ink-faint">{governanceLabel}</p>
           </div>
         </div>
         {(community.tagline || description) && <p className="mt-4 max-w-prose text-base leading-relaxed text-ink-soft">{community.tagline || description}</p>}
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          {user && !isMember && myInvite ? <Button className="min-h-11 rounded-xl" onClick={() => setLocation(`/invite/${myInvite.token}`)} data-testid="community-accept-invite"><MailOpen className="mr-2 h-4 w-4" />{t('community.invite_accept')}</Button> : joinAction}
-          {isMember && <Badge className="min-h-8 rounded-full bg-kyanos-wash text-kyanos" variant="secondary">{t('membership.member')}</Badge>}
-          {user && (canManageSettings || isMember || community.type === 'autonomous') && <Button variant="outline" className="min-h-11 rounded-xl" onClick={() => setLocation(`/communities/${communityId}/settings`)}><Settings className="mr-2 h-4 w-4" />{t(community.type === 'autonomous' ? 'community.settings_vote_title' : 'community.settings_title')}</Button>}
+          {user && !isMember && myInvite ? <Button className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-sm" onClick={() => setLocation(`/invite/${myInvite.token}`)} data-testid="community-accept-invite"><MailOpen className="mr-2 h-4 w-4" />{t('community.invite_accept')}</Button> : joinAction}
+          {isMember && <Badge className="min-h-[22px] bg-kyanos-wash text-ink" variant="secondary">{t('membership.member')}</Badge>}
+          {user && (canManageSettings || isMember || community.type === 'autonomous') && <Button variant="outline" className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-sm" onClick={() => setLocation(`/communities/${communityId}/settings`)}><Settings className="mr-2 h-4 w-4" />{t(community.type === 'autonomous' ? 'community.settings_vote_title' : 'community.settings_title')}</Button>}
           <ShareButton url={`/communities/${community.id}`} title={community.name} />
         </div>
       </header>
       <Tabs value={activeTab} onValueChange={changeTab}>
-        <TabsList className="mb-5 flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
-          <TabsTrigger className="min-h-11 rounded-lg px-4 text-sm" value="overview">{t('community.now')}</TabsTrigger>
-          <TabsTrigger className="min-h-11 rounded-lg px-4 text-sm" value="forum">{t('community.tab_forum')}</TabsTrigger>
-          <TabsTrigger className="min-h-11 rounded-lg px-4 text-sm" value="proposals">{t('community.tab_proposals')}</TabsTrigger>
-          <TabsTrigger className="min-h-11 rounded-lg px-4 text-sm" value="library">{t('community.tab_library')}</TabsTrigger>
-          <TabsTrigger className="min-h-11 rounded-lg px-4 text-sm" value="meetings">{t('community.liveAction')}</TabsTrigger>
-          <TabsTrigger className="min-h-11 rounded-lg px-4 text-sm" value="members">{t('community.tab_members')}</TabsTrigger>
-          <TabsTrigger className="min-h-11 rounded-lg px-4 text-sm" value="about">{t('community.aboutTitle')}</TabsTrigger>
-          {activeTab === 'constitution' && <TabsTrigger className="min-h-11 rounded-lg px-4 text-sm" value={activeTab}>{t('community.tab_constitution')}</TabsTrigger>}
+        <TabsList className="mb-5 flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-sm border border-line bg-surface p-1">
+          <TabsTrigger className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-lg px-4 text-sm" value="overview">{t('community.now')}</TabsTrigger>
+          <TabsTrigger className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-lg px-4 text-sm" value="forum">{t('community.tab_forum')}</TabsTrigger>
+          <TabsTrigger className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-lg px-4 text-sm" value="proposals">{t('community.tab_proposals')}</TabsTrigger>
+          <TabsTrigger className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-lg px-4 text-sm" value="library">{t('community.tab_library')}</TabsTrigger>
+          <TabsTrigger className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-lg px-4 text-sm" value="meetings">{t('community.liveAction')}</TabsTrigger>
+          <TabsTrigger className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-lg px-4 text-sm" value="members">{t('community.tab_members')}</TabsTrigger>
+          <TabsTrigger className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-lg px-4 text-sm" value="about">{t('community.aboutTitle')}</TabsTrigger>
+          {activeTab === 'constitution' && <TabsTrigger className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-lg px-4 text-sm" value={activeTab}>{t('community.tab_constitution')}</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
-          {canManageSettings && pendingRequests.length > 0 && <button type="button" onClick={() => changeTab('members')} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-kyanos/25 bg-kyanos-wash p-4 text-left text-base font-medium text-kyanos"><span>{t('community.requestManagement', { count: pendingRequests.length })}</span><MailOpen className="h-5 w-5 shrink-0" /></button>}
+          {canManageSettings && pendingRequests.length > 0 && <button type="button" onClick={() => changeTab('members')} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-sm border border-kyanos/25 bg-kyanos-wash p-4 text-left text-base font-medium text-kyanos"><span>{t('community.requestManagement', { count: pendingRequests.length })}</span><MailOpen className="h-5 w-5 shrink-0" /></button>}
           <section>
             <h2 className="text-xl font-semibold text-ink">{t('community.currentTopics')}</h2>
             <p className="mt-1 mb-4 text-base leading-relaxed text-ink-soft">{t('community.activeHelp')}</p>
-            {(summary as any).contentHidden ? <div className="rounded-2xl border border-line bg-surface p-5"><p className="mb-4 text-base leading-relaxed text-ink-soft">{t('community.content_hidden_note')}</p><CommunityJoinAction communityId={community.id} onJoined={() => void refreshSummary()} /></div> : activeProposals.length ? <div className="space-y-3">{activeProposals.slice(0, 4).map((proposal) => <Link key={proposal.id} href={`/proposals/${proposal.id}`} className="block rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-kyanos/35"><div className="mb-2"><StatusBadge status={proposal.status} /></div><h3 className="text-lg font-semibold leading-snug text-ink">{proposal.question}</h3><p className="mt-2 text-sm text-ink-soft">{proposal.authorLabel} · {new Date(proposal.createdAt).toLocaleDateString()}</p></Link>)}<Button variant="outline" className="min-h-11 rounded-xl" onClick={() => { setProposalView('active'); changeTab('proposals'); }}>{t('community.viewActive')}</Button></div> : <div className="rounded-2xl border border-dashed border-line p-5"><p className="text-base leading-relaxed text-ink-soft">{t('community.noActive')}</p>{proposals.some((p) => p.status !== 'archived') && <Button variant="outline" className="mt-4 min-h-11 rounded-xl" onClick={() => { setProposalView('all'); changeTab('proposals'); }}>{t('community.allTopics')} ({proposals.filter((p) => p.status !== 'archived').length})</Button>}</div>}
+            {(summary as any).contentHidden ? <div className="rounded-sm border border-line bg-surface p-5"><p className="mb-4 text-base leading-relaxed text-ink-soft">{t('community.content_hidden_note')}</p><CommunityJoinAction communityId={community.id} onJoined={() => void refreshSummary()} /></div> : activeProposals.length ? <div className="space-y-3">{activeProposals.slice(0, 4).map((proposal) => <Link key={proposal.id} href={`/proposals/${proposal.id}`} className="block rounded-sm border border-line bg-surface p-5 transition-colors hover:border-kyanos/35"><div className="mb-2"><StatusBadge status={proposal.status} /></div><h3 className="text-lg font-semibold leading-snug text-ink">{proposal.question}</h3><p className="mt-2 text-sm text-ink-soft">{proposal.authorLabel} · {new Date(proposal.createdAt).toLocaleDateString()}</p></Link>)}<Button variant="outline" className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-sm" onClick={() => { setProposalView('active'); changeTab('proposals'); }}>{t('community.viewActive')}</Button></div> : <div className="rounded-sm border border-dashed border-line p-5"><p className="text-base leading-relaxed text-ink-soft">{t('community.noActive')}</p>{proposals.some((p) => p.status !== 'archived') && <Button variant="outline" className="mt-4 min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-sm" onClick={() => { setProposalView('all'); changeTab('proposals'); }}>{t('community.allTopics')} ({proposals.filter((p) => p.status !== 'archived').length})</Button>}</div>}
           </section>
-          <div className="grid gap-3 sm:grid-cols-2"><button type="button" onClick={() => changeTab('forum')} className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-surface p-4 text-left text-base font-medium text-ink hover:bg-sunken"><Users className="h-5 w-5 text-kyanos" />{t('community.discussionsAction')}</button><button type="button" onClick={() => changeTab('library')} className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-surface p-4 text-left text-base font-medium text-ink hover:bg-sunken"><FileText className="h-5 w-5 text-kyanos" />{t('community.libraryAction')}</button></div>
+          <div className="grid gap-3 sm:grid-cols-2"><button type="button" onClick={() => changeTab('forum')} className="flex min-h-14 items-center gap-3 rounded-sm border border-line bg-surface p-4 text-left text-base font-medium text-ink hover:bg-sunken"><Users className="h-5 w-5 text-kyanos" />{t('community.discussionsAction')}</button><button type="button" onClick={() => changeTab('library')} className="flex min-h-14 items-center gap-3 rounded-sm border border-line bg-surface p-4 text-left text-base font-medium text-ink hover:bg-sunken"><FileText className="h-5 w-5 text-kyanos" />{t('community.libraryAction')}</button></div>
           <CommunityRoomsSection communityId={community.id} viewerIsAdmin={canManageSettings} viewerIsMember={isMember} />
         </TabsContent>
 
@@ -356,7 +356,7 @@ export default function CommunityDashboardPage() {
 
         <TabsContent value="about" className="space-y-5">
           <div className="grid gap-5 sm:grid-cols-2"><CommunityIdentityRail community={community as any} memberCount={memberCount} adminCount={adminCount} canEditAppearance={canManageSettings || !!user?.isAdmin || (community.type === 'autonomous' && isMember)} /><div><CommunityStatsRail memberCount={memberCount} proposalCount={metrics.proposalCount} activeCount={activeProposals.length} decidedCount={metrics.decidedProposalCount} democracyScore={democracyScore} /><CommunityTagsRail communityId={community.id} /></div></div>
-          <div className="flex flex-wrap gap-2"><Button className="min-h-11 rounded-xl" variant="outline" onClick={() => changeTab('constitution')}>{t('community.tab_constitution')}</Button>{isMember && currentUserRole !== 'founder' && <Button className="min-h-11 rounded-xl text-destructive" variant="outline" onClick={handleLeave} data-testid="community-leave"><LogOut className="mr-2 h-4 w-4" />{t('community.leave')}</Button>}</div>
+          <div className="flex flex-wrap gap-2"><Button className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-sm" variant="outline" onClick={() => changeTab('constitution')}>{t('community.tab_constitution')}</Button>{isMember && currentUserRole !== 'founder' && <Button className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-sm text-destructive" variant="outline" onClick={handleLeave} data-testid="community-leave"><LogOut className="mr-2 h-4 w-4" />{t('community.leave')}</Button>}</div>
           <CommunityDocumentsRail communityId={community.id} />
           <CommunityActivityRail communityId={community.id} />
         </TabsContent>
@@ -389,9 +389,9 @@ export default function CommunityDashboardPage() {
             </CardHeader>
             <CardContent>
               <div className="mb-5 flex flex-wrap gap-2" aria-label={t('community.tab_proposals')}>
-                {(['active', 'all', 'previous'] as const).map((view) => <button key={view} type="button" aria-pressed={proposalView === view} onClick={() => setProposalView(view)} className={`min-h-11 rounded-xl px-4 text-sm font-medium ${proposalView === view ? 'bg-kyanos text-accent-foreground' : 'border border-line text-ink-soft hover:bg-sunken'}`}>{t(view === 'active' ? 'community.currentTopics' : view === 'all' ? 'community.allTopics' : 'community.previousTopics')}</button>)}
+                {(['active', 'all', 'previous'] as const).map((view) => <button key={view} type="button" aria-pressed={proposalView === view} onClick={() => setProposalView(view)} className={`min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-sm px-4 text-sm font-medium ${proposalView === view ? 'bg-kyanos text-accent-foreground' : 'border border-line text-ink-soft hover:bg-sunken'}`}>{t(view === 'active' ? 'community.currentTopics' : view === 'all' ? 'community.allTopics' : 'community.previousTopics')}</button>)}
               </div>
-              {proposalView !== 'active' && !showArchived && proposals.some((proposal) => proposal.status === 'archived') && <button type="button" onClick={() => setShowArchived(true)} className="mb-4 min-h-11 rounded-xl border border-line px-4 text-sm font-medium text-ink-soft" data-testid="show-archived-proposals">{t('community.show_archived')} ({proposals.filter((proposal) => proposal.status === 'archived').length})</button>}
+              {proposalView !== 'active' && !showArchived && proposals.some((proposal) => proposal.status === 'archived') && <button type="button" onClick={() => setShowArchived(true)} className="mb-4 min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-sm border border-line px-4 text-sm font-medium text-ink-soft" data-testid="show-archived-proposals">{t('community.show_archived')} ({proposals.filter((proposal) => proposal.status === 'archived').length})</button>}
               {(summary as any).contentHidden ? (
                 <p className="text-muted-foreground">
                   {t('community.content_hidden_note') || 'Το περιεχόμενο αυτής της κοινότητας είναι ορατό μόνο στα μέλη της. Γίνετε μέλος για να δείτε τις προτάσεις και τις συζητήσεις.'}
@@ -412,7 +412,7 @@ export default function CommunityDashboardPage() {
                           setLocation(`/proposals/${proposal.id}`);
                         }
                       }}
-                      className="flex flex-col items-start justify-between gap-3 rounded-xl border border-line p-4 cursor-pointer hover:bg-sunken focus:outline-none focus:ring-2 focus:ring-ring sm:flex-row sm:items-center"
+                      className="flex flex-col items-start justify-between gap-3 rounded-sm border border-line p-4 cursor-pointer hover:bg-sunken focus:outline-none focus:ring-2 focus:ring-ring sm:flex-row sm:items-center"
                       data-testid={`community-proposal-${proposal.id}`}
                     >
                       <div>

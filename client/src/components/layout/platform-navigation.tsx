@@ -80,7 +80,7 @@ export default function PlatformNavigation() {
               {isLoading ? <p className="px-3 text-sm text-ink-faint">{t('shell.loadingCommunities')}</p> : communities.length === 0 ? (
                 <p className="px-3 text-sm leading-relaxed text-ink-faint">{t('shell.noCommunities')}</p>
               ) : communities.slice(0, 6).map((community) => (
-                <Link key={community.id} href={`/communities/${community.id}`} className={cn('flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 hover:bg-sunken', location === `/communities/${community.id}` && 'bg-kyanos-wash')}>
+                <Link key={community.id} href={`/communities/${community.id}`} className={cn('flex min-h-12 items-center gap-3 rounded-sm px-3 py-2 hover:bg-sunken', location === `/communities/${community.id}` && 'bg-kyanos-wash')}>
                   <CommunityMark community={community} />
                   <span className="min-w-0 truncate text-sm font-medium text-ink">{community.name}</span>
                 </Link>

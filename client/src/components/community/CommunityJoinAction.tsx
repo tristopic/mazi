@@ -16,7 +16,7 @@ export interface CommunityJoinActionProps {
 export function CommunityJoinAction({ communityId, className, onJoined, compact = false, showMemberStatus = false }: CommunityJoinActionProps) {
   const { t } = useTranslation();
   const { user, community, status, joining, join, isLoading, error, retry } = useCommunityMembership(communityId);
-  const buttonClass = cn('inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2', className);
+  const buttonClass = cn('inline-flex min-h-[34px] [@media(pointer:coarse)]:min-h-11 items-center justify-center gap-2 rounded-sm px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2', className);
   if (!user && status === 'invite_only') return <span className={cn(buttonClass, 'text-ink-soft')}><LockKeyhole className="h-4 w-4" />{t('membership.inviteOnly')}</span>;
   if (!user) {
     const returnTo = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : `/communities/${communityId}`;

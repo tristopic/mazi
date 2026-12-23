@@ -734,19 +734,23 @@
   }
 
   /* Tablet and phone controls remain easy to touch in both orientations. */
+  /* Rule 5: on a touch screen every control is at least 44px. Important,
+     because the v4 sizes (34px buttons, 28px chips and tabs) are utilities
+     and would otherwise win over this base rule. Inline links in running
+     text are inline boxes, which min-height does not touch. */
   @media (pointer: coarse) {
-    button, a, [role="button"] {
-      min-height: 44px;
+    button, a, [role="button"], [role="tab"] {
+      min-height: 44px !important;
       min-width: 44px;
     }
 
     /* Menu and list rows are full-width already; give them the height. */
     [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"] {
-      min-height: 44px;
+      min-height: 44px !important;
     }
 
     input, textarea, select {
-      min-height: 44px;
+      min-height: 44px !important;
     }
   }
 }

@@ -181,7 +181,7 @@ export function CommunityLibrary({ communityId, isMember, canManage, contentHidd
         {isMember && <MediaUploadDialog communityId={communityId} onUploaded={() => { void load(); }} />}
       </div>
       {isMember && (
-        <details className="group rounded-xl border border-line bg-surface">
+        <details className="group rounded-sm border border-line bg-surface">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-sm font-semibold text-ink marker:content-none"><span className="flex items-center gap-2"><FileUp className="h-4 w-4" />{t('redesignMedia.uploadDocument')}</span><ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" /></summary>
         <Card className="rounded-t-none border-0 border-t border-line shadow-none">
           <CardHeader>
@@ -236,7 +236,7 @@ export function CommunityLibrary({ communityId, isMember, canManage, contentHidd
         </details>
       )}
       {items && items.length > 0 && <div className="flex flex-wrap gap-2" aria-label={t('redesignMedia.kind')}>
-        {(['all', 'video', 'podcast', 'document'] as const).map((kind) => <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => setFilter(kind)} className={`min-h-11 rounded-full border px-4 text-sm font-medium ${filter === kind ? 'border-kyanos bg-kyanos-wash text-kyanos' : 'border-line bg-surface text-ink-soft hover:bg-sunken'}`}>{t(kind === 'all' ? 'redesignMedia.all' : kind === 'video' ? 'nav.videos' : kind === 'podcast' ? 'nav.podcasts' : 'redesignMedia.documents')}</button>)}
+        {(['all', 'video', 'podcast', 'document'] as const).map((kind) => <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => setFilter(kind)} className={`min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-full border px-4 text-sm font-medium ${filter === kind ? 'border-kyanos bg-kyanos-wash text-kyanos' : 'border-line bg-surface text-ink-soft hover:bg-sunken'}`}>{t(kind === 'all' ? 'redesignMedia.all' : kind === 'video' ? 'nav.videos' : kind === 'podcast' ? 'nav.podcasts' : 'redesignMedia.documents')}</button>)}
       </div>}
 
       {items === null ? (
@@ -256,13 +256,13 @@ export function CommunityLibrary({ communityId, isMember, canManage, contentHidd
         </Card>
       ) : (
         <div className="space-y-3" data-testid="library-list">
-          {items.filter((item) => filter === 'all' || item.kind === filter).length === 0 && <p className="rounded-xl border border-dashed border-line p-6 text-center text-ink-faint">{t('redesignMedia.empty')}</p>}
+          {items.filter((item) => filter === 'all' || item.kind === filter).length === 0 && <p className="rounded-sm border border-dashed border-line p-6 text-center text-ink-faint">{t('redesignMedia.empty')}</p>}
           {items.filter((item) => filter === 'all' || item.kind === filter).map((item) => {
             const Icon = KIND_ICON[item.kind] ?? FileText;
             const src = `/media/${item.filePath}`;
             const canCurateItem = canManage || item.uploaderId === user?.id;
             return (
-              <Card key={item.id} id={`library-item-${item.id}`} className="overflow-hidden rounded-xl border-line bg-surface shadow-none" data-testid={`library-item-${item.id}`}>
+              <Card key={item.id} id={`library-item-${item.id}`} className="overflow-hidden rounded-sm border-line bg-surface shadow-none" data-testid={`library-item-${item.id}`}>
                 <CardContent className="space-y-4 p-5 sm:p-6">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -306,7 +306,7 @@ export function CommunityLibrary({ communityId, isMember, canManage, contentHidd
                       playsInline
                       preload="none"
                       aria-label={item.title}
-                      className="aspect-video max-h-[520px] w-full rounded-xl bg-black object-contain"
+                      className="aspect-video max-h-[520px] w-full rounded-sm bg-black object-contain"
                       src={src}
                       poster={item.thumbPath ? `/media/${item.thumbPath}` : undefined}
                     />

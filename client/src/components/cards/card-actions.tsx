@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 export type BookmarkKind = "community" | "proposal" | "survey" | "media" | "post";
 
 export const actionButton =
-  "inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-sm border border-line bg-surface text-ink-soft transition-colors duration-[120ms] hover:border-line-strong hover:bg-sunken hover:text-ink disabled:opacity-50";
+  "inline-flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-sm border border-line bg-surface text-ink transition-colors duration-[120ms] hover:border-line-strong hover:bg-sunken disabled:opacity-40";
 
 /**
  * The save icon that sits on every card in the MAZI 2026 comps.
@@ -69,7 +69,7 @@ export function SaveButton({
       aria-pressed={saved}
       aria-label={saved ? t('bookmark.remove') : t('bookmark.save')}
       title={saved ? t('bookmark.remove') : t('bookmark.save')}
-      className={`${actionButton} ${saved ? "border-kyanos/40 bg-kyanos-wash text-kyanos" : ""} ${className}`}
+      className={`${actionButton} ${saved ? "border-line-strong bg-kyanos-wash" : ""} ${className}`}
       data-testid={`button-save-${entityType}-${entityId}`}
     >
       <Bookmark className="h-4 w-4" fill={saved ? "currentColor" : "none"} />
