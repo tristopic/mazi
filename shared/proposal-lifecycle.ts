@@ -27,8 +27,12 @@ export const PROPOSAL_STATES = [
  *    with an author-chosen duration.
  * Proposals created before tracks existed follow the legacy full flow and
  * carry track='deliberation' with the legacy states still being valid.
+ *
+ * 'living' («ζωντανό κείμενο») keeps its own steps in `deliberations`
+ * (server/living/); its proposal row only shows the nearest of these states,
+ * and the engine is the one writer of them.
  */
-export const PROPOSAL_TRACKS = ['deliberation', 'vote'] as const;
+export const PROPOSAL_TRACKS = ['deliberation', 'vote', 'living'] as const;
 export type ProposalTrack = typeof PROPOSAL_TRACKS[number];
 
 export type ProposalState = typeof PROPOSAL_STATES[number];

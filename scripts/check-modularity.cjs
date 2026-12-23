@@ -9,6 +9,11 @@ const DOMAINS = {
     storage: "storage/proposals.ts",
     utils: ["proposal-state-machine.ts", "proposal-structuring.ts", "amendment-processor.ts"]
   },
+  deliberations: {
+    router: "routers/deliberations.ts",
+    storage: "storage/deliberations.ts",
+    utils: []
+  },
   amendments: {
     router: "routers/amendments.ts",
     storage: "storage/amendments.ts",

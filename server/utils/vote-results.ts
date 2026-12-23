@@ -9,7 +9,7 @@ import {
 } from '@shared/proposal-kinds';
 import { isArticleBallot, tallyArticleBallot, type ArticleResult } from '@shared/article-ballot';
 import type { VoterView } from '../voting';
-import { communityRepo } from '../storage';
+import { communityRepo, deliberationRepo } from '../storage';
 
 /**
  * Build the vote-results payload the client expects from a backend-provided
@@ -18,10 +18,11 @@ import { communityRepo } from '../storage';
  * until the election closes.
  */
 export async function computeVoteResults(
-  proposal: { communityId: number; ballotOptions?: unknown; articleBallot?: unknown; kind?: string | null },
+  proposal: { id: number; track?: string | null; communityId: number; ballotOptions?: unknown; articleBallot?: unknown; kind?: string | null },
   view: VoterView,
 ) {
   const kind = proposalKindOf(proposal.kind);
+  if (proposal.track === 'living') return livingResults(proposal.id, kind, view);
   const community = await communityRepo.getCommunity(proposal.communityId);
   // The community's terms for this kind of vote. Quorum is stored as a
   // percentage of members (0–100) and compared as a share: comparing the
@@ -93,5 +94,35 @@ export async function computeVoteResults(
     ballotCount: view.ballotCount,
     participants, participationPct, meetsQuorum, passes, minParticipationPct, votePassThreshold, majority,
     userVote: view.userChoice,
+  };
+}
+
+/**
+ * A living text votes twice and by ranking. In the terms of the other tracks,
+ * "for" and "against" are the final text and «no text», one to one. Until a
+ * vote is counted only how many voted is known: a running count would tell
+ * the last voters how the first ones voted.
+ */
+async function livingResults(proposalId: number, kind: ReturnType<typeof proposalKindOf>, view: VoterView) {
+  const elections = await deliberationRepo.elections(proposalId);
+  const last = elections[elections.length - 1];
+  const d = await deliberationRepo.get(proposalId);
+  const final = last?.closedAt && d?.closedAt ? last.result?.final ?? null : null;
+  const { majority, quorumPct } = d?.rules ?? { majority: 'simple' as const, quorumPct: 0 };
+  const [yes, no] = final?.versusReject ?? [0, 0];
+  const participants = !last ? 0 : last.closedAt ? last.result?.ballots ?? 0 : await deliberationRepo.ballotsCast(proposalId, last.no);
+  const [num, den] = majorityFraction(majority);
+  const passes = !!final && final.adopted !== 'reject';
+  return {
+    yes, no, abstain: 0, total: participants,
+    kind, binding: isBindingKind(kind), concludes: passes,
+    ballotOptions: null, counts: null, winner: passes ? 'yes' : null, hasDecisive: yes + no > 0,
+    articles: null as ArticleResult[] | null,
+    sealed: !final,
+    hasVoted: view.hasVoted,
+    ballotCount: participants,
+    participants, participationPct: last?.eligible ? participants / last.eligible : 0, meetsQuorum: final?.quorumMet ?? false, passes,
+    minParticipationPct: quorumPct / 100, votePassThreshold: num / den, majority,
+    userVote: null,
   };
 }

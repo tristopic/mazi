@@ -210,7 +210,7 @@ export const deliberationSourceChallenges = pgTable("deliberation_source_challen
 export const deliberationOpinions = pgTable("deliberation_opinions", {
   itemId: integer("item_id").notNull().references(() => deliberationItems.id, { onDelete: "cascade" }),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  stance: text("stance").$type<'for' | 'against' | 'unsure'>().notNull(),
+  stance: text("stance").$type<'pos' | 'neu' | 'neg'>().notNull(),
   reason: text("reason").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (t) => ({ pk: primaryKey({ columns: [t.itemId, t.userId] }) }));

@@ -272,7 +272,7 @@ export class DeliberationTx {
     await this.tx.update(deliberationSources).set({ withdrawnAt: this.now }).where(eq(deliberationSources.id, id));
   }
 
-  async setOpinion(itemId: number, userId: number, stance: 'for' | 'against' | 'unsure', reason: string): Promise<void> {
+  async setOpinion(itemId: number, userId: number, stance: 'pos' | 'neu' | 'neg', reason: string): Promise<void> {
     await this.tx.insert(deliberationOpinions).values({ itemId, userId, stance, reason, createdAt: this.now })
       .onConflictDoUpdate({ target: [deliberationOpinions.itemId, deliberationOpinions.userId], set: { stance, reason, createdAt: this.now } });
   }
@@ -454,6 +454,16 @@ export class DeliberationRepository {
   }
 
   /** Deliberations where a moment has passed that nobody acted on yet. */
+  /** What members other than `authorId` have put into it. */
+  async othersInvolved(proposalId: number, authorId: number): Promise<number> {
+    const { rows } = await db.execute(sql`SELECT
+      (SELECT count(*) FROM deliberation_items WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
+      + (SELECT count(*) FROM deliberation_comments WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
+      + (SELECT count(*) FROM deliberation_sources WHERE proposal_id = ${proposalId} AND added_by <> ${authorId})
+      + (SELECT count(*) FROM deliberation_supports x JOIN deliberation_items i ON i.id = x.item_id WHERE i.proposal_id = ${proposalId} AND x.user_id <> ${authorId}) AS n`);
+    return Number(rows[0].n);
+  }
+
   async listDue(now: Date, limit = 200): Promise<number[]> {
     const rows = await db.select({ id: deliberations.proposalId }).from(deliberations)
       .where(and(isNotNull(deliberations.nextDueAt), lte(deliberations.nextDueAt, now))).orderBy(asc(deliberations.nextDueAt)).limit(limit);

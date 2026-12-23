@@ -354,7 +354,7 @@ export async function withdrawSource(s: Session, actor: Actor, id: number): Prom
   await s.t.withdrawSource(id);
 }
 
-export async function opinion(s: Session, actor: Actor, itemId: number, stance: 'for' | 'against' | 'unsure', reason: string): Promise<void> {
+export async function opinion(s: Session, actor: Actor, itemId: number, stance: 'pos' | 'neu' | 'neg', reason: string): Promise<void> {
   const it = await itemOf(s, itemId);
   await check(s, 'opinion', actor, it);
   await s.t.setOpinion(itemId, actor.id, stance, reason);

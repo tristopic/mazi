@@ -10,6 +10,7 @@ import { amendmentRepo, communityRepo, proposalRepo } from '../storage';
 import { requireAuth } from '../auth';
 import { isProposalState } from '@shared/proposal-lifecycle';
 import { kindCollectsOptions, proposalKindOf, voteRulesFor } from '@shared/proposal-kinds';
+import { reasonWords } from '@shared/living';
 import { requireProposalContentAccess } from '../utils/community-visibility';
 import { isLlmConfigured } from '../utils/llm-client';
 import { computeVoteResults } from '../utils/vote-results';
@@ -35,6 +36,16 @@ export function registerProposalLifecycleRoutes(app: Express): void {
       const submitCommunity = await communityRepo.getCommunity(proposal.communityId);
       if (!voteRulesFor(submitCommunity as unknown as Record<string, unknown>, submitKind).enabled) {
         return res.status(403).json({ message: `This community does not hold ${submitKind} votes` });
+      }
+      if (proposal.track === 'living') {
+        const { publish, Refused } = await import('../living');
+        try {
+          await publish(proposal);
+        } catch (error) {
+          if (error instanceof Refused) return res.status(409).json({ message: reasonWords(error.code), code: error.code });
+          throw error;
+        }
+        return res.json({ ...(await proposalRepo.getProposal(proposalId)), validation: null });
       }
       const { transitionProposal, triggerSideEffects } = await import('../utils/proposal-state-machine');
 

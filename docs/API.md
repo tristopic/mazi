@@ -2,7 +2,7 @@
 
 Generated from the routers by `node scripts/list-routes.mjs`. Do not edit by hand; a test fails when this file is out of date.
 
-255 endpoints. "Who may call" is read from the middleware on the route line: **anyone**, a signed-in **member**, a member who has **given consent** to the current privacy text, or a **platform admin**. It is the first gate only: most routes then check community membership or role inside the handler, and some "anyone" routes still answer 401 or 403 from inside. Every state-changing request also needs the CSRF token from `GET /api/csrf`.
+287 endpoints. "Who may call" is read from the middleware on the route line: **anyone**, a signed-in **member**, a member who has **given consent** to the current privacy text, or a **platform admin**. It is the first gate only: most routes then check community membership or role inside the handler, and some "anyone" routes still answer 401 or 403 from inside. Every state-changing request also needs the CSRF token from `GET /api/csrf`.
 
 Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/api` path is a 404 in the same form.
 
@@ -170,6 +170,45 @@ Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/a
 | `GET` | `/api/proposals/:id/debate/stats` | anyone |
 | `POST` | `/api/proposals/:id/debate` | member, consent given |
 | `POST` | `/api/debate/:id/vote` | member |
+
+## deliberations
+
+`server/routers/deliberations.ts` — 32 endpoints
+
+| Method | Path | Who may call |
+|---|---|---|
+| `GET` | `/api/deliberations/:id` | anyone |
+| `GET` | `/api/deliberations/:id/items/:item` | anyone |
+| `GET` | `/api/deliberations/:id/sections/:block` | anyone |
+| `GET` | `/api/deliberations/:id/talk` | anyone |
+| `GET` | `/api/deliberations/:id/history` | anyone |
+| `GET` | `/api/deliberations/:id/find` | anyone |
+| `GET` | `/api/deliberations/:id/text/:version` | anyone |
+| `POST` | `/api/deliberations/:id/improvements` | member, consent given |
+| `POST` | `/api/deliberations/:id/objections` | member, consent given |
+| `POST` | `/api/deliberations/:id/questions` | member, consent given |
+| `PATCH` | `/api/deliberations/:id/items/:item` | member, consent given |
+| `POST` | `/api/deliberations/:id/items/:item/support` | member, consent given |
+| `POST` | `/api/deliberations/:id/items/:item/withdraw` | member, consent given |
+| `POST` | `/api/deliberations/:id/items/:item/adopt` | member, consent given |
+| `POST` | `/api/deliberations/:id/items/:item/confirm` | member, consent given |
+| `POST` | `/api/deliberations/:id/items/:item/solved` | member, consent given |
+| `POST` | `/api/deliberations/:id/comments` | member, consent given |
+| `DELETE` | `/api/deliberations/:id/comments/:comment` | member, consent given |
+| `POST` | `/api/deliberations/:id/items/:item/arguments` | member, consent given |
+| `DELETE` | `/api/deliberations/:id/arguments/:argument` | member, consent given |
+| `POST` | `/api/deliberations/:id/sources` | member, consent given |
+| `POST` | `/api/deliberations/:id/sources/:source/challenge` | member, consent given |
+| `DELETE` | `/api/deliberations/:id/sources/:source` | member, consent given |
+| `POST` | `/api/deliberations/:id/items/:item/opinion` | member, consent given |
+| `POST` | `/api/deliberations/:id/marks` | member, consent given |
+| `POST` | `/api/deliberations/:id/conflicts` | member, consent given |
+| `POST` | `/api/deliberations/:id/disputes` | member, consent given |
+| `POST` | `/api/deliberations/:id/flags/:flag` | member, consent given |
+| `POST` | `/api/deliberations/:id/verdict` | member, consent given |
+| `GET` | `/api/deliberations/:id/elections/:no/blind-key` | anyone |
+| `POST` | `/api/deliberations/:id/elections/:no/blind-sign` | member, consent given |
+| `POST` | `/api/deliberations/:id/elections/:no/anonymous-vote` | anyone |
 
 ## discord
 

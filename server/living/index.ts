@@ -6,25 +6,51 @@
  * rules and words: shared/living · tables: server/storage/deliberations.ts
  * under the lock: session.ts · time: clock.ts · members' acts: acts.ts
  */
-import { freezeRules, type LivingRules } from '@shared/living';
-import { deliberationRepo } from '../storage';
-import { visit } from './session';
+import { STEP, freezeRules, type LivingRules } from '@shared/living';
+import { voteRulesFor } from '@shared/proposal-kinds';
+import type { Proposal } from '@shared/schema';
+import { communityRepo, deliberationRepo } from '../storage';
+import { publish as publishText } from './acts';
+import { Refused, livingNow, visit } from './session';
 
 export * as acts from './acts';
-export { visit, Refused, setLivingClock, deliveriesDone, type RefusalCode } from './session';
+export { visit, Refused, livingNow, setLivingClock, deliveriesDone, type RefusalCode } from './session';
 
 /** A draft of a living text: its row, with the rules it would have today. They are fixed when it is published. */
 export async function start(input: {
   proposalId: number; communityId: number; members: number;
   openDays?: number | null; finalVoteDays?: number | null; testPace?: boolean;
-  majority?: LivingRules['majority']; quorumPct?: number | null;
+  majority?: LivingRules['majority'] | null; quorumPct?: number | null;
 }) {
-  const { proposalId, communityId, testPace, ...rest } = input;
-  return deliberationRepo.create({ proposalId, communityId, testPace: !!testPace, rules: freezeRules({ ...rest, testPace }) });
+  const { proposalId, communityId, testPace, majority, ...rest } = input;
+  return deliberationRepo.create({ proposalId, communityId, testPace: !!testPace, rules: freezeRules({ ...rest, majority: majority ?? undefined, testPace }) });
+}
+
+/** Publish a draft: its text becomes v1.0 and the members may work on it. */
+export async function publish(proposal: Proposal) {
+  const community = await communityRepo.getCommunity(proposal.communityId);
+  const { majority, quorumPct } = voteRulesFor(community as unknown as Record<string, unknown>, proposal.kind === 'statute' ? 'statute' : 'decision');
+  if (!(await deliberationRepo.get(proposal.id))) {
+    await start({ proposalId: proposal.id, communityId: proposal.communityId, members: await communityRepo.countMembers(proposal.communityId), openDays: daysOf(proposal.deliberationDurationHours), finalVoteDays: daysOf(proposal.votingDurationHours) });
+  }
+  return visit(proposal.id, async (s) => { await publishText(s, proposal.solution, { majority: majority ?? 'simple', quorumPct: quorumPct ?? 0 }); return s.d; });
+}
+
+export const daysOf = (hours: number | null | undefined) => (hours ? Math.ceil(hours / 24) : null);
+
+/** End it without a decision. Its author can while nobody else has taken part; from then on it belongs to the community. */
+export async function stop(proposal: Proposal, actor: { id: number; isAdmin: boolean }): Promise<void> {
+  if (!actor.isAdmin && (await deliberationRepo.othersInvolved(proposal.id, proposal.authorId)) > 0) throw new Refused('engaged');
+  await visit(proposal.id, async (s) => {
+    if (s.d.closedAt) throw new Refused('over');
+    await s.t.patch({ step: STEP.CERTIFY, stepDueAt: null, nextDueAt: null, closedAt: s.t.now, outcome: 'withdrawn' });
+    await s.t.setProposal({ status: 'archived', phaseDeadline: null });
+    await s.t.event('closed', { actorId: actor.id, data: { outcome: 'withdrawn' } });
+  });
 }
 
 /** Bring up to date every deliberation that has something due. Safe on several servers at once: each is taken under its lock. */
-export async function sweep(now = new Date()): Promise<number> {
+export async function sweep(now = livingNow()): Promise<number> {
   const due = await deliberationRepo.listDue(now);
   for (const id of due) {
     try { await visit(id, async () => {}); } catch (error) { console.error(`[living] sweep of ${id} failed:`, error); }
@@ -35,6 +61,6 @@ export async function sweep(now = new Date()): Promise<number> {
 /** For readers: the same, for one deliberation, only when it is needed. */
 export async function settled(proposalId: number) {
   const d = await deliberationRepo.get(proposalId);
-  if (!d || !d.nextDueAt || d.nextDueAt > new Date()) return d;
+  if (!d || !d.nextDueAt || d.nextDueAt > livingNow()) return d;
   return visit(proposalId, async (s) => s.d);
 }

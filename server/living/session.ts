@@ -20,7 +20,7 @@ import { deliver, type LivingNotice } from './notices';
 export type RefusalCode =
   | Exclude<Refusal, ''>
   | 'notFound' | 'notDraft' | 'noText' | 'textTooLong' | 'tooManyParagraphs' | 'noChange' | 'sameAsOther' | 'wordsTaken'
-  | 'packageSections' | 'packageBroken' | 'badTarget' | 'noIssues' | 'depth' | 'noParagraph' | 'notDrawn' | 'opinionFirst' | 'badVersion';
+  | 'badBallot' | 'packageSections' | 'packageBroken' | 'badTarget' | 'noIssues' | 'noParagraph' | 'notDrawn' | 'badVersion' | 'engaged' | 'notVoting' | 'joinedLate';
 
 /** An act the rules do not allow. The router turns it into words and a 4xx. */
 export class Refused extends Error {
@@ -60,6 +60,8 @@ export class Session {
 let testClock: (() => Date) | undefined;
 /** Tests move time by hand; everywhere else the database's clock is used. */
 export function setLivingClock(clock: (() => Date) | undefined): void { testClock = clock; }
+/** The time for reading; acts read theirs from the database, under the lock. */
+export const livingNow = (): Date => testClock?.() ?? new Date();
 
 const underWay = new Set<Promise<void>>();
 /** When every notice handed over so far has been sent or given up on. */

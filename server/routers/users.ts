@@ -7,7 +7,7 @@
 import type { Express, Request, Response } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
-import { userRepo } from '../storage';
+import { deliberationRepo, userRepo } from '../storage';
 import { requireAuth } from '../auth';
 import { requireAdmin } from '../auth';
 import {
@@ -113,6 +113,7 @@ export function registerUsersRoutes(app: Express): void {
       consents: data.consents,
       activity: data.activity,
       erasureRequests: data.erasureRequests,
+      deliberations: await deliberationRepo.exportFor(req.user.id),
     });
   });
 

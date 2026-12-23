@@ -27,6 +27,7 @@ import { registerUsersRoutes } from "./routers/users";
 import { registerCommunitiesRoutes } from "./routers/communities";
 import { registerCommunityMemberRoutes } from "./routers/community-members";
 import { registerCommunityRemovalRoutes } from "./routers/community-removals";
+import { registerDeliberationRoutes } from './routers/deliberations';
 import { registerProposalsRoutes } from "./routers/proposals";
 import { registerProposalLifecycleRoutes } from "./routers/proposal-lifecycle";
 import { registerProposalVotingRoutes } from "./routers/proposal-voting";
@@ -66,6 +67,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerCommunitiesRoutes(app);
   registerCommunityMemberRoutes(app);
   registerCommunityRemovalRoutes(app);
+  // Before the proposal routes: it keeps the other tracks' actions off living texts.
+  registerDeliberationRoutes(app);
   registerProposalsRoutes(app);
   registerProposalLifecycleRoutes(app);
   registerProposalVotingRoutes(app);

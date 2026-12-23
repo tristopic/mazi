@@ -488,6 +488,8 @@ export class ProposalRepository {
       inArray(proposals.status, ['author_review', 'community_signal', 'final_review', 'voting']),
       isNotNull(proposals.phaseDeadline),
       lt(proposals.phaseDeadline, now),
+      // A living text keeps its own time (server/living/clock.ts).
+      ne(proposals.track, 'living'),
     ));
   }
 
