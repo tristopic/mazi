@@ -198,7 +198,7 @@ export function registerProposalVotingRoutes(app: Express): void {
       // claim issuance + sign. If signing throws, the tx rolls back and
       // the user keeps their one-shot.
       const { ensureKey, loadPrivateKey } = await import('../utils/blind-sig-vault');
-      const { signBlinded } = await import('@shared/blind-sig');
+      const { signBlinded } = await import('../utils/blind-sign');
       const pub = await ensureKey(proposalId);
 
       let signature: string;

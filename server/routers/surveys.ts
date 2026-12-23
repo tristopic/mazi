@@ -25,7 +25,7 @@ import {
   POLLING_CONSENT_VERSION, POLLING_CONSENT_TEXT,
   K_ANONYMITY_FLOOR, compiledSurveySchema,
 } from '@shared/polling';
-import { signBlinded } from '@shared/blind-sig';
+import { signBlinded } from '../utils/blind-sign';
 import { ensureEnrollmentKey, loadEnrollmentPrivateKey } from '../utils/panel-vault';
 import {
   registerPanelist, resolvePanelist, getProfile, updateProfile, hashClaimCode,

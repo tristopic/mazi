@@ -299,3 +299,26 @@ describe('T6: RNG sourcing — no Math.random in crypto path', () => {
     // 100 blind operations after a keygen — same reason as T5.
   }, 60_000);
 });
+
+// ─── The server's signer ────────────────────────────────────────────────────
+
+describe('the server signs with OpenSSL', () => {
+  it('and gives the bytes the reference library gives', async () => {
+    const { signBlinded: serverSign } = await import('../../server/utils/blind-sign');
+    const key = await generateKey();
+    for (let i = 0; i < 3; i++) {
+      const req = await blind(publicOf(key));
+      const signed = serverSign(req.blinded, key);
+      expect(signed).toBe(await signBlinded(req.blinded, key));
+      const full = await unblind(signed, req.token, req.preparedMsg, req.blindingFactor, publicOf(key));
+      expect(await verify(req.token, req.preparedMsg, full, publicOf(key))).toBe(true);
+    }
+  }, 20_000);
+
+  it('and refuses a value the key cannot sign', async () => {
+    const { signBlinded: serverSign } = await import('../../server/utils/blind-sign');
+    const key = await generateKey();
+    expect(() => serverSign(bytesToBase64(new Uint8Array(256).fill(255)), key)).toThrow(/out of range/);
+    expect(() => serverSign(bytesToBase64(new Uint8Array(32).fill(1)), key)).toThrow(/out of range/);
+  });
+});
