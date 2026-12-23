@@ -399,3 +399,13 @@ BEGIN
     GRANT UPDATE ("superseded_by_id") ON "proposal_votes" TO mazi_vote;
   END IF;
 END $$;
+--> statement-breakpoint
+-- Migration 0004 allowed only yes / no / abstain, and no later one lifted it:
+-- on a database built from the migrations, every ballot with options of its
+-- own (counter-proposals, elections, polls, statutes voted by article) was
+-- refused. The application knows which choices a ballot takes; the database
+-- keeps the shape.
+ALTER TABLE "proposal_votes" DROP CONSTRAINT IF EXISTS "proposal_votes_choice_check";
+--> statement-breakpoint
+ALTER TABLE "proposal_votes" ADD CONSTRAINT "proposal_votes_choice_check"
+  CHECK ("choice" ~ '^[a-z0-9_]+$' AND char_length("choice") <= 20000) NOT VALID;

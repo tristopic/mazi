@@ -12,6 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { hasDatabase } from '../helpers/database';
 import {
   BALLOT_CHOICE_MAX_LENGTH,
   CLASSIC_BALLOT_CHOICES,
@@ -76,5 +77,18 @@ describe('vote route wiring', () => {
     const helper = src.slice(src.indexOf('function ballotRefusal('), src.indexOf('function ballotRefusal(') + 800);
     expect(helper).toMatch(/validBallotChoices\(proposal\)/);
     expect(helper).toMatch(/decodeArticleChoice\(/);
+  });
+});
+
+describe('the database', () => {
+  // Migration 0004 let in yes/no/abstain only, so a ballot with options of its
+  // own passed every check above and then failed on insert.
+  it.skipIf(!hasDatabase)('takes every choice the application takes, and nothing else', async () => {
+    const { pool } = await import('../../server/db');
+    const result = await pool.query(`SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'proposal_votes_choice_check'`);
+    const rule = result.rows[0].def.replace(/ NOT VALID$/, '').replace(/^CHECK /, '');
+    const takes = async (choice: string) => (await pool.query(`SELECT ${rule} AS ok FROM (SELECT $1::text AS choice) v`, [choice])).rows[0].ok;
+    for (const good of ['yes', 'final', 'counter_12', 'status_quo', 'x'.repeat(BALLOT_CHOICE_MAX_LENGTH), 'e1_10z']) expect(await takes(good), good).toBe(true);
+    for (const bad of ['', 'YES', 'a b', "1;drop"]) expect(await takes(bad), bad).toBe(false);
   });
 });
