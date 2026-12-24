@@ -20,6 +20,8 @@ export const deliberations = pgTable("deliberations", {
   cycle: smallint("cycle").notNull().default(1),
   rules: jsonb("rules").$type<LivingRules>().notNull(),
   testPace: boolean("test_pace").notNull().default(false),
+  // Grows with every act, so that readers can ask whether anything changed.
+  stamp: integer("stamp").notNull().default(0),
   openedAt: timestamp("opened_at"),
   tidyAt: timestamp("tidy_at"),
   quietAt: timestamp("quiet_at"),

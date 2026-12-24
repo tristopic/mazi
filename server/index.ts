@@ -2,6 +2,7 @@ import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
 import { apiLimit, authLimit } from './utils/rate-limiter';
 import { logger } from './utils/logger';
+import compression from 'compression';
 import { csrfBootstrap, csrfMiddleware } from './utils/csrf';
 import { initSentry } from './utils/sentry';
 import { registerRoutes } from "./routes";
@@ -56,6 +57,14 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 // proposal's text get room for one. Everything else keeps the tight default.
 app.use(['/api/communities/:communityId/proposals', '/api/proposals'], express.json({ limit: "512kb" }));
 app.use(express.json({ limit: "100kb" }));
+
+// Text travels compressed. The token answer does not (its length must say
+// nothing about it), and neither does the live stream, which is sent in pieces.
+app.use(compression({
+  threshold: 1024,
+  level: 4,
+  filter: (req, res) => req.path !== '/api/csrf' && !/event-stream/.test(String(res.getHeader('Content-Type') ?? '')) && compression.filter(req, res),
+}));
 
 // Apply rate limiting to all API routes
 app.use('/api/', apiLimit);

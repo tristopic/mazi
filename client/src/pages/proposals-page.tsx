@@ -19,7 +19,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useCommunityDirectory } from '@/hooks/use-community-membership';
 import { CommunityJoinAction } from '@/components/community/CommunityJoinAction';
 import { Link, useLocation } from 'wouter';
@@ -104,15 +104,24 @@ export default function ProposalsPage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
 
-  const proposalQuery = useQuery({ queryKey: ['/api/proposals'], queryFn: async () => (await api.get<Proposal[]>('/api/proposals')).data });
-  const directory = useCommunityDirectory();
-  const proposals = proposalQuery.data ?? [];
-  const communities = directory.data ?? [];
-  const loading = proposalQuery.isLoading || directory.isLoading;
   const [pageLimit, setPageLimit] = useState(PAGE_SIZE);
 
   const initial = useMemo(readFilters, []);
   const [search, setSearch] = useState('');
+  // The list carries only the beginning of each text, so words are looked up
+  // on the server, in the whole of it.
+  const [term, setTerm] = useState('');
+  useEffect(() => { const timer = setTimeout(() => setTerm(search.trim()), 300); return () => clearTimeout(timer); }, [search]);
+  const proposalQuery = useQuery({ queryKey: ['/api/proposals'], queryFn: async () => (await api.get<Proposal[]>('/api/proposals')).data });
+  const searchQuery = useQuery({
+    queryKey: ['/api/proposals', { q: term }], enabled: !!term, placeholderData: keepPreviousData,
+    queryFn: async () => (await api.get<Proposal[]>(`/api/proposals?q=${encodeURIComponent(term)}`)).data,
+  });
+  const directory = useCommunityDirectory();
+  const allProposals = proposalQuery.data ?? [];
+  const proposals = term ? searchQuery.data ?? [] : allProposals;
+  const communities = directory.data ?? [];
+  const loading = proposalQuery.isLoading || directory.isLoading || (!!term && searchQuery.isLoading);
   const [scope, setScope] = useState(initial.scope);
   const [typeFilter, setTypeFilter] = useState<string>(initial.type);
   const [stageFilter, setStageFilter] = useState<string>(initial.stage);
@@ -140,13 +149,11 @@ export default function ProposalsPage() {
 
   // The viewer's drafts are theirs alone and not part of the register.
   const myDrafts = useMemo(
-    () => proposals.filter((p) => p.status === 'draft' && user && p.authorId === user.id),
-    [proposals, user],
+    () => allProposals.filter((p) => p.status === 'draft' && user && p.authorId === user.id),
+    [allProposals, user],
   );
 
   const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-
     const matches = proposals.filter((p) => {
       const stage = proposalStageOf(p.status);
       if (stage === 'draft') return false;
@@ -156,10 +163,6 @@ export default function ProposalsPage() {
       if (stageFilter !== ALL && stageFilter !== 'active' && stage !== stageFilter) return false;
       if (communityFilter !== ALL && String(p.communityId) !== communityFilter) return false;
       if (categoryFilter !== ALL && p.category !== categoryFilter) return false;
-      if (term) {
-        const hay = `${p.question ?? ''} ${p.solution ?? ''}`.toLowerCase();
-        if (!hay.includes(term)) return false;
-      }
       return true;
     });
 
@@ -171,7 +174,7 @@ export default function ProposalsPage() {
     };
     matches.sort(sorter[sort]);
     return matches;
-  }, [proposals, search, typeFilter, stageFilter, communityFilter, categoryFilter, sort, scope, communities, user]);
+  }, [proposals, typeFilter, stageFilter, communityFilter, categoryFilter, sort, scope, communities, user]);
 
   // Reset pagination whenever filters change.
   useEffect(() => {

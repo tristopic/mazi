@@ -72,7 +72,10 @@ const get = <T,>(url: string) => async () => (await api.get<T>(url)).data;
 
 export function useOverview(id: number) {
   return useQuery({
-    queryKey: key(id, 'overview'), queryFn: get<Overview>(base(id)), staleTime: 5_000,
+    queryKey: key(id, 'overview'), staleTime: 5_000,
+    // When nothing has changed the browser gives back the page it holds, so
+    // the time is read from the answer and not from the page.
+    queryFn: async () => { const { data, headers } = await api.get<Overview>(base(id)); return { ...data, now: headers.get('date') ?? data.now }; },
     refetchInterval: (q) => (q.state.data?.closedAt ? false : q.state.data?.testPace ? 5_000 : 20_000), refetchOnWindowFocus: true,
   });
 }

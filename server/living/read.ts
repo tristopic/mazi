@@ -63,36 +63,92 @@ async function peopleOf(ids: (number | null | undefined)[]) {
   return Object.fromEntries(rows.map((p) => [p.id, { name: p.name, username: p.username, avatar: p.avatar }]));
 }
 
-/** The whole page: the text with its counters, the steps, the ballot that is open, and what this member has done. */
-export async function overview(d: Deliberation, viewer: { id?: number; member: boolean }) {
-  const now = livingNow();
-  const [blocks, items, versions, elections, talkCounts, mine, joinedAt] = await Promise.all([
-    deliberationRepo.blocks(d), cards(d, now), deliberationRepo.versions(d.proposalId), deliberationRepo.elections(d.proposalId),
-    deliberationRepo.talkCounts(d.proposalId),
-    viewer.id ? deliberationRepo.mine(d.proposalId, viewer.id) : null,
-    viewer.id ? deliberationRepo.joinedAt(d.communityId, viewer.id) : undefined,
+// ── the whole page ───────────────────────────────────────────────────────
+
+/**
+ * What every reader of a text gets alike: the text with its counters, the
+ * items, the steps. It is made once and kept until the next act (`stamp`),
+ * the next phase, or five minutes, after which a changed name shows too.
+ */
+async function makeShared(d: Deliberation, now: Date) {
+  const [blocks, items, versions, elections, talkCounts] = await Promise.all([
+    deliberationRepo.blocks(d), cards(d, now), deliberationRepo.versions(d.proposalId), deliberationRepo.elections(d.proposalId), deliberationRepo.talkCounts(d.proposalId),
   ]);
-  const open = elections[elections.length - 1];
-  const ballotsCast = open && !open.closedAt && open.opensAt <= now ? await deliberationRepo.ballotsCast(d.proposalId, open.no) : null;
-  const review = open?.closedAt ? await deliberationRepo.checksAndFlags(d.proposalId, open.no) : null;
+  const last = elections[elections.length - 1];
+  const review = last?.closedAt ? await deliberationRepo.checksAndFlags(d.proposalId, last.no) : null;
   const { proposalId, communityId, step, cycle, rules, testPace, openedAt, tidyAt, quietAt, freezeAt, lockAt, lockedAt, stepDueAt, versionMajor, versionMinor, outcome, closedAt } = d;
-  return {
+  const page = {
     proposalId, communityId, step, cycle, rules, testPace, openedAt, tidyAt, quietAt, freezeAt, lockAt, lockedAt, stepDueAt, outcome, closedAt,
-    now, phase: phaseOf(clockOf(d, now)) as Phase, version: { major: versionMajor, minor: versionMinor },
+    phase: phaseOf(clockOf(d, now)) as Phase, version: { major: versionMajor, minor: versionMinor },
     blocks: blocks.map(({ id, kind, code, article, marker, text, rev }) => ({ id, kind, code, article, marker, text, rev })),
     items, talkCounts,
     versions: versions.map(({ major, minor, cycle: round, kind, itemId, textHash, createdAt }) => ({ major, minor, cycle: round, kind, itemId, textHash, createdAt })),
-    elections: elections.map((e) => ({
-      no: e.no, kind: e.kind, cycle: e.cycle, ballot: e.ballot, eligible: e.eligible, membersUntil: e.membersUntil, opensAt: e.opensAt, closesAt: e.closesAt, closedAt: e.closedAt, result: e.result,
-      cast: e === open ? ballotsCast : e.result?.ballots ?? null,
-      mayVote: !!joinedAt && joinedAt <= e.membersUntil,
-    })),
     review: review && {
       checks: review.checks.map(({ id, userId, dueAt, doneAt, replacedAt, verdict, note }) => ({ id, userId, dueAt, doneAt, replacedAt, verdict, note })),
       flags: review.flags,
     },
-    viewer: { id: viewer.id ?? null, member: viewer.member, ...(mine ?? { supports: [], marks: [], opinions: [], checks: [] }) },
     people: await peopleOf([...items.flatMap((i) => [i.authorId, i.ownerId]), ...(review?.checks.map((c) => c.userId) ?? []), ...(review?.flags.map((f) => f.authorId) ?? [])]),
+  };
+  return { page, json: JSON.stringify(page), elections };
+}
+type Shared = Awaited<ReturnType<typeof makeShared>>;
+
+const kept = new Map<number, { key: string; made: Promise<Shared> }>();
+const KEPT_TEXTS = 50;
+const KEPT_MS = 5 * 60_000;
+
+function shared(d: Deliberation, now: Date): { key: string; made: Promise<Shared> } {
+  const key = [d.stamp, phaseOf(clockOf(d, now)), Math.floor(now.getTime() / KEPT_MS)].join('.');
+  let one = kept.get(d.proposalId);
+  if (one?.key !== key) {
+    one = { key, made: makeShared(d, now) };
+    one.made.catch(() => kept.delete(d.proposalId));
+  }
+  // The one read last goes to the end, so the one that leaves is the one nobody reads.
+  kept.delete(d.proposalId);
+  kept.set(d.proposalId, one);
+  if (kept.size > KEPT_TEXTS) kept.delete(kept.keys().next().value!);
+  return one;
+}
+
+/** Ballots cast in the election that runs, counted again at most every few seconds. */
+const casts = new Map<number, { no: number; at: number; n: Promise<number> }>();
+const CAST_MS = 5_000;
+function castNow(proposalId: number, no: number): Promise<number> {
+  const had = casts.get(proposalId);
+  if (had && had.no === no && Date.now() - had.at < CAST_MS) return had.n;
+  const n = deliberationRepo.ballotsCast(proposalId, no);
+  n.catch(() => casts.delete(proposalId));
+  casts.set(proposalId, { no, at: Date.now(), n });
+  return n;
+}
+/** A ballot was just counted here: the next reading counts again. */
+export const ballotCounted = (proposalId: number): void => { casts.delete(proposalId); };
+
+/**
+ * The whole page for one reader. `tag` names exactly this answer: with the
+ * same one, nothing the reader would see has changed, and `body` is not needed.
+ */
+export async function overviewFor(d: Deliberation, viewerId?: number) {
+  const now = livingNow();
+  const common = shared(d, now);
+  const [{ page, json, elections }, joinedAt] = await Promise.all([common.made, viewerId ? deliberationRepo.joinedAt(d.communityId, viewerId) : undefined]);
+  const open = elections[elections.length - 1];
+  const cast = open && !open.closedAt && open.opensAt <= now ? await castNow(d.proposalId, open.no) : null;
+  const own = async () => ({
+    now,
+    elections: elections.map((e) => ({
+      no: e.no, kind: e.kind, cycle: e.cycle, ballot: e.ballot, eligible: e.eligible, membersUntil: e.membersUntil, opensAt: e.opensAt, closesAt: e.closesAt, closedAt: e.closedAt, result: e.result,
+      cast: e === open ? cast : e.result?.ballots ?? null,
+      mayVote: !!joinedAt && joinedAt <= e.membersUntil,
+    })),
+    viewer: { id: viewerId ?? null, member: !!joinedAt, ...(viewerId ? await deliberationRepo.mine(d.proposalId, viewerId) : { supports: [], marks: [], opinions: [], checks: [] }) },
+  });
+  return {
+    tag: `W/"${[d.proposalId, common.key, cast ?? '', viewerId ?? 0, joinedAt?.getTime() ?? 0].join('-')}"`,
+    page: async () => ({ ...page, ...(await own()) }),
+    /** The same as JSON, without writing the common part out again for each reader. */
+    body: async () => `${json.slice(0, -1)},${JSON.stringify(await own()).slice(1)}`,
   };
 }
 

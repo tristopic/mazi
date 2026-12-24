@@ -126,9 +126,13 @@ export function registerDeliberationRoutes(app: Express): void {
     });
 
   // ── reading ────────────────────────────────────────────────────────────
-  app.get('/api/deliberations/:id', readable, answer(async (req) => {
-    const d = await load(req);
-    return read.overview(d, { id: req.user?.id, member: await isMember(d.communityId, req.user?.id) });
+  // A page asks for this every few seconds. While nothing has changed the
+  // answer is «304, you have it», without the text.
+  app.get('/api/deliberations/:id', readable, answer(async (req, res) => {
+    const { tag, body } = await read.overviewFor(await load(req), req.user?.id);
+    res.set({ ETag: tag, 'Cache-Control': 'private, no-cache', Vary: 'Cookie' });
+    if (req.fresh) return res.status(304).end();
+    return res.type('json').send(await body());
   }));
   app.get('/api/deliberations/:id/items/:item', readable, answer(async (req) => read.item(await load(req), param(req, 'item'), req.user?.id)));
   app.get('/api/deliberations/:id/sections/:block', readable, answer(async (req) => read.paragraph(await load(req), param(req, 'block'))));
@@ -246,6 +250,7 @@ export function registerDeliberationRoutes(app: Express): void {
     try {
       // The same token casts again until voting ends: the last ballot counts.
       const cast = await proposalRepo.castAnonymousBallot(d.proposalId, token, choice, { replace: true });
+      read.ballotCounted(d.proposalId);
       return res.status(201).json({ rowHash: cast.receipt.rowHash, castAt: cast.receipt.castAt });
     } catch (error) {
       if (error instanceof VotingClosedError) return res.status(409).json({ message: reasonWords('notVoting', langOf(req)), code: 'notVoting' });

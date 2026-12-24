@@ -554,6 +554,20 @@
       "when": 1798072355715,
       "tag": "0076_default_theme_agora",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798073035306,
+      "tag": "0077_session_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798073353786,
+      "tag": "0078_deliberation_stamp",
+      "breakpoints": true
     }
   ]
 }

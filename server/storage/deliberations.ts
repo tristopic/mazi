@@ -448,11 +448,25 @@ export class DeliberationRepository {
    * server took it.
    */
   async withLock<T>(proposalId: number, fn: (t: DeliberationTx) => Promise<T>, clock?: () => Date): Promise<T | undefined> {
+    // Members of this server queue here, not in the database: a hundred acts
+    // on one text would otherwise hold every connection while they wait, and
+    // nobody could read anything meanwhile.
+    const before = this.queues.get(proposalId);
+    const turn = (async () => { await before?.catch(() => {}); return this.locked(proposalId, fn, clock); })();
+    this.queues.set(proposalId, turn);
+    try { return await turn; } finally { if (this.queues.get(proposalId) === turn) this.queues.delete(proposalId); }
+  }
+  private readonly queues = new Map<number, Promise<unknown>>();
+
+  private locked<T>(proposalId: number, fn: (t: DeliberationTx) => Promise<T>, clock?: () => Date): Promise<T | undefined> {
     return db.transaction(async (tx) => {
       const [d] = await tx.select().from(deliberations).where(eq(deliberations.proposalId, proposalId)).for('update');
       if (!d) return undefined;
       const now = clock ? clock() : new Date(Number((await tx.execute(sql`SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::text AS ms`)).rows[0].ms));
-      return fn(new DeliberationTx(tx, d, now));
+      const t = new DeliberationTx(tx, d, now);
+      const result = await fn(t);
+      await t.patch({ stamp: t.d.stamp + 1 });
+      return result;
     });
   }
 
@@ -656,12 +670,12 @@ export class DeliberationRepository {
   /** Everything a member has put into deliberations, for the export of their data (GDPR Art. 15). */
   async exportFor(userId: number) {
     const [items, comments, args, sources, opinions, supports, marks] = await Promise.all([
-      db.select().from(deliberationItems).where(or(eq(deliberationItems.authorId, userId), eq(deliberationItems.ownerId, userId))),
-      db.select().from(deliberationComments).where(eq(deliberationComments.authorId, userId)),
-      db.select().from(deliberationArguments).where(eq(deliberationArguments.authorId, userId)),
-      db.select().from(deliberationSources).where(eq(deliberationSources.addedBy, userId)),
-      db.select().from(deliberationOpinions).where(eq(deliberationOpinions.userId, userId)),
-      db.select().from(deliberationSupports).where(eq(deliberationSupports.userId, userId)),
+      db.select().from(deliberationItems).where(or(eq(deliberationItems.authorId, userId), eq(deliberationItems.ownerId, userId))).orderBy(asc(deliberationItems.id)),
+      db.select().from(deliberationComments).where(eq(deliberationComments.authorId, userId)).orderBy(asc(deliberationComments.id)),
+      db.select().from(deliberationArguments).where(eq(deliberationArguments.authorId, userId)).orderBy(asc(deliberationArguments.id)),
+      db.select().from(deliberationSources).where(eq(deliberationSources.addedBy, userId)).orderBy(asc(deliberationSources.id)),
+      db.select().from(deliberationOpinions).where(eq(deliberationOpinions.userId, userId)).orderBy(asc(deliberationOpinions.itemId)),
+      db.select().from(deliberationSupports).where(eq(deliberationSupports.userId, userId)).orderBy(asc(deliberationSupports.itemId)),
       db.select().from(deliberationMarks).where(eq(deliberationMarks.userId, userId)),
     ]);
     return { items, comments, arguments: args, sources, opinions, supports, marks };

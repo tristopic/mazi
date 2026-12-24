@@ -75,8 +75,8 @@ export function registerProposalsRoutes(app: Express): void {
 
   app.get("/api/proposals", async (req: any, res) => {
     try {
-      const { limit } = req.query;
-      const all = await proposalRepo.getAllProposals(limit ? parseInt(limit as string) : undefined);
+      const { limit, q } = req.query;
+      const all = await proposalRepo.getAllProposals(limit ? parseInt(limit as string) : undefined, typeof q === 'string' ? q.trim().slice(0, 200) : undefined);
       // Global list respects per-community content visibility (public
       // communities plus the viewer's own memberships) and draft privacy.
       const visible = await visibleCommunityIdSet(all.map((p) => p.communityId), req.user?.id);

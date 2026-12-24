@@ -164,6 +164,8 @@ export const requireAuth = (req: any, res: any, next: any) => {
 };
 
 
+const TOUCH_EVERY_MS = 60 * 60 * 1000;
+
 export function setupAuth(app: Express) {
   const sessionSecret = process.env.SESSION_SECRET;
   if (!sessionSecret) {
@@ -181,6 +183,18 @@ export function setupAuth(app: Express) {
     tableName: "user_sessions",
     createTableIfMissing: true,
   });
+
+  // Every request pushed the end of its session 30 days on, with a write to
+  // the database for each picture and each poll. Once an hour is enough.
+  const touch = sessionStore.touch.bind(sessionStore);
+  const touched = new Map<string, number>();
+  sessionStore.touch = (sid: string, sess: session.SessionData, done?: () => void) => {
+    const now = Date.now();
+    if (now - (touched.get(sid) ?? 0) < TOUCH_EVERY_MS) return done?.();
+    if (touched.size >= 50_000) touched.clear();
+    touched.set(sid, now);
+    touch(sid, sess, done);
+  };
 
   const sessionSettings: session.SessionOptions = {
     secret: sessionSecret,

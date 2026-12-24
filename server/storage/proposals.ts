@@ -18,6 +18,7 @@ import { castProposalVoteWithChain, castAnonymousVoteWithChain, type VoteReceipt
  * table's name off and `proposal_id = id` would then mean something else.
  */
 export const livingStep = sql<number | null>`(SELECT d.step FROM deliberations d WHERE d.proposal_id = "proposals"."id")`;
+const LISTED_TEXT = 600;
 /** A proposal as lists read it. */
 export type ListedProposal = Proposal & { livingStep: number | null };
 
@@ -87,16 +88,33 @@ export class ProposalRepository {
     return proposal;
   }
 
-  /** Get all proposals (globally). */
-  async getAllProposals(limit?: number): Promise<ListedProposal[]> {
+  /**
+   * Every proposal, newest first, for lists: long texts come as their
+   * beginning, because a list with the statutes of forty communities in it
+   * weighs megabytes. `search` looks in the whole title and text.
+   */
+  async getAllProposals(limit?: number, search?: string): Promise<ListedProposal[]> {
+    const pattern = search ? `%${search.replace(/[\\%_]/g, '\\$&')}%` : undefined;
     const query = db
-      .select({ ...getTableColumns(proposals), livingStep })
+      .select({
+        ...getTableColumns(proposals), livingStep,
+        solution: sql<string>`left(${proposals.solution}, ${LISTED_TEXT})`,
+        finalText: sql<string | null>`left(${proposals.finalText}, ${LISTED_TEXT})`,
+      })
       .from(proposals)
+      .where(pattern ? or(ilike(proposals.question, pattern), ilike(proposals.solution, pattern)) : undefined)
       .orderBy(desc(proposals.createdAt));
     if (limit) {
       query.limit(limit);
     }
     return await query;
+  }
+
+  /** What a community's page lists: no texts at all. */
+  async listForSummary(communityId: number) {
+    return db.select({
+      id: proposals.id, question: proposals.question, status: proposals.status, livingStep, kind: proposals.kind, authorId: proposals.authorId, createdAt: proposals.createdAt,
+    }).from(proposals).where(eq(proposals.communityId, communityId)).orderBy(desc(proposals.createdAt));
   }
 
   /** Search proposals by text. */

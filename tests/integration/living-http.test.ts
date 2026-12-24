@@ -4,8 +4,9 @@
  * blind signatures.
  */
 import express from 'express';
-import type { Server } from 'node:http';
+import { get as httpGet, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hasDatabase } from '../helpers/database';
 import { TEXT, handClock, makeCommunity, removeCommunity, type TestCommunity } from '../helpers/living';
@@ -130,6 +131,55 @@ describe.skipIf(!hasDatabase)('a living text over HTTP', () => {
     expect((await say(3, 'oppose')).body).toMatchObject({ support: 2, oppose: 1, userVote: 'oppose' });
     expect((await say(99, 'support')).status).toBe(403);
     expect((await call(1, 'GET', `/api/proposals/${p.id}/support`)).body).toMatchObject({ support: 2, oppose: 1, userVote: 'support' });
+  });
+
+  it('sends the page again only when something on it has changed', async () => {
+    const ask = async (who: number | null, tag?: string) => {
+      // Not fetch: Node's adds «no-cache» to a request that carries a tag, which a browser does not.
+      const res = await new Promise<IncomingMessage>((ok, no) => { httpGet(`${base}${at()}`, { headers: { ...(who === null ? {} : { 'x-user': String(who) }), ...(tag ? { 'if-none-match': tag } : {}) } }, ok).on('error', no); });
+      let text = '';
+      for await (const part of res.setEncoding('utf8')) text += part;
+      return { status: res.statusCode, tag: res.headers.etag!, body: text ? JSON.parse(text) : null };
+    };
+    const first = await ask(1);
+    expect(first.status).toBe(200);
+    expect(await ask(1, first.tag)).toMatchObject({ status: 304, body: null });
+    // Someone else's page is never «the same», nor is a visitor's.
+    const other = await ask(2, first.tag);
+    expect(other).toMatchObject({ status: 200, body: { viewer: { id: c.ids[2] } } });
+    expect(await ask(null, first.tag)).toMatchObject({ status: 200, body: { viewer: { id: null, member: false } } });
+    // Any act of any member makes a new page, for everyone.
+    const b = first.body.blocks.find((x: any) => x.kind === 'paragraph') ?? first.body.blocks[1];
+    expect((await call(3, 'POST', at('/comments'), { blockId: b.id, body: 'Κάτι νέο' })).status).toBe(200);
+    const after = await ask(1, first.tag);
+    expect(after.status).toBe(200);
+    expect(after.tag).not.toBe(first.tag);
+    expect(after.body.talkCounts).not.toEqual(first.body.talkCounts);
+    expect((await ask(2, other.tag)).status).toBe(200);
+    expect((await ask(1, after.tag)).status).toBe(304);
+  });
+
+  it('lets others read while a crowd acts on the same text', async () => {
+    const { pool } = await import('../../server/db');
+    const b = (await page()).blocks[1];
+    let done = false;
+    const crowd = Promise.all(Array.from({ length: 60 }, (_, i) => call(1 + (i % 30), 'POST', at('/comments'), { blockId: b.id, body: `Σχόλιο ${i}` }))).finally(() => { done = true; });
+    // They wait for each other here, not in the database with a connection in hand.
+    const watch = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await watch.connect();
+    let held = 0;
+    while (!done) {
+      const pids = (pool as any)._clients.map((client: any) => client.processID);
+      held = Math.max(held, (await watch.query("SELECT 1 FROM pg_stat_activity WHERE pid = ANY($1) AND wait_event_type = 'Lock'", [pids])).rowCount ?? 0);
+    }
+    await watch.end();
+    const replies = await crowd;
+    expect(replies.every((r) => r.status === 200)).toBe(true);
+    expect(new Set(replies.map((r) => r.body.id)).size).toBe(60);
+    expect(held).toBe(0);
+    // One act that fails does not hold up the ones behind it.
+    const mixed = await Promise.all([call(1, 'POST', at('/comments'), { blockId: 2_000_000_000, body: 'x' }), call(2, 'POST', at('/comments'), { blockId: b.id, body: 'y' })]);
+    expect(mixed.map((r) => r.status < 300)).toEqual([false, true]);
   });
 
   it('carries a discussion', async () => {
