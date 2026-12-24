@@ -1835,7 +1835,7 @@ const en: TranslationDictionary = {
   'walkthrough.hiw_featureF_3': 'Changes only via AI, amendments protected',
   'walkthrough.demo_final_merged': 'Creation of a low-emission zone (LEZ) in the historic centre, with free public transport inside the zone, promotion of electric vehicles and a strengthened bike-lane network on the main axes.',
   'walkthrough.demo_final_alternative': 'Construction of underground parking on the edges of the historic centre, with free public transport from the car parks into the centre.',
-  'hiw.tracks_title': 'Two tracks',
+  'hiw.tracks_title': 'Three tracks',
   'hiw.tracks_subtitle': 'Every proposal picks its track at creation.',
   'hiw.tracks_ballot_note': 'When counter-proposals exist, the final vote is single-choice: the final text, each alternative, or “No change”.',
   'proposal.final_review_accept_live': 'Accept the final text',

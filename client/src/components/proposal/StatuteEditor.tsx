@@ -25,13 +25,15 @@ import { StatuteStructureHint } from '@/components/proposal/ArticlePreview';
 interface StatuteEditorProps {
   text: string;
   onChange: (text: string) => void;
+  /** It opens as a living text, so its articles are improved, not voted one by one. */
+  living?: boolean;
 }
 
 const docFrom = (text: string): StatuteDoc | null => (text.trim() ? parseStatuteDoc(text) : emptyStatuteDoc());
 
 const iconButton = 'h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground';
 
-export function StatuteEditor({ text, onChange }: StatuteEditorProps) {
+export function StatuteEditor({ text, onChange, living }: StatuteEditorProps) {
   const { t } = useTranslation();
   const [doc, setDoc] = useState<StatuteDoc | null>(() => docFrom(text));
   const written = useRef<string | null>(null);
@@ -114,6 +116,7 @@ export function StatuteEditor({ text, onChange }: StatuteEditorProps) {
       <p className={`rounded-md px-3 py-2 text-sm ${repeated.size ? 'border border-destructive/40 bg-destructive/5 text-destructive' : 'bg-muted/50 text-foreground/80'}`} data-testid="statute-ballot-summary">
         {repeated.size
           ? t('statute.repeated', { refs: [...repeated].join(', ') })
+          : living ? t('living.form.sections')
           : articles >= 2 ? t('statute.ballot_summary', { n: articles }) : t('statute.ballot_needs_two')}
       </p>
 

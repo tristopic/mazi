@@ -12,8 +12,7 @@ import { Link, useLocation } from "wouter";
 import {
   FileText, CheckCircle, Edit3, TrendingUp, Users, Vote,
   Shield, ArrowRight, Zap, Globe, Lock, Award,
-  Mic, Rss, Bell, Video, Smartphone, Clock, Building2
-} from "lucide-react";
+  Mic, Rss, Bell, Video, Smartphone, Clock, Building2, FilePenLine } from "lucide-react";
 
 export default function HowItWorksPage() {
   const { t, locale } = useTranslation();
@@ -84,11 +83,18 @@ export default function HowItWorksPage() {
             </div>
           </div>
 
-          {/* Two tracks */}
+          {/* Three tracks */}
           <div className="mb-16">
-            <h2 className="text-2xl font-bold text-center mb-2">{t('hiw.tracks_title') || 'Δύο διαδρομές'}</h2>
+            <h2 className="text-2xl font-bold text-center mb-2">{t('hiw.tracks_title')}</h2>
             <p className="text-center text-muted-foreground mb-6 max-w-2xl mx-auto">{t('hiw.tracks_subtitle')}</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+            <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-3">
+              <Card>
+                <CardContent className="p-6">
+                  <FilePenLine className="mb-3 h-8 w-8 text-primary" />
+                  <h3 className="font-semibold text-lg mb-2">{t('living.track')}</h3>
+                  <p className="text-sm text-muted-foreground">{t('living.track.help')}</p>
+                </CardContent>
+              </Card>
               <Card>
                 <CardContent className="p-6">
                   <Users className="w-8 h-8 text-primary mb-3" />
