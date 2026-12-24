@@ -29,13 +29,13 @@ function renderOgPage(opts: { url: string; title: string; description: string; i
 <html lang="el">
 <head>
     <meta charset="UTF-8">
-    <title>${title} - Mazi</title>
+    <title>${title} - Agora X</title>
     <meta property="og:type" content="article">
     <meta property="og:url" content="${opts.url}">
     <meta property="og:title" content="${title}">
     <meta property="og:description" content="${description}">
     <meta property="og:image" content="${opts.image}">
-    <meta property="og:site_name" content="Mazi">
+    <meta property="og:site_name" content="Agora X">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="${title}">
     <meta name="twitter:description" content="${description}">
@@ -46,7 +46,7 @@ function renderOgPage(opts: { url: string; title: string; description: string; i
     <div style="font-family: Arial; max-width: 600px; margin: 2rem auto; padding: 2rem;">
         <h1>${title}</h1>
         <p>${description}</p>
-        <a href="${opts.url}" style="background: #2563eb; color: white; padding: 0.5rem 1rem; text-decoration: none; border-radius: 6px; display: inline-block;">Άνοιγμα στο Mazi</a>
+        <a href="${opts.url}" style="background: #2563eb; color: white; padding: 0.5rem 1rem; text-decoration: none; border-radius: 6px; display: inline-block;">Άνοιγμα στο Agora X</a>
     </div>
 </body>
 </html>`;
@@ -66,7 +66,7 @@ export function registerMiscRoutes(app: Express): void {
       if (!proposal) return next();
       const community = await communityRepo.getCommunity(proposal.communityId);
       const base = `${req.protocol}://${req.get('host')}`;
-      const description = `${(proposal.solution ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180)} — Πρόταση στην κοινότητα ${community?.name ?? 'Mazi'}. Συμμετοχή στη συνδιαμόρφωση στο Mazi.`;
+      const description = `${(proposal.solution ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180)} — Πρόταση στην κοινότητα ${community?.name ?? 'Agora X'}. Συμμετοχή στη συνδιαμόρφωση στο Agora X.`;
       res.send(renderOgPage({
         url: `${base}/proposals/${id}`,
         title: proposal.question,
@@ -86,7 +86,7 @@ export function registerMiscRoutes(app: Express): void {
       if (!poll || (poll.status !== 'live' && poll.status !== 'closed')) return next();
       const base = `${req.protocol}://${req.get('host')}`;
       const tierNote = poll.tier === 'certified'
-        ? 'Πιστοποιημένη δημοσκόπηση του Mazi'
+        ? 'Πιστοποιημένη δημοσκόπηση του Agora X'
         : 'Κοινοτική (ανεπίσημη) δημοσκόπηση';
       const action = poll.status === 'live'
         ? '🗳️ Συμμετοχή τώρα — ανώνυμα, με πλήρη μεθοδολογική διαφάνεια.'
@@ -109,7 +109,7 @@ export function registerMiscRoutes(app: Express): void {
       const community = await communityRepo.getCommunity(id);
       if (!community) return next();
       const base = `${req.protocol}://${req.get('host')}`;
-      const description = `${(community.description ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)} — Κοινότητα στο Mazi. Συμμετοχή στη συνδιαμόρφωση, τις προτάσεις και τις τηλεδιασκέψεις.`.trim();
+      const description = `${(community.description ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)} — Κοινότητα στο Agora X. Συμμετοχή στη συνδιαμόρφωση, τις προτάσεις και τις τηλεδιασκέψεις.`.trim();
       res.send(renderOgPage({
         url: `${base}/communities/${id}`,
         title: community.name,
@@ -314,7 +314,7 @@ export function registerMiscRoutes(app: Express): void {
       + '<body style="font:16px/1.6 system-ui;max-width:34rem;margin:15vh auto;padding:0 1.5rem;color:#14212E">'
       + '<h1 style="font:400 1.6rem Georgia,serif">Χωρίς πρόσβαση</h1>'
       + '<p>Η αναφορά ανατροφοδότησης είναι διαθέσιμη μόνο σε διαχειριστές.</p>'
-      + '<p><a href="/" style="color:#0B4C8C">Επιστροφή στο Mazi</a></p>',
+      + '<p><a href="/" style="color:#0B4C8C">Επιστροφή στο Agora X</a></p>',
     );
   };
 

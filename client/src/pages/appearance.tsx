@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { ACCENT_THEMES, COLOR_SCHEMES, SCHEMED_THEMES, type AccentTheme, type ColorScheme } from "@shared/theme";
 
 const SCHEME_ICON: Record<ColorScheme, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
-import { MaziLogo } from "@/components/brand/MaziLogo";
+import { Wordmark } from "@/components/brand/Wordmark";
 
 /**
  * The theme gallery: one card per palette, each rendered in its own colours.
@@ -36,7 +36,7 @@ function Miniature() {
     <div className="overflow-hidden rounded-sm border border-line bg-paper text-ink" aria-hidden="true">
       {/* header */}
       <div className="flex items-center gap-3 border-b border-line px-3 py-2">
-        <MaziLogo className="h-5 w-auto" />
+        <Wordmark />
         <span className="ml-auto flex items-center gap-2.5 text-[10px] text-ink-soft">
           <span>{t('nav.home')}</span>
           <span className="border-b-2 border-kyanos pb-0.5 font-medium text-ink">{t('nav.proposals')}</span>

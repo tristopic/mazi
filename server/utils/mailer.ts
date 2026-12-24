@@ -68,7 +68,7 @@ export function areNotificationEmailsEnabled(): boolean {
 
 /** `Mazi <no-reply@mail.mazi.example>` — the envelope and header From. */
 export function mailFrom(): string {
-  return process.env.MAIL_FROM || 'Mazi <no-reply@mail.mazi.example>';
+  return process.env.MAIL_FROM || 'Agora X <no-reply@mail.mazi.example>';
 }
 
 /**
