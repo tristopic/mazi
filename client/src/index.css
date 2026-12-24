@@ -888,6 +888,9 @@
   @media (min-width: 1280px) {
     body:has(.platform-shell-workspace) .feedback-widget-button { bottom: 6.5rem; }
   }
+  /* The living text fills the screen with its columns: there the same form
+     opens from the footer. */
+  body:has(.living) .feedback-widget-button { display: none; }
   .platform-skip-link {
     position: fixed;
     top: 8px;

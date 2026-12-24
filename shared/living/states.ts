@@ -117,7 +117,7 @@ export const mustAnswer = (q: { withdrawnAt: Date | null; solvedAt: Date | null;
 // ─── What may be done ────────────────────────────────────────────────────
 
 export type Act =
-  | 'support' | 'improve' | 'object' | 'adopt' | 'withdraw' | 'edit' | 'adapt'
+  | 'support' | 'unsupport' | 'improve' | 'object' | 'adopt' | 'withdraw' | 'edit' | 'adapt'
   | 'comment' | 'question' | 'answer' | 'argue' | 'source' | 'opinion' | 'metoo' | 'solve' | 'flag' | 'dispute';
 
 /** Why not. '' means yes. The words for each are in shared/living/words.ts. */
@@ -127,7 +127,7 @@ export type Refusal =
   | 'supporting' | 'objecting' | 'objectedAlready' | 'objectionCap' | 'adoptWindow' | 'answered';
 
 /** Acts that change or judge the text. Everything else is «Συζήτηση» and stays open in every step (Κ15). */
-const TEXT_ACTS: readonly Act[] = ['support', 'improve', 'object', 'adopt', 'withdraw', 'edit', 'adapt'];
+const TEXT_ACTS: readonly Act[] = ['support', 'unsupport', 'improve', 'object', 'adopt', 'withdraw', 'edit', 'adapt'];
 
 export function stepRefusal(act: Act, phase: Phase, step: number): Refusal {
   if (act === 'flag') return step === STEP.NEW_TEXT ? '' : 'notNewText';
@@ -182,6 +182,8 @@ export function why(
       if (settled) return 'settled';
       if (s === 'needsRebase') return 'mustRebase';
       return viewer.objects ? 'objecting' : '';
+    case 'unsupport': // Only a support that already changed the text stays.
+      return s === 'merged' ? 'inText' : '';
     case 'object':
       if (viewer.openObjections >= rules.objectionCap) return 'objectionCap';
       if (!target) return '';

@@ -37,7 +37,7 @@ export function useActs() {
 
   return {
     act, may, reason, composeFrom,
-    support: (item: Item) => { if (may('support', l.supports.has(item.id) ? null : item)) act.mutate({ path: `/items/${item.id}/support`, body: { on: !l.supports.has(item.id) } }); },
+    support: (item: Item) => { if (may(l.supports.has(item.id) ? 'unsupport' : 'support', item)) act.mutate({ path: `/items/${item.id}/support`, body: { on: !l.supports.has(item.id) } }); },
     withdraw: (item: Item) => { if (may('withdraw', item) && window.confirm(t('living.confirm.withdraw', { code: item.code }))) act.mutate({ path: `/items/${item.id}/withdraw`, done: t('living.done.withdrawn') }); },
     adopt: (item: Item) => { if (may('adopt', item)) act.mutate({ path: `/items/${item.id}/adopt`, done: t('living.done.adopted', { code: item.code }) }); },
     confirm: (item: Item) => act.mutate({ path: `/items/${item.id}/confirm`, done: t('living.done.confirmed') }),

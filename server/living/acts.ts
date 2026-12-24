@@ -217,14 +217,7 @@ export async function adopt(s: Session, actor: Actor, id: number): Promise<Delib
 
 export async function support(s: Session, actor: Actor, id: number, on: boolean): Promise<DeliberationItem> {
   const it = await itemOf(s, id);
-  if (on || !(await s.t.supportedRev(id, actor.id))) {
-    await check(s, 'support', actor, it);
-  } else {
-    // Taking a support back is refused only where supports are fixed.
-    const refusal = why('support', s.clock, { member: actor.member, isMaker: false, supports: true, objects: false, openObjections: 0 }, null, s.rules, !!s.d.closedAt);
-    if (refusal && refusal !== 'settled') throw new Refused(refusal);
-    if (it.mergedAt) throw new Refused('inText');
-  }
+  await check(s, on ? 'support' : 'unsupport', actor, it);
   if (on) await s.t.setSupport(id, actor.id, it.rev); else await s.t.dropSupport(id, actor.id);
   const counted = await s.t.recountSupports(id);
   await settle(s, counted);

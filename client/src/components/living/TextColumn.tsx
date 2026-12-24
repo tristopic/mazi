@@ -53,7 +53,9 @@ export function TextColumn({ title, meta, className }: { title: string; meta?: R
     v.goTo.current = null;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    if (r.top < 120 || r.bottom > window.innerHeight - 160) el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    // While someone writes under a paragraph, the paragraph goes to the top so that both fit.
+    if (v.draft && ON_TEXT.includes(v.draft.intent)) el.scrollIntoView({ block: 'start', behavior: 'auto' });
+    else if (r.top < 120 || r.bottom > window.innerHeight - 160) el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [v.section, v.column, v.trail, v.draft, v.goTo]);
 
   const modeLabel: Record<Reading, string> = { now: t(hasNew ? 'living.reading.new' : 'living.reading.now'), original: t('living.reading.original'), origin: t('living.reading.origin'), before: t('living.reading.before') };
@@ -108,7 +110,7 @@ const Paragraph = memo(function Paragraph({ block, latest, override, diff, newSi
     <>
       <div
         id={`section-${block.id}`} data-section={block.code} aria-current={selected ? 'true' : undefined}
-        className={cn('group relative grid grid-cols-[44px_minmax(0,1fr)_auto] gap-x-2 rounded-sm border px-2 py-2.5 sm:grid-cols-[52px_minmax(0,1fr)_auto]',
+        className={cn('group relative grid scroll-mt-20 grid-cols-[44px_minmax(0,1fr)_auto] gap-x-2 rounded-sm border px-2 py-2.5 sm:grid-cols-[52px_minmax(0,1fr)_auto]',
           selected ? 'border-line-strong bg-sunken' : 'border-transparent hover:bg-paper', c.soon > 0 && !selected && 'border-l-[3px] border-l-ag-kind-improvement-foreground')}
       >
         <button type="button" onClick={() => v.chooseSection(selected && !v.itemId ? null : block.id)} aria-pressed={selected}
@@ -118,7 +120,7 @@ const Paragraph = memo(function Paragraph({ block, latest, override, diff, newSi
         <div className="min-w-0">
           {preview ? <ItemWording itemId={preview.id} code={preview.code} /> : (
             <p className={cn('whitespace-pre-wrap break-words ag-reading-paragraph text-ink', !text && 'text-ink-faint')}>
-              {block.marker && <span className="mr-1.5 text-ink-soft">{block.marker}</span>}
+              {block.marker && block.marker.replace(/\W/g, '') !== block.code!.split('.').pop() && <span className="mr-1.5 text-ink-soft">{block.marker}</span>}
               {diff ? <Diff parts={diff} /> : text || t('living.section.removed')}
             </p>
           )}
@@ -139,11 +141,6 @@ const Paragraph = memo(function Paragraph({ block, latest, override, diff, newSi
         </span>
       </div>
       {writing && <Composer key={`${v.draft!.intent}-${v.draft!.itemId}`} className="mb-3 mt-1" />}
-      {selected && !writing && !v.itemId && override === undefined && !l.why('improve') && (
-        <div className="mb-2 flex flex-wrap gap-1.5 px-2 pt-1.5 xl:hidden">
-          <Button size="sm" variant="outline" onClick={() => v.compose('improve', { blockId: block.id })}><PencilLine aria-hidden />{t('v4.console.proposeChange')}</Button>
-        </div>
-      )}
     </>
   );
 });

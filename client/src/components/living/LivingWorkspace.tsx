@@ -27,7 +27,7 @@ import { TextColumn } from './TextColumn';
 import { useView } from './view';
 
 // Side columns stop under the top bar and above the console, and scroll on their own.
-const SIDE = 'xl:sticky xl:top-[68px] xl:max-h-[calc(100dvh-68px-112px)] xl:overflow-y-auto';
+const SIDE = 'xl:sticky xl:top-[68px] xl:max-h-[calc(100dvh-68px-136px)] xl:overflow-y-auto';
 
 export function LivingWorkspace({ id, title, breadcrumb, meta, community }: {
   id: number; title: string; breadcrumb: BreadcrumbItem[];
@@ -109,10 +109,10 @@ function Body({ title, meta, community, lost }: { title: string; meta: ReactNode
       <div className="sticky bottom-0 z-20">
         <Console />
         <ColumnSwitch value={v.column} onChange={v.setColumn} />
-      </div>
-      <StatusBar end={<span className="ag-number-code text-ink-soft">{l.versionText}</span>}>
+        <div className="max-xl:hidden"><StatusBar end={<span className="ag-number-code text-ink-soft">{l.versionText}</span>}>
         <Check className="size-4 text-yper" aria-hidden /><span>{t(v.draft ? 'living.status.draft' : 'living.status.saved')}</span>
-      </StatusBar>
+        </StatusBar></div>
+      </div>
     </div>
   );
 }

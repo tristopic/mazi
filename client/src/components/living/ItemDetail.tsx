@@ -72,7 +72,7 @@ function SupportButton({ item }: { item: Item }) {
   const acts = useActs();
   const on = l.supports.has(item.id);
   const Up = w('support').icon;
-  const no = acts.reason('support', on ? null : item);
+  const no = acts.reason(on ? 'unsupport' : 'support', item);
   return (
     <span className="flex flex-wrap items-center gap-2">
       <Button variant="outline" aria-pressed={on} disabled={!!no} className={cn(on && 'border-ag-vote-solid bg-ag-zone-proposal-background text-ag-zone-proposal-foreground')} onClick={() => acts.support(item)} data-testid="living-support-main"><Up aria-hidden />{t(on ? 'living.supporting' : 'living.support')}</Button>

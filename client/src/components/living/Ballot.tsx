@@ -54,6 +54,8 @@ export function BallotPanel({ className }: { className?: string }) {
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [at, setAt] = useState(0);
   const [editing, setEditing] = useState(false);
+  // The ballot is kept on this device, outside React: say when it has changed.
+  const [, setSent] = useState(0);
   const q = questions[at] as AnyQuestion | undefined;
   const voted = election ? !!(getPendingBallot(l.id, election.no) ?? getReceipt(l.id, election.no)) : false;
 
@@ -95,7 +97,7 @@ export function BallotPanel({ className }: { className?: string }) {
               </div>
             )}
             {open ? (election!.mayVote
-              ? <Submit election={election!.no} closesAt={election!.closesAt} ready={answers.some((a) => a !== undefined)} left={questions.length - answered} choice={() => encodeBallot(election!.no, sizes, questions.map((_, i) => answers[i] ?? null))} onSent={() => setEditing(false)} />
+              ? <Submit election={election!.no} closesAt={election!.closesAt} ready={answers.some((a) => a !== undefined)} left={questions.length - answered} choice={() => encodeBallot(election!.no, sizes, questions.map((_, i) => answers[i] ?? null))} onSent={() => { setEditing(false); setSent((n) => n + 1); }} />
               : <Notice tone="lock">{t(l.me === null ? 'living.signIn' : l.viewer.member ? 'living.ballot.joinedLate' : 'living.ballot.members')}</Notice>)
               : <Notice tone="info">{t(election ? 'living.ballot.notYet' : 'living.ballot.trialOnly')}</Notice>}
             {!final && 'leftOut' in ballot && <LeftOut q={q!} ballot={ballot} />}

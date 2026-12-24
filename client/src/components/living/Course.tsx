@@ -42,7 +42,7 @@ export function Course() {
       <button key={n} type="button" onClick={() => setOpen(open === n ? null : n)} aria-expanded={open === n} aria-current={state === 'now' ? 'step' : undefined}
         aria-label={t('living.course.step', { n: n + 1, name })} title={`${n + 1}. ${name}`}
         className={cn('inline-flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-full px-1.5 ag-label-chip',
-          state === 'now' ? 'bg-strong px-2.5 text-strong-fg' : state === 'done' ? 'text-yper' : 'border border-line text-ink-soft', state !== 'now' && 'max-lg:hidden')}>
+          state === 'now' ? 'bg-strong px-2.5 text-strong-fg' : state === 'done' ? 'text-yper' : 'border border-line text-ink-soft', state === 'now' ? 'max-sm:hidden' : 'max-lg:hidden')}>
         {state === 'done' ? <Check className="size-3.5" aria-hidden /> : <span className="ag-number-stage">{n + 1}</span>}
         {state === 'now' && <span className="max-sm:hidden">{name}</span>}
       </button>
@@ -60,8 +60,8 @@ export function Course() {
               <li key={name} className={cn('flex items-center gap-2', state === 'next' && 'max-md:hidden', state === 'done' && i < stage - 1 && 'max-md:hidden')}>
                 {i > 0 && <ChevronRight className="size-3.5 text-ink-faint max-md:hidden" aria-hidden />}
                 {state === 'now' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-line-strong py-0.5 pl-[3px] pr-1">
-                    <PathStep state="now" number={i + 1}><span className="max-[380px]:sr-only">{name}</span></PathStep>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-line-strong py-0.5 pl-[3px] pr-1 max-sm:border-0 max-sm:p-0">
+                    <button type="button" className="rounded-full sm:pointer-events-none" aria-expanded={open === l.step} onClick={() => setOpen(open === l.step ? null : l.step)}><PathStep state="now" number={i + 1}>{name}<span className="sm:hidden">· {l.step + 1}</span></PathStep></button>
                     {steps.map(dot)}
                   </span>
                 ) : (
@@ -76,7 +76,7 @@ export function Course() {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {l.testPace && <span className="rounded-full bg-warn-wash px-2.5 py-1 ag-label-chip text-warn" title={t('living.testPaceHint')}>{t('living.testPace')}</span>}
           {due && !over && (
-            <span title={dateTime(due)}>
+            <span title={dateTime(due)} className={cn(soon.length > 0 && 'max-sm:hidden')}>
               <DeadlinePill tone={left < 86_400_000 && !l.testPace ? 'pending' : 'deadline'}>
                 <span className="max-sm:hidden">{t(dueWords, { date: date(due) })}</span>
                 <strong>{left > 0 ? span(left) : t('living.time.now')}</strong>

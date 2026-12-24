@@ -29,7 +29,7 @@ export function useWords() {
       many: (n: number, k: TermKey) => `${n.toLocaleString(tag)} ${(n === 1 ? term(k, lang).word : term(k, lang).plural).toLocaleLowerCase(tag)}`,
       num: (n: number) => n.toLocaleString(tag),
       date: (d: string | Date) => new Date(d).toLocaleDateString(tag, { day: 'numeric', month: 'numeric' }),
-      dateTime: (d: string | Date) => new Date(d).toLocaleString(tag, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      dateTime: (d: string | Date) => new Date(d).toLocaleString(tag, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
       /** How long until, or since: days while there are two or more, then hours, then minutes. */
       span: (ms: number) => {
         const m = Math.max(0, Math.round(Math.abs(ms) / 60_000));
@@ -55,7 +55,7 @@ export function Diff({ from, to, parts, className }: { from?: string; to?: strin
     <span className={cn('whitespace-pre-wrap break-words', className)}>
       {shown.map((p, i) => p.op === 'same' ? <span key={i}>{p.text}</span>
         : p.op === 'del' ? <del key={i} className="text-kata decoration-1"><span className="sr-only">{t('living.diff.out')} </span>{p.text}</del>
-        : <ins key={i} className="font-semibold text-yper decoration-1 underline-offset-2"><span className="sr-only">{t('living.diff.in')} </span>{p.text}</ins>)}
+        : <ins key={i} className={cn('font-semibold text-yper decoration-1 underline-offset-2', shown[i - 1]?.op === 'del' && !/\s$/.test(shown[i - 1].text) && 'ml-1')}><span className="sr-only">{t('living.diff.in')} </span>{p.text}</ins>)}
       {to === '' && <span className="ml-1 ag-label-meta text-kata">{t('living.diff.gone')}</span>}
     </span>
   );

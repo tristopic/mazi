@@ -1,7 +1,7 @@
 /** Συζήτηση: comments as a tree of three levels, newest conversation first. */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { CornerDownRight, PencilLine, Reply, ThumbsUp, TriangleAlert, Undo2 } from 'lucide-react';
+import { CornerDownRight, Ellipsis, PencilLine, Reply, ThumbsUp, TriangleAlert, Undo2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/agora/primitives';
@@ -45,6 +45,9 @@ function CommentView({ c, under, people }: { c: Comment; under: Map<number, Comm
   const replies = under.get(c.id) ?? [];
   const useful = l.marked('useful', 'comment', c.id);
   const own = c.authorId === l.me;
+  const [all, setAll] = useState(false);
+  const canImprove = !!c.blockId && !l.why('improve');
+  const canObject = !!c.blockId && (!c.itemId || l.itemById.get(c.itemId)?.type === 'improvement') && !l.why('object', c.itemId ? l.itemById.get(c.itemId) : undefined);
   const replying = v.draft?.intent === 'write' && v.draft.parentId === c.id;
   const target = c.itemId ? l.itemById.get(c.itemId) : undefined;
   return (
@@ -61,12 +64,13 @@ function CommentView({ c, under, people }: { c: Comment; under: Map<number, Comm
           <Button size="sm" variant="ghost" onClick={() => { if (acts.may('comment')) v.compose('write', { blockId: c.blockId, itemId: c.itemId, parentId: c.id }); }}><Reply aria-hidden />{t('living.talk.reply')}</Button>
           {!own && <Button size="sm" variant="ghost" aria-pressed={useful} className={cn(useful && 'bg-sunken')} title={w('useful').meaning} onClick={() => acts.mark('useful', 'comment', c.id)}><ThumbsUp aria-hidden />{w('useful').word}{c.usefulCount > 0 && ` ${c.usefulCount}`}</Button>}
           {own && c.usefulCount > 0 && <span className="px-1.5 ag-label-meta text-ink-soft">{w('useful').word} {c.usefulCount}</span>}
-          {c.blockId && !l.why('improve') && (
+          {(!v.simple || all) && canImprove && (
             <Button size="sm" variant="ghost" title={w('toImprovement').meaning} onClick={() => v.compose('improve', { blockId: c.blockId, body: c.body!, from: c.code })}><PencilLine aria-hidden />{w('toImprovement').word}</Button>
           )}
-          {c.blockId && (!target || target.type === 'improvement') && !l.why('object', target) && (
+          {(!v.simple || all) && canObject && (
             <Button size="sm" variant="ghost" title={w('toObjection').meaning} onClick={() => v.compose('object', { blockId: c.blockId, itemId: target?.id ?? null, body: c.body!, from: c.code })}><TriangleAlert aria-hidden />{w('toObjection').word}</Button>
           )}
+          {v.simple && !all && (canImprove || canObject) && <Button size="sm" variant="ghost" aria-label={t('living.moreActs', { list: [canImprove && w('toImprovement').word, canObject && w('toObjection').word].filter(Boolean).join(', ') })} onClick={() => setAll(true)}><Ellipsis aria-hidden /></Button>}
           {own && <Button size="sm" variant="ghost" onClick={() => acts.act.mutate({ method: 'delete', path: `/comments/${c.id}` })}><Undo2 aria-hidden />{t('living.talk.takeBack')}</Button>}
         </div>
       )}

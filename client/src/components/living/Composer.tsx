@@ -78,13 +78,13 @@ export function Composer({ className }: { className?: string }) {
 
   const send = () => {
     if (gap) { setTried(true); return; }
-    act.mutate(request(d, item), {
-      onSuccess: (made) => {
-        v.dropDraft(d);
-        v.closeDraft();
-        if (['improve', 'vary', 'object', 'ask'].includes(d.intent) && made?.id) { if (d.blockId) v.setTrail([{ kind: 'item', id: made.id }]); v.setZone(d.intent === 'ask' ? 'talk' : 'proposal'); if (window.innerWidth >= 1280 || d.intent === 'ask' || d.intent === 'object') v.setColumn('details'); }
-      },
-    });
+    // Not a callback of mutate(): that is dropped when the writer has already moved on.
+    act.mutateAsync(request(d, item)).then((made) => {
+      if (!v.sent(d) || !['improve', 'vary', 'object', 'ask'].includes(d.intent) || !made?.id) return;
+      if (d.blockId) v.setTrail([{ kind: 'item', id: made.id }]);
+      v.setZone(d.intent === 'ask' ? 'talk' : 'proposal');
+      if (window.innerWidth >= 1280 || d.intent === 'ask' || d.intent === 'object') v.setColumn('details');
+    }, () => { /* said by useAct; the draft stays */ });
   };
   const label = (text: ReactNode, forId: string, hint?: ReactNode) => (
     <label htmlFor={`${uid}-${forId}`} className="block space-y-0.5">
@@ -180,7 +180,7 @@ export function Composer({ className }: { className?: string }) {
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" disabled={act.isPending} data-testid="living-send"><Send aria-hidden />{t(act.isPending ? 'living.write.sending' : d.intent === 'edit' || d.intent === 'adapt' ? 'living.write.save' : 'living.write.publish')}</Button>
           <Button type="button" variant="outline" onClick={v.closeDraft}>{t('living.write.later')}</Button>
-          <Button type="button" variant="ghost" onClick={() => { v.dropDraft(d); v.closeDraft(); }}>{t('living.write.discard')}</Button>
+          <Button type="button" variant="ghost" onClick={() => v.sent(d)}>{t('living.write.discard')}</Button>
           {d.body.length > 3500 && <span className="ml-auto ag-label-meta text-ink-soft">{num(4000 - d.body.length)}</span>}
         </div>
       </div>

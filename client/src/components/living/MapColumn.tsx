@@ -62,7 +62,7 @@ export function MapColumn({ className }: { className?: string }) {
         {parts.map((p, i) => {
           const here = p.blocks.some((b) => b.id === v.section);
           const number = p.title?.article && p.title.article !== PREAMBLE ? p.title.article : p.title ? i + 1 : '§';
-          const label = p.title ? p.title.text.replace(/^(Άρθρο|Article)\s+\S+?[.:]?\s+(?=\S)/i, '') : t('living.map.start');
+          const label = p.title ? p.title.text.replace(/^(Άρθρο|Article)\s+\S+?[.:]?\s+(?:[-–—:]\s*)?(?=\S)/i, '') : t('living.map.start');
           return (
             <li key={p.key}>
               <button type="button" onClick={() => { const first = p.blocks[0]; if (first) go(first); }} aria-expanded={here}

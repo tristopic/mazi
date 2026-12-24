@@ -165,7 +165,7 @@ export default function Header({
               </nav>
             )}
             {title && (
-              <h1 className="m-0 flex min-w-0 items-baseline gap-2 text-ink" data-testid="topbar-title">
+              <h1 className={`m-0 flex min-w-0 items-baseline gap-2 text-ink ${tools ? "max-sm:sr-only" : ""}`} data-testid="topbar-title">
                 {code && <span className="ag-number-code shrink-0 text-ink-soft">{code}</span>}
                 <span className="truncate ag-title-zone-tab sm:ag-title-page">{title}</span>
               </h1>

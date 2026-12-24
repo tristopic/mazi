@@ -159,6 +159,37 @@ export function diffWords(from: string, to: string): DiffPart[] {
     i = x + 1;
     j = y + 1;
   }
+  return phrases(out);
+}
+
+/**
+ * Changes as people read them: words with nothing but a space between them
+ * change together, and «1/2» becomes «1/4», not «1/» and then another digit.
+ */
+function phrases(parts: DiffPart[]): DiffPart[] {
+  const out: DiffPart[] = [];
+  let del = '';
+  let add = '';
+  const flush = () => {
+    const before = out[out.length - 1];
+    const number = del && add && before?.op === 'same' && /^\p{N}/u.test(del) && /^\p{N}/u.test(add) ? /\p{N}+[/.,:]$/u.exec(before.text)?.[0] : undefined;
+    if (number) {
+      before.text = before.text.slice(0, -number.length);
+      if (!before.text) out.pop();
+      del = number + del;
+      add = number + add;
+    }
+    if (del) out.push({ op: 'del', text: del });
+    if (add) out.push({ op: 'add', text: add });
+    del = add = '';
+  };
+  parts.forEach((p, i) => {
+    if (p.op === 'del') del += p.text;
+    else if (p.op === 'add') add += p.text;
+    else if (del && add && !p.text.trim() && i + 1 < parts.length) { del += p.text; add += p.text; }
+    else { flush(); out.push({ ...p }); }
+  });
+  flush();
   return out;
 }
 

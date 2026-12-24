@@ -46,9 +46,10 @@ export type Reading = 'now' | 'original' | 'origin' | 'before';
 const read = <T,>(key: string, fallback: T): T => { try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return fallback; } };
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
 
-export function useStored<T>(key: string, fallback: T): [T, (v: T) => void] {
+export function useStored<T>(key: string, fallback: T): [T, (v: T | ((now: T) => T)) => void] {
   const [value, set] = useState<T>(() => read(key, fallback));
-  return [value, useCallback((v: T) => { set(v); write(key, v); }, [key])];
+  const now = useRef(value);
+  return [value, useCallback((v: T | ((now: T) => T)) => { now.current = typeof v === 'function' ? (v as (now: T) => T)(now.current) : v; set(now.current); write(key, now.current); }, [key])];
 }
 
 const draftKey = (d: Pick<Draft, 'intent' | 'blockId' | 'itemId' | 'parentId'>) => [d.intent, d.blockId ?? '', d.itemId ?? '', d.parentId ?? ''].join(':');
@@ -74,16 +75,23 @@ export function useView(id: number, l: Living | undefined) {
   const goTo = useRef<number | null>(null);
 
   // Autosave: a draft survives a reload, a lost connection and a wrong tap.
+  const writing = useRef(draft);
+  writing.current = draft;
+  const keep = useCallback((d: Draft | null) => { if (d && isWritten(d)) setDrafts((all) => ({ ...all, [draftKey(d)]: d })); }, [setDrafts]);
   useEffect(() => {
     if (!draft) return;
-    const at = setTimeout(() => {
-      if (isWritten(draft)) setDrafts({ ...drafts, [draftKey(draft)]: draft });
-    }, 600);
+    const at = setTimeout(() => keep(draft), 600);
     return () => clearTimeout(at);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft]);
+  }, [draft, keep]);
 
-  const dropDraft = useCallback((d: Draft) => { const { [draftKey(d)]: _, ...rest } = drafts; setDrafts(rest); }, [drafts, setDrafts]);
+  const dropDraft = useCallback((d: Draft) => setDrafts((all) => { const { [draftKey(d)]: _, ...rest } = all; return rest; }), [setDrafts]);
+  /** What was sent leaves the drafts. True when the writer is still on it; they may have started something else meanwhile. */
+  const sent = useCallback((d: Draft): boolean => {
+    dropDraft(d);
+    const still = !!writing.current && draftKey(writing.current) === draftKey(d);
+    if (still) setDraft(null);
+    return still;
+  }, [dropDraft]);
 
   const chooseSection = useCallback((blockId: number | null, options: { column?: ColumnKey; scroll?: boolean } = {}) => {
     setSection(blockId); setTrail([]); setScope('section'); setFilter(null);
@@ -117,22 +125,23 @@ export function useView(id: number, l: Living | undefined) {
     // A draft left here earlier wins, unless this one starts from something particular.
     const kept = start.from ? undefined : drafts[draftKey(place)];
     const base = block && { rev: block.rev, text: block.text };
+    keep(writing.current);
     setDraft(kept ? { ...kept, ...(start.solves ? { solves: start.solves } : {}) } : { ...blank, base, text: base?.text ?? '', ...place, ...start });
     if (ON_TEXT.includes(intent)) { setColumn('text'); setReading('now'); if (blockId) { setSection(blockId); goTo.current = blockId; } } else {
       setColumn('details'); setFocus(null);
       setZone(['object', 'edit', 'conflict', 'dispute'].includes(intent) ? 'proposal' : 'talk');
     }
-  }, [l, section, drafts]);
+  }, [l, section, drafts, keep]);
 
-  const closeDraft = useCallback(() => setDraft(null), []);
+  const closeDraft = useCallback(() => { keep(writing.current); setDraft(null); }, [keep]);
 
   return useMemo(() => ({
     section, trail, zone, filter, scope, focus, column, reading, draft, drafts, simple, keys, seen, lexicon, goTo,
     top: trail[trail.length - 1] as Open | undefined,
     /** The contribution the reader is on, at any depth. */
     itemId: ([...trail].reverse().find((x) => x.kind === 'item') as { id: number } | undefined)?.id ?? null,
-    chooseSection, openItem, open, back, openFocus, compose, closeDraft, dropDraft, setTrail, setZone, setFilter, setScope, setColumn, setReading, setDraft, setSimple, setKeys, setSeen, setLexicon,
-  }), [section, trail, zone, filter, scope, focus, column, reading, draft, drafts, simple, keys, seen, lexicon, chooseSection, openItem, open, back, openFocus, compose, closeDraft, dropDraft, setDrafts, setSimple, setKeys, setSeen]);
+    chooseSection, openItem, open, back, openFocus, compose, closeDraft, dropDraft, sent, setTrail, setZone, setFilter, setScope, setColumn, setReading, setDraft, setSimple, setKeys, setSeen, setLexicon,
+  }), [section, trail, zone, filter, scope, focus, column, reading, draft, drafts, simple, keys, seen, lexicon, chooseSection, openItem, open, back, openFocus, compose, closeDraft, dropDraft, sent, setDrafts, setSimple, setKeys, setSeen]);
 }
 export type View = ReturnType<typeof useView>;
 export type { Stance };

@@ -15,10 +15,14 @@ import { useActs } from './acts';
 import type { Item } from './api';
 import { FACES, ItemChip, titleOf, useL, useWords } from './parts';
 
+const SHORT: Record<string, string> = { write: 'v4.console.comment', ask: 'living.console.ask', improve: 'v4.console.proposeChangeShort', object: 'living.console.object' };
+
 interface Do {
   id: string;
   icon: LucideIcon;
   label: string;
+  /** A shorter name to show where there is little room; the full one is still read out. */
+  face?: string;
   /** What it does, for the line under the console and the tooltip. */
   help: string;
   /** Why it cannot be done now; empty when it can. */
@@ -66,7 +70,7 @@ function useConsole(): Group[] {
   const supporting = !!item && l.supports.has(item.id);
   const proposal: Do[] = [
     { ...from('support'), id: 'support', key: ['KeyS', 'Σ'], label: t(supporting ? 'living.supporting' : 'living.support'), pressed: supporting, testid: 'living-do-support',
-      no: opinionable ? a.reason('support', supporting ? null : item) : t(item ? 'living.pick.metoo' : 'living.pick.support'), run: () => a.support(item!) },
+      no: opinionable ? a.reason(supporting ? 'unsupport' : 'support', item) : t(item ? 'living.pick.metoo' : 'living.pick.support'), run: () => a.support(item!) },
     { ...from('improve'), id: 'improve', key: ['KeyB', 'Β'], label: t('v4.console.proposeChange'), no: improvable ? a.reason('improve') : pick, run: () => v.compose('improve', { blockId: improvable, itemId: null }), testid: 'living-do-improve' },
     { ...from('object'), id: 'object', key: ['KeyE', 'Ε'], label: t('living.object'), no: objectable ? a.reason('object', item) : item ? t('living.pick.object') : pick, run: () => v.compose('object', place), testid: 'living-do-object' },
     ...(item?.type === 'improvement' && item.limit === l.rules.limits.ballot ? [{ ...from('vary'), id: 'vary', more: true, no: a.reason('improve'), run: () => { void a.composeFrom('vary', item); } } as Do] : []),
@@ -103,6 +107,12 @@ function useConsole(): Group[] {
   ];
 }
 
+function useMedia(query: string) {
+  const [yes, set] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => { const m = window.matchMedia(query); const on = () => set(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on); }, [query]);
+  return yes;
+}
+
 export function Console() {
   const { l, v } = useL();
   const { t, w } = useWords();
@@ -110,10 +120,14 @@ export function Console() {
   const groups = useConsole();
   const [more, setMore] = useState<ConsoleZone | null>(null);
   const [over, setOver] = useState<Do | null>(null);
+  const [all, setAll] = useState(false);
+  const narrow = useMedia('(max-width: 1023px)');
+  // Between a phone and a wide screen the acts stay on one line with shorter names.
+  const tight = useMedia('(max-width: 1439px)') || !v.simple || groups.some((g) => g.zone === 'proposal' && g.acts.filter((x) => !x.more).length > 3);
   const item = v.itemId ? l.itemById.get(v.itemId) : undefined;
   const block = v.section ? l.blockById.get(v.section) : undefined;
 
-  const run = (x: Do) => { if (x.no) toast({ title: `${x.label}: ${t('living.notHere')}`, description: x.no }); else x.run(); };
+  const run = (x: Do) => { setAll(false); if (x.no) toast({ title: `${x.label}: ${t('living.notHere')}`, description: x.no }); else x.run(); };
 
   // Shortcuts are off until the reader turns them on, so no key ever does something unexpected.
   useEffect(() => {
@@ -136,17 +150,51 @@ export function Console() {
 
   const button = (x: Do) => (
     <Button key={x.id} variant={x.solid ? 'vote' : 'outline'} aria-disabled={!!x.no || undefined} aria-pressed={x.pressed} data-testid={x.testid}
-      aria-label={x.bare ? x.label : undefined} title={x.no || x.help} aria-keyshortcuts={v.keys && x.key ? x.key[0].slice(3) : undefined}
+      aria-label={x.bare || x.face ? x.label : undefined} title={x.no || x.help} aria-keyshortcuts={v.keys && x.key ? x.key[0].slice(3) : undefined}
       onClick={() => run(x)} onMouseEnter={() => setOver(x)} onFocus={() => setOver(x)} onMouseLeave={() => setOver(null)} onBlur={() => setOver(null)}
-      className={cn('gap-1.5 px-2.5 ag-label-console', x.bare && 'w-[34px] px-0', x.no && 'border-dashed bg-transparent text-ink-soft', x.pressed && 'border-line-strong bg-sunken')}>
-      <x.icon aria-hidden />{!x.bare && x.label}{v.keys && x.key && <Key>{x.key[1]}</Key>}
+      className={cn('gap-1.5 px-2 ag-label-console', x.bare && 'w-[30px] px-0', x.no && 'border-dashed bg-transparent text-ink-soft', x.pressed && 'border-line-strong bg-sunken')}>
+      <x.icon aria-hidden />{!x.bare && (x.face ?? x.label)}{v.keys && x.key && <Key>{x.key[1]}</Key>}
     </Button>
   );
 
+  const target = item ? <><ItemChip item={item} /><span className="truncate ag-label-meta text-ink-soft">{titleOf(item, 60)}</span></>
+    : block ? <><span className="shrink-0 rounded-sm border border-line bg-surface px-1.5 py-0.5 ag-number-code text-ink">§{block.code}</span><span className="truncate ag-label-meta text-ink-soft">{block.text.slice(0, 80)}</span></>
+    : <span className="truncate ag-label-meta text-ink-soft">{t('living.whole')}</span>;
+
+  if (narrow) {
+    // On a phone: the act most people want now in each colour, the rest behind «⋯».
+    const by = (id: string) => groups.flatMap((g) => g.acts).find((x) => x.id === id)!;
+    const vote = groups.find((g) => g.zone === 'vote')?.acts[0];
+    const voting = l.phase === 'vote' && vote?.id === 'vote';
+    const judge = item?.type === 'question' ? [by(item.ownerId === l.me || !by('metoo') ? 'answer' : 'metoo')] : item ? [by('support'), by('object')] : [by('improve'), by('object')];
+    const short = (x: Do, bare?: boolean) => button({ ...x, bare, face: SHORT[x.id] && t(SHORT[x.id]) });
+    return (
+      <ConsoleBar target={target}>
+        {all && (
+          <div className="flex max-h-[52dvh] w-full flex-col gap-2 overflow-y-auto" data-testid="living-all-acts">
+            {groups.map((g) => (
+              <ConsoleGroup key={g.zone} zone={g.zone} title={g.title} hint={g.hint} caption>
+                {g.acts.map((x) => button({ ...x, bare: x.id.startsWith('opinion-') }))}
+              </ConsoleGroup>
+            ))}
+          </div>
+        )}
+        <div className="flex w-full items-stretch gap-2">
+          {!all && (
+            <>
+              <ConsoleGroup zone="talk" title={w('zoneTalk').word}>{short(by('write'))}</ConsoleGroup>
+              {voting ? <ConsoleGroup zone="vote" title={t('v4.console.vote')}>{button(vote!)}</ConsoleGroup>
+                : <ConsoleGroup zone={item?.type === 'question' ? 'talk' : 'proposal'} title={w(item?.type === 'question' ? 'zoneTalk' : 'zoneProposal').word}>{judge.map((x, i) => short(x, i > 0))}</ConsoleGroup>}
+            </>
+          )}
+          <Button variant="outline" className="ml-auto w-11 self-center px-0" aria-expanded={all} aria-label={t(all ? 'common.close' : 'v4.console.more')} onClick={() => setAll(!all)} data-testid="living-more">{all ? <X aria-hidden /> : <Ellipsis aria-hidden />}</Button>
+        </div>
+      </ConsoleBar>
+    );
+  }
+
   return (
-    <ConsoleBar target={item ? <><ItemChip item={item} /><span className="truncate ag-label-meta text-ink-soft">{titleOf(item, 60)}</span></>
-      : block ? <><span className="ag-number-code text-ink">§{block.code}</span><span className="truncate ag-label-meta text-ink-soft">{block.text.slice(0, 60)}</span></>
-      : <span className="ag-label-meta text-ink-soft">{t('living.whole')}</span>}>
+    <ConsoleBar target={target}>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-stretch gap-2">
           {groups.map((g) => {
@@ -155,11 +203,11 @@ export function Console() {
             const open = more === g.zone;
             const faces = first.filter((x) => x.id.startsWith('opinion-'));
             return (
-              <ConsoleGroup key={g.zone} zone={g.zone} title={g.title} hint={g.hint} className={cn(g.zone === 'me' && (v.simple || !l.viewer.member) && 'max-lg:hidden', g.zone === 'talk' && 'max-sm:w-full', g.zone === 'proposal' && 'max-sm:w-full')}>
-                {faces.length > 0 && <span className={cn('flex gap-1.5', !item && 'max-sm:hidden')} role="group" aria-label={w('opinion').word}>{faces.map(button)}</span>}
-                {first.filter((x) => !faces.includes(x)).map(button)}
+              <ConsoleGroup key={g.zone} zone={g.zone} title={g.title} hint={g.hint}>
+                {faces.length > 0 && <span className="flex gap-1.5" role="group" aria-label={w('opinion').word}>{faces.map(button)}</span>}
+                {first.filter((x) => !faces.includes(x)).map((x) => button(tight && SHORT[x.id] ? { ...x, face: t(SHORT[x.id]) } : x))}
                 {rest.length > 0 && (open || !v.simple) && rest.map(button)}
-                {rest.length > 0 && v.simple && <Button variant="ghost" className="w-[34px] px-0" aria-expanded={open} aria-label={t('living.moreActs', { list: rest.map((x) => x.label).join(', ') })} title={rest.map((x) => x.label).join(' · ')} onClick={() => setMore(open ? null : g.zone)}>{open ? <X aria-hidden /> : <Ellipsis aria-hidden />}</Button>}
+                {rest.length > 0 && v.simple && <Button variant="ghost" className="w-[30px] px-0" aria-expanded={open} aria-label={t('living.moreActs', { list: rest.map((x) => x.label).join(', ') })} title={rest.map((x) => x.label).join(' · ')} onClick={() => setMore(open ? null : g.zone)}>{open ? <X aria-hidden /> : <Ellipsis aria-hidden />}</Button>}
               </ConsoleGroup>
             );
           })}

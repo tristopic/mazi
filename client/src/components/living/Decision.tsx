@@ -75,6 +75,7 @@ function Result({ e }: { e: Election }) {
             <li key={i} className="rounded-sm border border-line p-2.5">
               <p className="ag-title-card text-ink">{q.kind === 'followup' ? t('living.ballot.q.followup') : t('living.ballot.q.conflict', { a: `§${q.a}`, b: `§${q.b}` })}</p>
               {keep && q.kind === 'conflict' && <p className="ag-reading-help text-ink">{keep === 'both' ? t('living.ballot.conflict.both') : t('living.ballot.conflict.one', { code: q[keep] })}</p>}
+              {q.kind === 'followup' && r.final && <p className="ag-reading-help text-ink">{r.final.adopted !== 'reject' ? t('living.result.followup.unused') : t(r.final.next === 'round' ? 'living.ballot.followup.round' : 'living.ballot.followup.archive')}</p>}
               <Pairs count={count} names={q.kind === 'followup' ? [t('living.ballot.followup.round'), t('living.ballot.followup.archive')] : [t('living.ballot.conflict.both'), `§${q.a}`, `§${q.b}`]} />
             </li>
           );
@@ -186,7 +187,7 @@ function FlagView({ f, mine }: { f: Flag; mine: boolean }) {
       {f.answer && <p className="border-l-2 border-line pl-2 ag-reading-help text-ink">{f.answer}</p>}
       {mine && f.status === 'open' && (
         <form className="space-y-1.5" onSubmit={(e) => e.preventDefault()}>
-          <Textarea rows={2} maxLength={2000} value={answer} onChange={(e) => setAnswer(e.target.value)} aria-label={t('living.flag.answer')} placeholder={t('living.flag.answer')} />
+          <label className="block space-y-1"><span className="ag-label-default text-ink">{t('living.flag.answer')}</span><Textarea rows={2} maxLength={2000} value={answer} onChange={(e) => setAnswer(e.target.value)} data-testid="living-flag-answer" /></label>
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" disabled={!answer.trim()} onClick={() => acts.act.mutate({ path: `/flags/${f.id}`, body: { confirm: true, answer } })}>{t(f.kind === 'conflict' ? 'living.flag.confirm' : 'living.flag.confirmCount')}</Button>
             <Button type="button" size="sm" variant="outline" disabled={!answer.trim()} onClick={() => acts.act.mutate({ path: `/flags/${f.id}`, body: { confirm: false, answer } })}>{t('living.flag.reject')}</Button>

@@ -198,7 +198,7 @@ export function ItemCard({ item: i, deeper }: { item: Item; deeper?: boolean }) 
           </span>
           {canSupport && (
             <Button size="sm" variant="outline" aria-pressed={supports} className={cn('relative z-[1]', supports && 'border-ag-vote-solid bg-ag-zone-proposal-background text-ag-zone-proposal-foreground', !supports && acts.reason('support', i) && 'opacity-60')}
-              title={acts.reason('support', supports ? null : i) || w('support').meaning} onClick={() => acts.support(i)} data-testid="living-support"><Up aria-hidden />{t(supports ? 'living.supporting' : 'living.support')}</Button>
+              title={acts.reason(supports ? 'unsupport' : 'support', i) || w('support').meaning} onClick={() => acts.support(i)} data-testid="living-support"><Up aria-hidden />{t(supports ? 'living.supporting' : 'living.support')}</Button>
           )}
         </>
       )}>

@@ -153,6 +153,13 @@ describe('a change carried onto another change', () => {
     }
     expect(words('Κάθε 30 ημέρες.')).toEqual(['Κάθε', ' ', '30', ' ', 'ημέρες', '.']);
   });
+  it('shows whole phrases and whole numbers as changed', () => {
+    const read = (a: string, b: string) => diffWords(a, b).map((p) => (p.op === 'same' ? p.text : `[${p.op === 'del' ? '-' : '+'}${p.text}]`)).join('');
+    expect(read('παρουσία των μελών. Οι', 'παρουσία ή με τηλεδιάσκεψη. Οι')).toBe('παρουσία [-των μελών][+ή με τηλεδιάσκεψη]. Οι');
+    expect(read('το 1/2 των', 'το 1/4 των')).toBe('το [-1/2][+1/4] των');
+    expect(read('1.5 και 1.7', '1.6 και 1.8')).toBe('[-1.5][+1.6] και [-1.7][+1.8]');
+    expect(read('ένα', 'ένα δύο')).toBe('ένα[+ δύο]');
+  });
   it('asks supporters again only when the meaning can have changed', () => {
     expect(changesMeaning('Η συνέλευση, κάθε μήνα', 'η Συνελευση κάθε μήνα.')).toBe(false);
     expect(changesMeaning('κάθε 30 ημέρες', 'κάθε 15 ημέρες')).toBe(true);
@@ -246,6 +253,10 @@ describe('what may be done', () => {
   it('does not let one member support and object, or object past five', () => {
     expect(why('object', clock(3), { ...viewer, supports: true }, imp, rules)).toBe('supporting');
     expect(why('support', clock(3), { ...viewer, objects: true }, imp, rules)).toBe('objecting');
+    // What was given can be taken back while supports still count, but not after it changed the text.
+    expect(why('unsupport', clock(3), { ...viewer, supports: true }, imp, rules)).toBe('');
+    expect(why('unsupport', clock(3), { ...viewer, supports: true }, { ...imp, state: 'merged' }, rules)).toBe('inText');
+    expect(why('unsupport', clock(5, day(19)), { ...viewer, supports: true }, imp, rules)).toBe('frozen');
     expect(why('object', clock(3), { ...viewer, openObjections: 5 }, imp, rules)).toBe('objectionCap');
     expect(why('object', clock(3), viewer, { ...imp, state: 'merged' }, rules)).toBe('inText');
   });
