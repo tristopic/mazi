@@ -80,6 +80,8 @@ CREATE TABLE blind_sig_issuance (
 );
 ```
 
+*Since 2026-12.* The ledger has two more columns. `round` tells the elections of a living text apart; uniqueness is on `(proposal_id, round, user_id)`. `request_hash` is the SHA-256 of the blinded value that was signed. With it the same request can be answered again when the first answer was lost on the way, and a different request by the same member is still refused. The blinded value is uniformly random, so its hash says nothing about the token inside it.
+
 `proposals` gains a mode flag:
 
 ```sql
@@ -123,13 +125,13 @@ This preserves tamper-evidence for both modes. The chain's purpose (a published 
 - Server:
   1. Verify proposal status is `voting` and mode is `anonymous`.
   2. Load the proposal's signing key. If none exists, generate (RSA-2048).
-  3. Check `blind_sig_issuance` for `(proposal_id, user_id)` — reject with 409 if already issued.
+  3. Check `blind_sig_issuance` for `(proposal_id, user_id)` — reject with 409 if already issued for a different `blindedToken`; the same one gets the same signature again.
   4. Decrypt `d`, compute `signature = blindedToken^d mod N`, re-encrypt key for storage.
   5. Insert into `blind_sig_issuance`.
   6. Return `{ signature: <base64>, publicKey: { n, e } }`.
 
 ### 5.2 `POST /api/proposals/:id/anonymous-vote`
-- **Auth: NONE.** Authenticated requests would correlate with the blind-sign request and break the property. The route is rate-limited globally (10 votes/IP/min, generous because some members will share an IP).
+- **Auth: NONE.** Authenticated requests would correlate with the blind-sign request and break the property. The route has a rate limit of its own (10,000 requests per address in 15 minutes): a whole assembly may vote from one address, and a ballot without a valid signature is refused after one check.
 - Body: `{ token: <base64>, signature: <base64>, choice: 'yes' | 'no' | 'abstain' }`
 - Server:
   1. Load proposal's `(N, e)`.

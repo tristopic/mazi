@@ -44,13 +44,13 @@ draft ─▶ review ─▶ author_review ─▶ community_signal ─▶ sortitio
                                                                                   └────▶ archived
 ```
 
-A member sees three stages: being co-drafted, being voted on, over. What happens in co-drafting depends on the kind: a *decision* or *statute* collects amendments to a text; an *election* collects candidacies; a *poll* collects answers. The community's settings fix, per kind, whether it may be started at all, how long it runs, the majority and the quorum. Transitions are validated in `server/utils/proposal-state-machine.ts`; deadlines are advanced by a background job.
+A member sees three stages: being co-drafted, being voted on, over. What happens in co-drafting depends on the kind: a *decision* or *statute* collects amendments to a text; an *election* collects candidacies; a *poll* collects answers. The community's settings fix, per kind, whether it may be started at all, how long it runs, the majority and the quorum. A proposal on the *living text* track has ten steps of its own, changes paragraph by paragraph and holds its own votes; its status only follows, so lists and feeds stay right. See [LIVING_TEXT.md](LIVING_TEXT.md). Transitions are validated in `server/utils/proposal-state-machine.ts`; deadlines are advanced by a background job.
 
 ## Voting
 
 `server/voting/` selects a backend from `VOTING_BACKEND`.
 
-- **`hash-chain`** (default). Each ballot row carries the hash of the previous one. New proposals vote anonymously: the browser makes a token, blinds it, the server signs it without seeing it (RFC 9474), the browser unblinds it and casts the ballot with it on a separate, unauthenticated request after a delay it chooses itself (90 seconds plus a random wait by default; the server refuses a ballot cast before the time written into its token). The server records that a member took a signature and, separately, that a token voted; it cannot join the two. The unique index on (proposal, token) is what prevents a token voting twice.
+- **`hash-chain`** (default). Each ballot row carries the hash of the previous one. New proposals vote anonymously: the browser makes a token, blinds it, the server signs it without seeing it (RFC 9474), the browser unblinds it and casts the ballot with it on a separate, unauthenticated request after a delay it chooses itself (90 seconds plus a random wait by default; the server refuses a ballot cast before the time written into its token). The server records that a member took a signature and, separately, that a token voted; it cannot join the two. The unique index on (proposal, token) is what prevents a token voting twice. A signature request whose answer was lost can be repeated and gets the same signature (`request_hash` in the ledger); a different request by the same member is refused. What the browser keeps of a ballot carries its member's id, so two members can vote from one device; that id is never sent.
 - **`electionguard`** — an in-house ElectionGuard 2.1 implementation (`packages/voting-sdk`). Development only: guardian secrets are held server-side, so it is refused in production.
 
 The chain's head can be anchored outside the server: `server/voting/chain-anchor.ts` commits it to a public repository every ten minutes and timestamps it through OpenTimestamps. See [VOTE_CHAIN_ANCHORING.md](VOTE_CHAIN_ANCHORING.md) and `docs/compliance/04_ANONYMOUS_VOTING_DESIGN.md`.
@@ -68,7 +68,7 @@ A notification is a row first. Live delivery is on top: the browser holds a serv
 
 ## More than one instance
 
-Shared through PostgreSQL: sessions, the job queue, periodic-job claims, live notifications. Still per instance: request rate limits (an in-memory counter in each process) and the one-time codes of the Android sign-in hand-off (`server/auth.ts`). See the runbook for what that means in practice.
+Shared through PostgreSQL: sessions, the job queue, periodic-job claims, live notifications. Still per instance: request rate limits (an in-memory counter in each process; signed-in members are counted by session, everyone else by address, and anonymous ballots apart, because a whole assembly may share one address) and the one-time codes of the Android sign-in hand-off (`server/auth.ts`). See the runbook for what that means in practice.
 
 ## Failure and shutdown
 

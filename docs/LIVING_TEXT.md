@@ -1,0 +1,84 @@
+# Living text («ζωντανό κείμενο»)
+
+The third way a proposal can be decided, next to the direct vote and the older co-drafting ([DELIBERATION.md](DELIBERATION.md)). A text is published, members change it paragraph by paragraph, and nothing enters it without an open reason: either a number of members backed a change and nobody objected, or the change won a vote.
+
+It is chosen when the proposal is made (`proposals.track = 'living'`); statutes start with it selected. The other tracks work as before.
+
+## The ten steps
+
+| | Step | Default length | What happens |
+|---|---|---|---|
+| 1 | Idea | – | the author writes |
+| 2 | Preparation | – | the author's draft, seen only by them |
+| 3 | Publication | – | the text is cut into numbered paragraphs, the rules are frozen |
+| 4 | Open | 14 days | improvements, objections, questions, support |
+| 5 | Tidying | 3 days | the same; members are asked to combine what overlaps |
+| 6 | Lock | 3 days, then 1 day of preview | no new 3-day periods; supports stop 2 days before the lock; the ballot can be read a day before voting |
+| 7 | Change vote | 7 days | one ranked question for each paragraph with something on the ballot |
+| 8 | New text | 2 days | two drawn members check that the winning changes stand together |
+| 9 | Final vote | as the proposal says (7) | whole texts, ranked |
+| 10 | Certification | 3 days | two drawn members confirm the count, or the final vote is held once more |
+
+A locked text with nothing on the ballot goes straight to the final vote. In step 8, a pair of changes that the drawn members confirm do not fit becomes an extra question on the final ballot. If the new text does not win, the same ballot has already asked whether to hold another round; there are at most two. The numbers are in one object, `shared/living/rules.ts`. They are worked out when the text is published and stored with the deliberation, so they never change while members take part.
+
+## How a change enters
+
+**In three days.** An improvement that reaches the lower limit starts a 3-day period, one at a time for each paragraph. If nobody objects, it enters the text and the version number grows (v1.3 → v1.4). An objection that still stands when the period ends sends it to the vote.
+
+**By vote.** An improvement needs the higher limit to be on the ballot. An objection alone never puts it there.
+
+| Limit | Share of members | At least | At most | With 1,000 members |
+|---|---|---|---|---|
+| start of the 3 days | 2% | 5 | 100 | 20 |
+| on the ballot | 5% | 10 | 250 | 50 |
+| strong objection | 2% | 5 | 100 | 20 |
+| «κι εγώ» on a question | 1% | 5 | 50 | 10 |
+
+In a small community a limit never asks for more than a quarter of the members (40% for the ballot), and never for fewer than two.
+
+When a paragraph changes, the other improvements on it are carried over if they touch different words. One that touches the same words goes back to its maker, who has 5 days to adapt it. A correction that does not change the meaning keeps its supports; after any other edit the supporters are asked again.
+
+**Packages.** Up to three paragraphs whose changes only stand together are one option on the ballot and enter whole or not at all.
+
+## Counting
+
+Each question is ranked and counted with the Schulze method (`shared/living/schulze.ts`). The text in force is always an option, and it stays when there is no single winner. In the final vote the community's own majority and quorum apply.
+
+Only the totals for each pair of options are published. A whole ranking is never shown: an unusual order could be used as a mark to prove a sold vote. Anyone with the table of pairs can work out the winner again.
+
+Ballots go through the ordinary ballot box: blind signature, one row in the chain, a receipt. Two things are new. A proposal can hold several elections, each with its own key. And in these elections the last ballot counts: the browser casts again with the token it holds, and the earlier row stays in the chain marked as superseded.
+
+## In the code
+
+| | |
+|---|---|
+| `shared/living/` | the rules, the states, the text and its merging, both ballots, the reasons for a refusal. Pure functions, used by both sides |
+| `server/living/session.ts` | `visit()`: lock the deliberation, bring it up to date, act, then notify |
+| `server/living/clock.ts` | what time does. Everything due is done in order and as of the moment it was due, so a late sweep gives the same result |
+| `server/living/acts.ts` | what members do |
+| `server/living/read.ts` | what a reader gets |
+| `server/storage/deliberations.ts` | the tables, and the lock |
+| `server/routers/deliberations.ts` | the endpoints |
+| `client/src/components/living/` | the page |
+
+States (collecting, in its 3 days, on the ballot, …) are never stored. They are read from the facts, and `why()` in `shared/living/states.ts` is the one place that says whether an act is allowed. The server refuses with it and the buttons are drawn with it.
+
+Every write takes the deliberation's row lock. Members of one server queue in that server first (`withLock`), so a crowd on one text does not hold all the database connections.
+
+Every write also raises `deliberations.stamp`. The part of the page that is the same for everyone is made once for each stamp, and a browser that already has it is told so (304) without the text being sent again.
+
+`testPace` makes a day last one minute, to walk through the whole course. Only an administrator of the platform can start one.
+
+## Trying it under load
+
+`scripts/stress-living.ts` starts two servers on a separate database and has 2,000 members write, support, read and vote at once. One server is killed while ballots come in. It then checks that nothing was lost or counted twice, and counts the vote again on its own. It empties the database it is given, so it only accepts one whose name ends in `_stress`.
+
+```
+npm run build
+DATABASE_URL=postgresql://…/mazi_stress npx tsx scripts/stress-living.ts
+```
+
+## Left out for now
+
+- Whole alternative texts next to the published one.
+- AI help: grouping of similar improvements, summaries, wording suggestions.
