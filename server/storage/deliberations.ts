@@ -151,14 +151,17 @@ export class DeliberationTx {
     return !!row;
   }
 
-  /** How many objections a member has standing. Those on something withdrawn no longer count. */
+  /** How many objections a member has standing. Those on something withdrawn, or with every issue solved, no longer count. */
   async openObjectionCount(userId: number): Promise<number> {
     const result = await this.tx.execute(sql`
       SELECT count(*)::int AS n FROM deliberation_items o
       LEFT JOIN deliberation_items t ON t.id = o.target_id
       WHERE o.owner_id = ${userId} AND o.proposal_id = ${this.id} AND o.cycle = ${this.d.cycle}
         AND o.type = 'objection' AND o.withdrawn_at IS NULL
-        AND (o.target_id IS NULL OR (t.withdrawn_at IS NULL AND t.outcome IS NULL))`);
+        AND (o.target_id IS NULL OR (t.withdrawn_at IS NULL AND t.outcome IS NULL))
+        AND jsonb_array_length(o.issues) > (
+          SELECT count(DISTINCT s.issue_no) FROM deliberation_solutions s JOIN deliberation_items i ON i.id = s.improvement_id
+          WHERE s.objection_id = o.id AND i.withdrawn_at IS NULL AND (i.merged_at IS NOT NULL OR i.outcome = 'won'))`);
     return Number(result.rows[0]?.n ?? 0);
   }
 
@@ -453,7 +456,6 @@ export class DeliberationRepository {
     });
   }
 
-  /** Deliberations where a moment has passed that nobody acted on yet. */
   /** What members other than `authorId` have put into it. */
   async othersInvolved(proposalId: number, authorId: number): Promise<number> {
     const { rows } = await db.execute(sql`SELECT
@@ -464,6 +466,7 @@ export class DeliberationRepository {
     return Number(rows[0].n);
   }
 
+  /** Deliberations where a moment has passed that nobody acted on yet. */
   async listDue(now: Date, limit = 200): Promise<number[]> {
     const rows = await db.select({ id: deliberations.proposalId }).from(deliberations)
       .where(and(isNotNull(deliberations.nextDueAt), lte(deliberations.nextDueAt, now))).orderBy(asc(deliberations.nextDueAt)).limit(limit);
@@ -510,6 +513,7 @@ export class DeliberationRepository {
   }
 
   /** All the improvements, objections and questions of a round, without their long texts: what the map and the counters need. */
+  /** All the improvements, objections and questions of a round, without their long texts: what the lists, the map and the counters need. */
   async itemFacts(d: Pick<Deliberation, 'proposalId' | 'cycle'>) {
     return db.select({
       id: deliberationItems.id, type: deliberationItems.type, code: deliberationItems.code, blockId: deliberationItems.blockId, targetId: deliberationItems.targetId,
@@ -518,13 +522,35 @@ export class DeliberationRepository {
       windowNo: deliberationItems.windowNo, windowEndsAt: deliberationItems.windowEndsAt, divertedAt: deliberationItems.divertedAt, inWindowNo: deliberationItems.inWindowNo,
       needsRebaseSince: deliberationItems.needsRebaseSince, withdrawnAt: deliberationItems.withdrawnAt, mergedAt: deliberationItems.mergedAt,
       outcome: deliberationItems.outcome, solvedAt: deliberationItems.solvedAt, createdAt: deliberationItems.createdAt, rev: deliberationItems.rev,
+      parentId: deliberationItems.parentId, commentCount: deliberationItems.commentCount, title: deliberationItems.title,
+      excerpt: sql<string>`left(coalesce(nullif(${deliberationItems.text}, ''), ${deliberationItems.body}), 220)`,
     }).from(deliberationItems).where(and(eq(deliberationItems.proposalId, d.proposalId), eq(deliberationItems.cycle, d.cycle))).orderBy(asc(deliberationItems.id));
+  }
+
+  /** Comments under each paragraph, those on its improvements included. */
+  async talkCounts(proposalId: number): Promise<Record<number, number>> {
+    const rows = await db.select({ blockId: deliberationComments.blockId, n: count() }).from(deliberationComments)
+      .where(and(eq(deliberationComments.proposalId, proposalId), isNull(deliberationComments.withdrawnAt), isNotNull(deliberationComments.blockId))).groupBy(deliberationComments.blockId);
+    return Object.fromEntries(rows.map((r) => [r.blockId!, Number(r.n)]));
+  }
+
+  /** Members who asked to hear about an item. */
+  async followers(proposalId: number, itemId: number): Promise<number[]> {
+    const rows = await db.select({ userId: deliberationMarks.userId }).from(deliberationMarks).where(and(
+      eq(deliberationMarks.proposalId, proposalId), eq(deliberationMarks.kind, 'follow'), eq(deliberationMarks.target, 'item'), eq(deliberationMarks.targetId, itemId)));
+    return rows.map((r) => r.userId);
   }
 
   async solutions(proposalId: number) {
     return db.select({ objectionId: deliberationSolutions.objectionId, issueNo: deliberationSolutions.issueNo, improvementId: deliberationSolutions.improvementId })
       .from(deliberationSolutions).innerJoin(deliberationItems, eq(deliberationItems.id, deliberationSolutions.objectionId))
       .where(eq(deliberationItems.proposalId, proposalId));
+  }
+
+  /** What an improvement says it solves, and who says they solve the issues of an objection. */
+  async solutionsOf(itemId: number) {
+    return db.select({ objectionId: deliberationSolutions.objectionId, issueNo: deliberationSolutions.issueNo, improvementId: deliberationSolutions.improvementId })
+      .from(deliberationSolutions).where(or(eq(deliberationSolutions.objectionId, itemId), eq(deliberationSolutions.improvementId, itemId)));
   }
 
   async itemsById(proposalId: number, ids: number[]): Promise<DeliberationItem[]> {
@@ -609,12 +635,12 @@ export class DeliberationRepository {
         .where(and(eq(deliberationSupports.userId, userId), eq(deliberationItems.proposalId, proposalId))),
       db.select({ kind: deliberationMarks.kind, target: deliberationMarks.target, targetId: deliberationMarks.targetId }).from(deliberationMarks)
         .where(and(eq(deliberationMarks.proposalId, proposalId), eq(deliberationMarks.userId, userId))),
-      db.select({ itemId: deliberationOpinions.itemId }).from(deliberationOpinions)
+      db.select({ itemId: deliberationOpinions.itemId, stance: deliberationOpinions.stance }).from(deliberationOpinions)
         .innerJoin(deliberationItems, eq(deliberationItems.id, deliberationOpinions.itemId))
         .where(and(eq(deliberationOpinions.userId, userId), eq(deliberationItems.proposalId, proposalId))),
       db.select().from(deliberationChecks).where(and(eq(deliberationChecks.proposalId, proposalId), eq(deliberationChecks.userId, userId))),
     ]);
-    return { supports, marks, opinions: opinions.map((o) => o.itemId), checks };
+    return { supports, marks, opinions, checks };
   }
 
   async checksAndFlags(proposalId: number, electionNo: number) {

@@ -66,8 +66,9 @@ async function peopleOf(ids: (number | null | undefined)[]) {
 /** The whole page: the text with its counters, the steps, the ballot that is open, and what this member has done. */
 export async function overview(d: Deliberation, viewer: { id?: number; member: boolean }) {
   const now = livingNow();
-  const [blocks, items, versions, elections, mine, joinedAt] = await Promise.all([
+  const [blocks, items, versions, elections, talkCounts, mine, joinedAt] = await Promise.all([
     deliberationRepo.blocks(d), cards(d, now), deliberationRepo.versions(d.proposalId), deliberationRepo.elections(d.proposalId),
+    deliberationRepo.talkCounts(d.proposalId),
     viewer.id ? deliberationRepo.mine(d.proposalId, viewer.id) : null,
     viewer.id ? deliberationRepo.joinedAt(d.communityId, viewer.id) : undefined,
   ]);
@@ -79,7 +80,7 @@ export async function overview(d: Deliberation, viewer: { id?: number; member: b
     proposalId, communityId, step, cycle, rules, testPace, openedAt, tidyAt, quietAt, freezeAt, lockAt, lockedAt, stepDueAt, outcome, closedAt,
     now, phase: phaseOf(clockOf(d, now)) as Phase, version: { major: versionMajor, minor: versionMinor },
     blocks: blocks.map(({ id, kind, code, article, marker, text, rev }) => ({ id, kind, code, article, marker, text, rev })),
-    items,
+    items, talkCounts,
     versions: versions.map(({ major, minor, cycle: round, kind, itemId, textHash, createdAt }) => ({ major, minor, cycle: round, kind, itemId, textHash, createdAt })),
     elections: elections.map((e) => ({
       no: e.no, kind: e.kind, cycle: e.cycle, ballot: e.ballot, eligible: e.eligible, membersUntil: e.membersUntil, opensAt: e.opensAt, closesAt: e.closesAt, closedAt: e.closedAt, result: e.result,
@@ -117,16 +118,16 @@ async function sourcesOf(proposalId: number, on: { itemId?: number; blockId?: nu
 export async function item(d: Deliberation, id: number, viewerId?: number) {
   const [row] = await deliberationRepo.itemsById(d.proposalId, [id]);
   if (!row) throw new Refused('notFound');
-  const [revisions, args, sources, mine, events, wording] = await Promise.all([
+  const [revisions, args, sources, mine, events, wording, solutions] = await Promise.all([
     deliberationRepo.itemRevisions(id), deliberationRepo.argumentsOf(id), sourcesOf(d.proposalId, { itemId: id }),
     viewerId ? deliberationRepo.opinionOf(id, viewerId) : undefined,
     deliberationRepo.events(d.proposalId, { itemId: id, limit: 40 }),
-    row.type === 'improvement' && row.blockId ? baseOf(row) : null,
+    row.type === 'improvement' && row.blockId ? baseOf(row) : null, deliberationRepo.solutionsOf(id),
   ]);
   // What others think is shown to those who have said what they think, as reasons and not as a score.
   const opinions = mine ? (await deliberationRepo.opinionsOf(id)).filter((o) => o.userId !== viewerId) : null;
   return {
-    item: row, base: wording, revisions, arguments: args, sources, events,
+    item: row, base: wording, solutions, revisions, arguments: args, sources, events,
     opinion: mine ? { stance: mine.stance, reason: mine.reason } : null,
     opinions: opinions?.filter((o) => o.reason.trim()).map((o) => ({ userId: o.userId, stance: o.stance, reason: o.reason })) ?? null,
     people: await peopleOf([
