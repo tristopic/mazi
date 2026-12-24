@@ -164,7 +164,7 @@ export function AIValidationBadge({
             <Button
               variant="outline"
               size="sm"
-              className="gap-2 text-red-600 hover:bg-red-50 w-full"
+              className="gap-2 text-kata hover:bg-kata-wash w-full"
               onClick={onDisagree}
             >
               <ThumbsDown className="w-4 h-4" />

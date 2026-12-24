@@ -53,7 +53,7 @@ export default function SurveyTrendsPage() {
           : 'Πάγιες ερωτήσεις (trackers) κύμα-προς-κύμα. Η διατύπωση είναι πανομοιότυπη μεταξύ κυμάτων εξ ορισμού — αλλαγή έκδοσης εμφανίζεται ρητά.'}
       </p>
 
-      {error && <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700 mb-4">{error}</div>}
+      {error && <div className="p-3 bg-kata-wash border border-line rounded text-sm text-kata mb-4">{error}</div>}
 
       <div className="max-w-md mb-6">
         <Select value={code} onValueChange={setCode}>

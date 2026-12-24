@@ -82,7 +82,7 @@ export default function SurveyTakePage() {
   if (error) {
     return (
       <AppShell title={t('surveys.detail.title')}>
-        <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700 flex items-center gap-2">
+        <div className="p-3 bg-kata-wash border border-line rounded text-sm text-kata flex items-center gap-2">
           <AlertTriangle className="w-4 h-4" /> {error}
         </div>
       </AppShell>
@@ -97,7 +97,7 @@ export default function SurveyTakePage() {
       <AppShell title={instrument.title}>
         <Card>
           <CardContent className="py-10 text-center space-y-3">
-            <CheckCircle2 className="w-10 h-10 mx-auto text-green-600" />
+            <CheckCircle2 className="w-10 h-10 mx-auto text-yper" />
             <p className="font-medium">{t('surveys.take.thanks')}</p>
             {!done.qualityPassed && (
               <p className="text-xs text-muted-foreground">{t('surveys.take.qualityFailNote')}</p>
@@ -166,7 +166,7 @@ export default function SurveyTakePage() {
         <p className="text-xs text-muted-foreground mb-4">{t('surveys.take.progress', { current: step + 1, total })}</p>
 
         {item.isModuleItem && step === 0 && instrument.moduleDisclosure && (
-          <div className="p-3 bg-blue-50 border border-blue-200 rounded text-xs text-blue-800 mb-4">
+          <div className="p-3 bg-kyanos-wash border border-line rounded text-xs text-ink mb-4">
             {t('surveys.take.moduleBanner')}
           </div>
         )}

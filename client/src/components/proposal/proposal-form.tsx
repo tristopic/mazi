@@ -859,7 +859,7 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
           <div className="space-y-6">
             <div className="space-y-2">
               <Label htmlFor="question">
-                {t(`proposal.form_q_${kind}`)} <span className="text-red-500">*</span>
+                {t(`proposal.form_q_${kind}`)} <span className="text-kata">*</span>
               </Label>
               <Textarea
                 id="question"
@@ -884,7 +884,7 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
                     {kind === 'election' ? t('proposal.form_candidates') : t('proposal.form_answers')}
                     {collecting
                       ? <span className="font-normal text-muted-foreground"> ({t('proposal.form_optional')})</span>
-                      : kind === 'election' && <span className="text-red-500"> *</span>}
+                      : kind === 'election' && <span className="text-kata"> *</span>}
                   </Label>
                   {!kindRequiresOptions(kind) && !collecting && (
                     <div className="inline-flex rounded-md border p-0.5 text-sm" role="radiogroup">
@@ -966,7 +966,7 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
               <Label htmlFor="solution">
                 {t(`proposal.form_text_${kind}`)}
                 {textRequired
-                  ? <span className="text-red-500"> *</span>
+                  ? <span className="text-kata"> *</span>
                   : <span className="font-normal text-muted-foreground"> ({t('proposal.form_optional')})</span>}
               </Label>
               {kind === 'statute' && (

@@ -176,7 +176,7 @@ export default function AmendmentCommunitySignal() {
       )}
 
       {pendingCount > 0 && (
-        <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900 flex items-center gap-2">
+        <div className="mb-4 p-3 bg-warn-wash border border-line rounded-lg text-sm text-ink flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           {t('amendment.communitySignal.pendingNotice', { count: pendingCount })
             || `${pendingCount} τροπολογίες εκκρεμούν ακόμη για κρίση από τον συγγραφέα.`}
@@ -186,20 +186,20 @@ export default function AmendmentCommunitySignal() {
       <Card className="mb-6">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-yellow-600" />
+            <TrendingUp className="w-5 h-5 text-warn" />
             {t('amendment.communitySignal.voteTitle')}
           </CardTitle>
           <CardDescription>
             {t('amendment.communitySignal.description')}
             <br />
-            <span className="text-green-600 font-medium">{t('amendment.communitySignal.disagreeWithRejection')}</span> {t('amendment.communitySignal.or')}
-            <span className="text-red-600 font-medium"> {t('amendment.communitySignal.agreeWithRejection')}</span>
+            <span className="text-yper font-medium">{t('amendment.communitySignal.disagreeWithRejection')}</span> {t('amendment.communitySignal.or')}
+            <span className="text-kata font-medium"> {t('amendment.communitySignal.agreeWithRejection')}</span>
           </CardDescription>
         </CardHeader>
       </Card>
 
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 mb-4 flex items-center gap-2">
+        <div className="p-3 bg-kata-wash border border-line rounded-lg text-sm text-kata mb-4 flex items-center gap-2">
           <AlertCircle className="w-4 h-4" />
           {error}
         </div>
@@ -216,7 +216,7 @@ export default function AmendmentCommunitySignal() {
                     ? (t('amendment.communitySignal.advancing') || 'Μετάβαση…')
                     : (t('amendment.communitySignal.advanceButton') || 'Συνέχεια στην ψηφοφορία')}
                 </Button>
-                {advanceError && <p className="text-sm text-red-600">{advanceError}</p>}
+                {advanceError && <p className="text-sm text-kata">{advanceError}</p>}
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
@@ -237,7 +237,7 @@ export default function AmendmentCommunitySignal() {
 
             return (
               <Card key={amendment.id} className={
-                flagged ? 'border-green-300 bg-green-50' : 'border-muted'
+                flagged ? 'border-line bg-yper-wash' : 'border-muted'
               }>
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
@@ -255,7 +255,7 @@ export default function AmendmentCommunitySignal() {
                       </span>
                     </div>
                     {flagged && (
-                      <Badge className="bg-green-600">
+                      <Badge className="bg-yper-wash text-yper hover:bg-yper-wash">
                         <CheckCircle className="w-3 h-3 mr-1" />
                         {t('amendment.communitySignal.flaggedForSortition')}
                       </Badge>
@@ -293,7 +293,7 @@ export default function AmendmentCommunitySignal() {
                       </Button>
                     </div>
                     <div className="text-sm">
-                      <span className={`font-medium ${flagged ? 'text-green-600' : 'text-muted-foreground'}`}>
+                      <span className={`font-medium ${flagged ? 'text-yper' : 'text-muted-foreground'}`}>
                         {t('amendment.net')}: {netScore > 0 ? '+' : ''}{netScore} ({(ratio * 100).toFixed(0)}%)
                       </span>
                     </div>
@@ -316,7 +316,7 @@ export default function AmendmentCommunitySignal() {
                       ? (t('amendment.communitySignal.advancing') || 'Μετάβαση…')
                       : (t('amendment.communitySignal.advanceButton') || 'Συνέχεια στην επόμενη φάση')}
                   </Button>
-                  {advanceError && <p className="text-sm text-red-600">{advanceError}</p>}
+                  {advanceError && <p className="text-sm text-kata">{advanceError}</p>}
                 </>
               ) : (
                 <p className="text-sm text-muted-foreground">

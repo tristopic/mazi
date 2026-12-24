@@ -202,7 +202,7 @@ const L: Record<Lang, Record<string, string>> = {
 
 function Row({ ok, children }: { ok: boolean | null; children: React.ReactNode }) {
   const Icon = ok === true ? ShieldCheck : ok === false ? ShieldX : ShieldAlert;
-  const color = ok === true ? 'text-emerald-600' : ok === false ? 'text-red-600' : 'text-amber-600';
+  const color = ok === true ? 'text-yper' : ok === false ? 'text-kata' : 'text-warn';
   return (
     <li className="flex gap-2 items-start text-sm">
       <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${color}`} />
@@ -353,7 +353,7 @@ export default function VerifyBallotPage() {
               {/* ── Ballot-box audit result ── */}
               {mode === 'box' && report && (() => {
                 const v = report.verdict;
-                const tone = v === 'ok' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : v === 'problem' ? 'border-red-300 bg-red-50 text-red-900' : 'border-amber-300 bg-amber-50 text-amber-900';
+                const tone = v === 'ok' ? 'border-line bg-yper-wash text-ink' : v === 'problem' ? 'border-line bg-kata-wash text-ink' : 'border-line bg-warn-wash text-ink';
                 const Icon = v === 'ok' ? ShieldCheck : v === 'problem' ? ShieldX : ShieldAlert;
                 const g = report.github;
                 const anchorsWithBallots = g.anchors.filter(a => a.headHash !== '0'.repeat(64));
@@ -411,7 +411,7 @@ export default function VerifyBallotPage() {
 
                         <section className="space-y-2 border-t pt-3">
                           <h2 className="font-semibold text-sm">{s.github}</h2>
-                          {!g.fetched && <p className="text-sm text-amber-700">{s.githubUnreachable}</p>}
+                          {!g.fetched && <p className="text-sm text-warn">{s.githubUnreachable}</p>}
                           {g.fetched && g.anchors.length === 0 && <p className="text-sm text-muted-foreground">{s.githubNone}</p>}
                           {g.anchors.length > 0 && (
                             <>
@@ -472,28 +472,28 @@ export default function VerifyBallotPage() {
 
               {/* ── Single-ballot result ── */}
               {mode === 'ballot' && state === 'genuine' && (
-                <div className="rounded-md border border-emerald-300 bg-emerald-50 p-4 flex gap-3 items-start" data-testid="verify-genuine">
-                  <MaziSeal className="h-12 w-12 shrink-0 text-emerald-700" />
+                <div className="rounded-md border border-line bg-yper-wash p-4 flex gap-3 items-start" data-testid="verify-genuine">
+                  <MaziSeal className="h-12 w-12 shrink-0 text-yper" />
                   <div>
-                    <p className="font-semibold text-emerald-800">{s.genuinePlain}</p>
-                    {castAt && <p className="text-sm text-emerald-800/80 mt-1">{s.genuineAt} {fmt(castAt)}</p>}
-                    <p className="text-sm text-emerald-800/80 mt-1">{s.genuineWhat}</p>
-                    <button type="button" className="text-xs underline mt-2 text-emerald-900" onClick={() => { setMode('box'); void runAudit(); }} data-testid="verify-switch-box">
+                    <p className="font-semibold text-ink">{s.genuinePlain}</p>
+                    {castAt && <p className="text-sm text-ink mt-1">{s.genuineAt} {fmt(castAt)}</p>}
+                    <p className="text-sm text-ink mt-1">{s.genuineWhat}</p>
+                    <button type="button" className="text-xs underline mt-2 text-ink" onClick={() => { setMode('box'); void runAudit(); }} data-testid="verify-switch-box">
                       {s.checkBox}
                     </button>
                   </div>
                 </div>
               )}
               {mode === 'ballot' && state === 'notfound' && (
-                <div className="rounded-md border border-red-300 bg-red-50 p-4 flex gap-3 items-start" data-testid="verify-notfound">
-                  <ShieldX className="w-6 h-6 text-red-600 shrink-0 mt-0.5" />
+                <div className="rounded-md border border-line bg-kata-wash p-4 flex gap-3 items-start" data-testid="verify-notfound">
+                  <ShieldX className="w-6 h-6 text-kata shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-semibold text-red-800">{s.notFound}</p>
-                    <p className="text-sm text-red-800/80 mt-1">{s.notFoundBody}</p>
+                    <p className="font-semibold text-ink">{s.notFound}</p>
+                    <p className="text-sm text-ink mt-1">{s.notFoundBody}</p>
                   </div>
                 </div>
               )}
-              {mode === 'ballot' && state === 'error' && <p className="text-sm text-red-600">{s.error}</p>}
+              {mode === 'ballot' && state === 'error' && <p className="text-sm text-kata">{s.error}</p>}
             </CardContent>
           </Card>
 
@@ -526,7 +526,7 @@ export default function VerifyBallotPage() {
               <span className="font-semibold">{t('faq.q15_summary_title')}:</span> {t('faq.q15_summary')}
             </div>
             <p className="mt-3 text-sm">
-              <a href="/faq" className="underline underline-offset-2">{s.faqLink}</a>
+              <a href="/faq" className="inline-flex items-center underline underline-offset-2 [@media(pointer:coarse)]:min-h-11">{s.faqLink}</a>
             </p>
           </section>
         </div>

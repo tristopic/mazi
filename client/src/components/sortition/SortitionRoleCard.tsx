@@ -59,21 +59,21 @@ export function SortitionRoleCard({
   return (
     <Card
       className={cn(
-        'border-2 border-purple-300 bg-gradient-to-br from-purple-50/50 to-background overflow-hidden',
+        'border border-line overflow-hidden',
         className
       )}
       data-testid="sortition-role-card"
     >
       {/* Header with credential styling */}
-      <div className="bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3">
+      <div className="bg-strong text-strong-fg px-4 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Shield className="w-6 h-6 text-white" />
-            <span className="text-white font-bold text-lg">
+            <Shield className="w-6 h-6" />
+            <span className="font-bold text-lg">
               {t('sortition.roleCard') || 'Sortition Role Card'}
             </span>
           </div>
-          <Badge variant="secondary" className="bg-white/20 text-white border-0">
+          <Badge variant="secondary" className="border-0">
             #{memberId}
           </Badge>
         </div>
@@ -82,7 +82,7 @@ export function SortitionRoleCard({
       <CardContent className="p-4 space-y-4">
         {/* Member identity */}
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center text-purple-700 font-bold text-lg">
+          <div className="w-12 h-12 rounded-full bg-kyanos-wash flex items-center justify-center text-kyanos font-bold text-lg">
             {memberName.charAt(0).toUpperCase()}
           </div>
           <div>
@@ -144,7 +144,7 @@ export function SortitionRoleCard({
                 <Badge
                   key={criterion.label}
                   variant="outline"
-                  className="text-xs bg-purple-50 text-purple-700 border-purple-200"
+                  className="text-xs bg-kyanos-wash text-kyanos border-line"
                 >
                   {criterion.label}: {criterion.value}
                 </Badge>
@@ -171,21 +171,21 @@ export function SortitionRoleCard({
           </div>
           <ul className="space-y-1">
             <li className="text-sm flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-yper mt-0.5 flex-shrink-0" />
               <span>
                 {t('sortition.responsibilityScore') ||
                   'Score the proposal on a 1-100 scale'}
               </span>
             </li>
             <li className="text-sm flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-yper mt-0.5 flex-shrink-0" />
               <span>
                 {t('sortition.responsibilityDeliberate') ||
                   'Read the proposal and amendments carefully'}
               </span>
             </li>
             <li className="text-sm flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-yper mt-0.5 flex-shrink-0" />
               <span>
                 {t('sortition.responsibilityDeadline') ||
                   'Submit your score before the deadline'}

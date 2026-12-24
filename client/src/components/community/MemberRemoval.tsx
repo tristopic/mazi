@@ -184,7 +184,7 @@ function VoteCard({ communityId, vote, onChange }: { communityId: number | strin
   };
 
   return (
-    <li className="space-y-3 rounded-sm border border-amber-300/60 bg-amber-50/60 p-4 dark:border-amber-500/30 dark:bg-amber-500/5">
+    <li className="space-y-3 rounded-sm border border-line bg-warn-wash p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium">
           {vote.isAboutMe ? t('removal.vote_about_you') : t('removal.vote_title', { name })}

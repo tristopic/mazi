@@ -26,7 +26,7 @@ export default function HowItWorksPage() {
     {
       step: 1,
       icon: FileText,
-      color: "blue",
+      tone: { wash: "bg-kyanos-wash", ink: "text-kyanos", dot: "bg-kyanos" },
       title: t('walkthrough.macro1_name') || "Submit & Check",
       description: t('walkthrough.macro1_desc'),
       features: [t('walkthrough.hiw_macro1_feature1'), t('walkthrough.hiw_macro1_feature2'), t('walkthrough.hiw_macro1_feature3')]
@@ -34,7 +34,7 @@ export default function HowItWorksPage() {
     {
       step: 2,
       icon: Edit3,
-      color: "amber",
+      tone: { wash: "bg-warn-wash", ink: "text-warn", dot: "bg-warn" },
       title: t('walkthrough.macro2_name') || "Deliberation",
       description: t('walkthrough.macro2_desc'),
       features: [t('walkthrough.hiw_macro2_feature1'), t('walkthrough.hiw_macro2_feature2'), t('walkthrough.hiw_macro2_feature3')]
@@ -42,7 +42,7 @@ export default function HowItWorksPage() {
     {
       step: 3,
       icon: Vote,
-      color: "emerald",
+      tone: { wash: "bg-yper-wash", ink: "text-yper", dot: "bg-yper" },
       title: t('walkthrough.macro3_name') || "Vote & Decision",
       description: t('walkthrough.macro3_desc'),
       features: [t('walkthrough.hiw_macro3_feature1'), t('walkthrough.hiw_macro3_feature2'), t('walkthrough.hiw_macro3_feature3')]
@@ -71,8 +71,8 @@ export default function HowItWorksPage() {
             <div className="flex flex-wrap justify-center gap-3 md:gap-1">
               {phases.map((phase, i) => (
                 <div key={phase.step} className="flex items-center">
-                  <div className={`flex items-center gap-2 px-3 py-2 rounded-full bg-${phase.color}-50 border border-${phase.color}-200`}>
-                    <phase.icon className={`w-4 h-4 text-${phase.color}-600`} />
+                  <div className={`flex items-center gap-2 px-3 py-2 rounded-full ${phase.tone.wash}`}>
+                    <phase.icon className={`w-4 h-4 ${phase.tone.ink}`} />
                     <span className="text-sm font-medium">{phase.step}</span>
                   </div>
                   {i < phases.length - 1 && (
@@ -104,7 +104,7 @@ export default function HowItWorksPage() {
               </Card>
               <Card>
                 <CardContent className="p-6">
-                  <Zap className="w-8 h-8 text-amber-500 mb-3" />
+                  <Zap className="w-8 h-8 text-warn mb-3" />
                   <h3 className="font-semibold text-lg mb-2">{t('proposal.track_vote')}</h3>
                   <p className="text-sm text-muted-foreground">{t('proposal.track_vote_help')}</p>
                 </CardContent>
@@ -119,18 +119,18 @@ export default function HowItWorksPage() {
                 <CardContent className="p-0">
                   <div className="grid md:grid-cols-12 gap-0">
                     {/* Left: Number & Title */}
-                    <div className={`md:col-span-4 bg-${phase.color}-50 p-8 flex flex-col justify-center`}>
-                      <div className={`inline-flex items-center justify-center w-12 h-12 rounded-full bg-${phase.color}-100 mb-4`}>
-                        <phase.icon className={`w-6 h-6 text-${phase.color}-600`} />
+                    <div className={`md:col-span-4 ${phase.tone.wash} p-8 flex flex-col justify-center`}>
+                      <div className={`inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface mb-4`}>
+                        <phase.icon className={`w-6 h-6 ${phase.tone.ink}`} />
                       </div>
-                      <div className={`text-sm font-bold text-${phase.color}-600 mb-2`}>
+                      <div className={`text-sm font-bold ${phase.tone.ink} mb-2`}>
                         {t('walkthrough.hiw_phase_label')} {phase.step}
                       </div>
                       <h2 className="text-2xl font-bold mb-4">{phase.title}</h2>
                       <div className="space-y-2">
                         {phase.features.map((feat, i) => (
                           <div key={i} className="flex items-start gap-2 text-sm">
-                            <div className={`w-1.5 h-1.5 rounded-full bg-${phase.color}-500 mt-1.5 shrink-0`} />
+                            <div className={`w-1.5 h-1.5 rounded-full ${phase.tone.wash}0 mt-1.5 shrink-0`} />
                             <span className="text-muted-foreground">{feat}</span>
                           </div>
                         ))}
@@ -163,7 +163,7 @@ export default function HowItWorksPage() {
                           ].map((item, i) => (
                             <div key={i} className="text-center p-2 bg-muted/30 rounded border">
                               <div className="text-xs text-muted-foreground mb-1">{item.label}</div>
-                              <div className="font-bold text-green-600">{item.score}</div>
+                              <div className="font-bold text-yper">{item.score}</div>
                             </div>
                           ))}
                         </div>
@@ -171,7 +171,7 @@ export default function HowItWorksPage() {
 
                       {phase.step === 2 && (
                         <div className="mt-6 flex flex-wrap gap-3 items-center">
-                          <div className="px-3 py-2 rounded-lg border bg-purple-50 border-purple-200 text-sm font-medium text-purple-700">
+                          <div className="px-3 py-2 rounded-lg border bg-kyanos-wash border-line text-sm font-medium text-kyanos">
                             {t('proposal.final_review_title')}
                           </div>
                           <ArrowRight className="w-4 h-4 text-muted-foreground" />
@@ -227,7 +227,7 @@ export default function HowItWorksPage() {
               </Card>
               <Card>
                 <CardContent className="p-6">
-                  <Building2 className="w-8 h-8 text-amber-500 mb-3" />
+                  <Building2 className="w-8 h-8 text-warn mb-3" />
                   <h3 className="font-semibold text-lg mb-2">{t('hiw.communities_managed_title')}</h3>
                   <p className="text-sm text-muted-foreground mb-4">{t('hiw.communities_managed_desc')}</p>
                   <ul className="space-y-2">
@@ -237,7 +237,7 @@ export default function HowItWorksPage() {
                       t('hiw.communities_managed_point3'),
                     ].map((point, i) => (
                       <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
-                        <CheckCircle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
+                        <CheckCircle className="w-4 h-4 text-warn mt-0.5 shrink-0" />
                         <span>{point}</span>
                       </li>
                     ))}
@@ -265,9 +265,7 @@ export default function HowItWorksPage() {
                   ))}
                 </ol>
                 <div className="text-center mt-6">
-                  <Link href="/communities">
-                    <Button variant="outline" size="sm">{t('hiw.communities_cta')}</Button>
-                  </Link>
+                  <Button asChild variant="outline" size="sm"><Link href="/communities">{t('hiw.communities_cta')}</Link></Button>
                 </div>
               </CardContent>
             </Card>
@@ -309,7 +307,7 @@ export default function HowItWorksPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Card>
                 <CardContent className="p-6">
-                  <Video className="w-8 h-8 text-teal-500 mb-4" />
+                  <Video className="w-8 h-8 text-yper mb-4" />
                   <h3 className="font-semibold text-lg mb-2">{t('hiw.engagement_conferences_title')}</h3>
                   <p className="text-sm text-muted-foreground">
                     {t('hiw.engagement_conferences_desc')}
@@ -318,7 +316,7 @@ export default function HowItWorksPage() {
               </Card>
               <Card>
                 <CardContent className="p-6">
-                  <Mic className="w-8 h-8 text-purple-500 mb-4" />
+                  <Mic className="w-8 h-8 text-kyanos mb-4" />
                   <h3 className="font-semibold text-lg mb-2">{t('hiw.engagement_media_title')}</h3>
                   <p className="text-sm text-muted-foreground">
                     {t('hiw.engagement_media_desc')}
@@ -327,7 +325,7 @@ export default function HowItWorksPage() {
               </Card>
               <Card>
                 <CardContent className="p-6">
-                  <Rss className="w-8 h-8 text-blue-500 mb-4" />
+                  <Rss className="w-8 h-8 text-kyanos mb-4" />
                   <h3 className="font-semibold text-lg mb-2">{t('hiw.engagement_feed_title')}</h3>
                   <p className="text-sm text-muted-foreground">
                     {t('hiw.engagement_feed_desc')}
@@ -336,7 +334,7 @@ export default function HowItWorksPage() {
               </Card>
               <Card>
                 <CardContent className="p-6">
-                  <Bell className="w-8 h-8 text-amber-500 mb-4" />
+                  <Bell className="w-8 h-8 text-warn mb-4" />
                   <h3 className="font-semibold text-lg mb-2">{t('hiw.engagement_notifications_title')}</h3>
                   <p className="text-sm text-muted-foreground">
                     {t('hiw.engagement_notifications_desc')}
@@ -355,8 +353,8 @@ export default function HowItWorksPage() {
             <Card className="max-w-3xl mx-auto">
               <CardContent className="p-6">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 shrink-0">
-                    <Smartphone className="w-6 h-6 text-green-600" />
+                  <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-yper-wash shrink-0">
+                    <Smartphone className="w-6 h-6 text-yper" />
                   </div>
                   <div className="text-sm text-muted-foreground">{t('hiw.app_note')}</div>
                 </div>
@@ -395,9 +393,7 @@ export default function HowItWorksPage() {
                   ))}
                 </Accordion>
                 <div className="text-center mt-4">
-                  <Link href="/surveys">
-                    <Button variant="outline" size="sm">{t('hiw.polls_cta')}</Button>
-                  </Link>
+                  <Button asChild variant="outline" size="sm"><Link href="/surveys">{t('hiw.polls_cta')}</Link></Button>
                 </div>
               </CardContent>
             </Card>
@@ -409,7 +405,7 @@ export default function HowItWorksPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Card>
                 <CardContent className="p-6">
-                  <Zap className="w-8 h-8 text-amber-500 mb-4" />
+                  <Zap className="w-8 h-8 text-warn mb-4" />
                   <h3 className="font-semibold text-lg mb-2">{t('walkthrough.hiw_innovation1_title')}</h3>
                   <p className="text-sm text-muted-foreground">
                     {t('walkthrough.hiw_innovation1_desc')}
@@ -418,7 +414,7 @@ export default function HowItWorksPage() {
               </Card>
               <Card>
                 <CardContent className="p-6">
-                  <Users className="w-8 h-8 text-purple-500 mb-4" />
+                  <Users className="w-8 h-8 text-kyanos mb-4" />
                   <h3 className="font-semibold text-lg mb-2">{t('walkthrough.hiw_innovation2_title')}</h3>
                   <p className="text-sm text-muted-foreground">
                     {t('walkthrough.hiw_innovation2_desc')}
@@ -427,7 +423,7 @@ export default function HowItWorksPage() {
               </Card>
               <Card>
                 <CardContent className="p-6">
-                  <Award className="w-8 h-8 text-amber-500 mb-4" />
+                  <Award className="w-8 h-8 text-warn mb-4" />
                   <h3 className="font-semibold text-lg mb-2">{t('walkthrough.hiw_innovation3_title')}</h3>
                   <p className="text-sm text-muted-foreground">
                     {t('walkthrough.hiw_innovation3_desc')}
@@ -436,7 +432,7 @@ export default function HowItWorksPage() {
               </Card>
               <Card>
                 <CardContent className="p-6">
-                  <Lock className="w-8 h-8 text-cyan-500 mb-4" />
+                  <Lock className="w-8 h-8 text-kyanos mb-4" />
                   <h3 className="font-semibold text-lg mb-2">{t('walkthrough.hiw_innovation4_title')}</h3>
                   <p className="text-sm text-muted-foreground">
                     {t('walkthrough.hiw_innovation4_desc')}

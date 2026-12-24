@@ -89,7 +89,7 @@ function MediaTile({ media }: { media: MediaRow }) {
             {media.kind === 'podcast' ? t('media.kindPodcast') : t('media.kindVideoShort')}
           </span>
           {media.isFeatured && (
-            <Badge variant="default" className="bg-amber-500">
+            <Badge variant="default" className="bg-warn-wash text-warn hover:bg-warn-wash">
               <Star className="w-3 h-3 mr-1" />
               {t('media.featured')}
             </Badge>

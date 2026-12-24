@@ -136,7 +136,7 @@ export default function NotificationSettingsPage() {
 
         {prefs && !prefs.mailConfigured && (
           <div
-            className="flex items-start gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900"
+            className="flex items-start gap-3 rounded-md border border-line bg-warn-wash p-3 text-ink"
             data-testid="email-prefs-unconfigured"
           >
             <MailWarning className="mt-0.5 h-5 w-5 shrink-0" />
@@ -153,8 +153,8 @@ export default function NotificationSettingsPage() {
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2">
                   {emailVerified
-                    ? <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    : <ShieldAlert className="h-4 w-4 text-amber-600" />}
+                    ? <CheckCircle2 className="h-4 w-4 text-yper" />
+                    : <ShieldAlert className="h-4 w-4 text-warn" />}
                   {t('verifyEmail.statusTitle')}
                 </CardTitle>
                 <CardDescription className="text-sm leading-relaxed">
@@ -229,7 +229,7 @@ export default function NotificationSettingsPage() {
             </Card>
 
             <details className="rounded-lg border bg-muted/30 p-5">
-              <summary className="cursor-pointer font-medium">{t('redesign.personal.emailDetails')}</summary>
+              <summary className="cursor-pointer font-medium [@media(pointer:coarse)]:py-3">{t('redesign.personal.emailDetails')}</summary>
               <div className="mt-4 space-y-5 text-sm leading-relaxed text-muted-foreground">
                 <div><h2 className="mb-1 font-medium text-foreground">{t('emailPrefs.languageTitle')}</h2><p>{t('emailPrefs.languageHint')}</p></div>
                 <div><h2 className="mb-1 font-medium text-foreground">{t('emailPrefs.alwaysTitle')}</h2><p>{t('emailPrefs.alwaysHint')}</p></div>

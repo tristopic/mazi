@@ -106,7 +106,7 @@ export function CommunityForm() {
           </div>
 
           {error && (
-            <div className="p-3 bg-red-50 text-red-600 rounded text-sm">{error}</div>
+            <div className="p-3 bg-kata-wash text-kata rounded text-sm">{error}</div>
           )}
 
           <div className="flex gap-2">

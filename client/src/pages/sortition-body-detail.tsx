@@ -73,7 +73,7 @@ export default function SortitionBodyDetailPage() {
         </Link>
 
         {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700 mb-4">
+          <div className="p-3 bg-kata-wash border border-line rounded text-sm text-kata mb-4">
             {error}
           </div>
         )}
@@ -111,9 +111,7 @@ export default function SortitionBodyDetailPage() {
                 </div>
                 {body.proposalId && (
                   <div className="mt-4">
-                    <Link href={`/proposals/${body.proposalId}`}>
-                      <Button variant="outline" size="sm">Στο προβούλευμα →</Button>
-                    </Link>
+                    <Button asChild variant="outline" size="sm"><Link href={`/proposals/${body.proposalId}`}>Στο προβούλευμα →</Link></Button>
                   </div>
                 )}
               </CardContent>
@@ -148,7 +146,7 @@ export default function SortitionBodyDetailPage() {
                         {m.responded ? (
                           <>
                             <div className="text-sm font-mono font-medium">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-green-600 inline mr-1" />
+                              <CheckCircle2 className="w-3.5 h-3.5 text-yper inline mr-1" />
                               {m.score ?? '—'}
                             </div>
                             {m.scoredAt && (

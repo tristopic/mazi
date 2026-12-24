@@ -137,13 +137,13 @@ export default function AdminAccountsPage() {
     switch (status) {
       case "active":
         return (
-          <Badge variant="default" className="bg-green-500 hover:bg-green-600" data-testid="badge-status-active">
+          <Badge variant="default" className="bg-yper-wash text-yper hover:bg-yper-wash" data-testid="badge-status-active">
             {t("Active")}
           </Badge>
         );
       case "flagged":
         return (
-          <Badge variant="default" className="bg-yellow-500 hover:bg-yellow-600" data-testid="badge-status-flagged">
+          <Badge variant="default" className="bg-warn-wash text-warn hover:bg-warn-wash" data-testid="badge-status-flagged">
             {t('admin.flagged')}
           </Badge>
         );
@@ -155,7 +155,7 @@ export default function AdminAccountsPage() {
         );
       default:
         return (
-          <Badge variant="default" className="bg-green-500 hover:bg-green-600" data-testid="badge-status-active">
+          <Badge variant="default" className="bg-yper-wash text-yper hover:bg-yper-wash" data-testid="badge-status-active">
             {t("Active")}
           </Badge>
         );
@@ -244,12 +244,12 @@ export default function AdminAccountsPage() {
                           column exists so an admin can see who to chase. */}
                       <TableCell data-testid={`cell-email-verified-${user.id}`}>
                         {user.emailVerifiedAt ? (
-                          <Badge variant="outline" className="gap-1 border-emerald-300 text-emerald-700">
+                          <Badge variant="outline" className="gap-1 border-line text-yper">
                             <CheckCircle2 className="h-3 w-3" />
                             {t('admin.verified')}
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="gap-1 border-amber-300 text-amber-700">
+                          <Badge variant="outline" className="gap-1 border-line text-warn">
                             <ShieldAlert className="h-3 w-3" />
                             {t('admin.notVerified')}
                           </Badge>
@@ -305,7 +305,7 @@ export default function AdminAccountsPage() {
                               size="sm"
                               onClick={() => handleApprove(user.id)}
                               disabled={approveMutation.isPending}
-                              className="bg-green-500 hover:bg-green-600"
+                              className="bg-yper text-ag-vote-on-solid hover:bg-yper hover:opacity-90"
                               data-testid={`button-approve-${user.id}`}
                             >
                               <CheckCircle className="h-4 w-4 mr-1" />

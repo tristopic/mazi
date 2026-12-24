@@ -33,7 +33,7 @@ export function PushOptIn() {
       </CardHeader>
       <CardContent>
         {isDenied ? (
-          <p className="text-sm text-amber-700">{t('push.deniedHint')}</p>
+          <p className="text-sm text-warn">{t('push.deniedHint')}</p>
         ) : (
           <Button
             type="button"

@@ -105,7 +105,7 @@ export default function DemocracyPointsPage() {
         <div className="container mx-auto px-4 max-w-3xl space-y-6">
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2">
-              <Coins className="w-6 h-6 text-amber-500" />
+              <Coins className="w-6 h-6 text-warn" />
               {t('points.title')}
             </h1>
             <p className="text-sm text-muted-foreground mt-1">{t('points.subtitle')}</p>
@@ -139,14 +139,14 @@ export default function DemocracyPointsPage() {
               </div>
 
               {/* Honest explainer */}
-              <Card className="border-amber-200 bg-amber-50/50">
+              <Card className="border-line bg-warn-wash">
                 <CardHeader>
                   <CardTitle className="text-base flex items-center gap-2">
                     <Info className="w-4 h-4" />
                     {t('points.honestTitle')}
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-2 text-sm text-amber-900">
+                <CardContent className="space-y-2 text-sm text-ink">
                   <p>{t('points.honestBody')}</p>
                   <p className="flex items-start gap-2">
                     <Lock className="w-4 h-4 mt-0.5 shrink-0" />
@@ -190,7 +190,7 @@ export default function DemocracyPointsPage() {
                       {redeemMsg && (
                         <div
                           className={`flex items-center gap-2 text-sm ${
-                            redeemMsg.ok ? 'text-green-700' : 'text-red-700'
+                            redeemMsg.ok ? 'text-yper' : 'text-kata'
                           }`}
                         >
                           {redeemMsg.ok ? (
@@ -267,8 +267,8 @@ export default function DemocracyPointsPage() {
                           <span
                             className={
                               txn.points >= 0
-                                ? 'font-medium text-green-700'
-                                : 'font-medium text-red-700'
+                                ? 'font-medium text-yper'
+                                : 'font-medium text-kata'
                             }
                           >
                             {txn.points >= 0 ? '+' : ''}

@@ -99,7 +99,7 @@ export default function SortitionDashboardPage() {
           </TabsList>
           <TabsContent value={filter}>
             {error && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700 mb-4 flex items-center gap-2">
+              <div className="p-3 bg-kata-wash border border-line rounded text-sm text-kata mb-4 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4" /> {error}
               </div>
             )}

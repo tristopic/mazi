@@ -207,7 +207,7 @@ export default function CommunitySettingsPage() {
             ) : (
               <form onSubmit={handleSubmit} className="space-y-8">
                 {!canEdit && (
-                  <div className="rounded-md border border-amber-300/40 bg-amber-50/40 p-3 text-sm">
+                  <div className="rounded-md border border-line bg-warn-wash p-3 text-sm">
                     {t('community.settings_read_only') || 'Read-only view — only admins and the founder can change settings here.'}
                   </div>
                 )}
