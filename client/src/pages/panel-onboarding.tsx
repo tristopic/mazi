@@ -25,7 +25,7 @@ import {
   AGE_BANDS, GENDERS, NUTS2_REGIONS, EDUCATION_LEVELS, URBANITY_LEVELS, PAST_VOTE_2023,
   type PanelProfileInput,
 } from '@shared/polling';
-import { enrollInPanel, fetchEnrollKey, fetchPanelMe, getPanelToken, importPanelToken } from '@/lib/panel-client';
+import { enrollInPanel, enrollmentBegun, fetchEnrollKey, fetchPanelMe, getPanelToken, importPanelToken } from '@/lib/panel-client';
 
 export default function PanelOnboardingPage() {
   const [, navigate] = useLocation();
@@ -53,7 +53,8 @@ export default function PanelOnboardingPage() {
       .then((info) => {
         setConsentText(info.consentText);
         setConsentVersion(info.consentVersion);
-        setAlreadyEnrolled(info.alreadyEnrolled);
+        // Signed but never registered from here: the form finishes it.
+        setAlreadyEnrolled(info.alreadyEnrolled && !enrollmentBegun());
       })
       .catch((e) => setError(e?.message ?? t('panel.loadError')));
     // eslint-disable-next-line react-hooks/exhaustive-deps

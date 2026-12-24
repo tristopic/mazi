@@ -65,9 +65,11 @@ export async function registerPanelist(input: RegisterPanelistInput): Promise<Re
   }
   if (!verified) return { ok: false, status: 403, message: 'Invalid enrollment signature' };
 
-  // The panelist and their profile are written together; a token already
-  // registered is refused by the unique index on its hash.
-  const panelist = await panelRepo.register(hashToken(input.token), channel, profileParsed.data);
+  // The panelist and their profile are written together, once for each token:
+  // there is a unique index on its hash. Whoever holds the token is that
+  // panelist, so asking again (the first answer was lost) finds them.
+  const tokenHash = hashToken(input.token);
+  const panelist = await panelRepo.register(tokenHash, channel, profileParsed.data) ?? await panelRepo.findActiveByTokenHash(tokenHash);
   if (!panelist) return { ok: false, status: 409, message: 'Token already registered' };
   return { ok: true, panelistId: panelist.id };
 }

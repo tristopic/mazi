@@ -82,21 +82,21 @@ export function registerSurveysRoutes(app: Express): void {
         return res.status(400).json({ message: 'Polling consent required (stale or missing version)' });
       }
 
-      if (!await surveyRepo.enroll(req.user.id, 'organic')) {
+      const privateKey = await loadEnrollmentPrivateKey();
+      const enrolled = await surveyRepo.enroll(req.user.id, 'organic', blindedToken, () => signBlinded(blindedToken, privateKey));
+      if (!enrolled) {
         return res.status(409).json({ message: 'Already enrolled in the panel' });
       }
 
-      await userRepo.recordConsent({
+      if (enrolled.first) await userRepo.recordConsent({
         userId: req.user.id,
         consentVersion: `polling-${POLLING_CONSENT_VERSION}`,
         consentTextHash: createHash('sha256').update(POLLING_CONSENT_TEXT[locale]).digest('hex'),
         locale,
       });
 
-      const privateKey = await loadEnrollmentPrivateKey();
-      const signature = await signBlinded(blindedToken, privateKey);
       res.json({
-        signature,
+        signature: enrolled.signature,
         publicKey: { n: privateKey.n, e: privateKey.e },
         sourceChannel: 'organic',
       });

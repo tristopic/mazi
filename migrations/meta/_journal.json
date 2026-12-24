@@ -568,6 +568,13 @@
       "when": 1798073353786,
       "tag": "0078_deliberation_stamp",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798074587613,
+      "tag": "0079_panel_enrollment_request",
+      "breakpoints": true
     }
   ]
 }

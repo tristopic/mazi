@@ -47,6 +47,8 @@ export const panelEnrollments = pgTable("panel_enrollments", {
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   sourceChannel: text("source_channel").notNull().default("organic"), // 'organic' | 'paid' | 'referral' | 'partner'
   issuedAt: timestamp("issued_at").notNull().defaultNow(),
+  // SHA-256 of the blinded value: the same request may be answered again.
+  requestHash: text("request_hash"),
 }, (table) => ({
   panelEnrollmentUserUnique: uniqueIndex("panel_enrollments_user_unique").on(table.userId),
 }));

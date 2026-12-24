@@ -12,6 +12,7 @@
  * cannot read identity tables when VOTE_DATABASE_URL is set.
  */
 
+import { createHash } from 'node:crypto';
 import { db, voteDb } from '../db';
 import {
   surveyPolls, surveyItems, surveyResponses, surveyItemAnswers, surveyResults, panelEnrollments, questionBank,
@@ -163,13 +164,22 @@ export class SurveyRepository {
     return !!row;
   }
 
-  /** Enroll a member once. False when they were already enrolled. */
-  async enroll(userId: number, sourceChannel: string): Promise<boolean> {
-    const inserted = await db.insert(panelEnrollments)
-      .values({ userId, sourceChannel })
-      .onConflictDoNothing({ target: [panelEnrollments.userId] })
-      .returning({ id: panelEnrollments.id });
-    return inserted.length > 0;
+  /**
+   * Enroll a member once and sign their blinded identity. The same request
+   * gets the same answer again, for a member whose connection dropped before
+   * the first one arrived; any other request of theirs gets null.
+   */
+  async enroll(userId: number, sourceChannel: string, blinded: string, sign: () => string | Promise<string>): Promise<{ signature: string; first: boolean } | null> {
+    const requestHash = createHash('sha256').update(blinded).digest('hex');
+    return db.transaction(async (tx) => {
+      const [first] = await tx.insert(panelEnrollments).values({ userId, sourceChannel, requestHash })
+        .onConflictDoNothing({ target: [panelEnrollments.userId] }).returning({ id: panelEnrollments.id });
+      if (!first) {
+        const [before] = await tx.select({ requestHash: panelEnrollments.requestHash }).from(panelEnrollments).where(eq(panelEnrollments.userId, userId));
+        if (before?.requestHash !== requestHash) return null;
+      }
+      return { signature: await sign(), first: !!first };
+    });
   }
 
   // ── reward claims (vote connection) ────────────────────────────────────
