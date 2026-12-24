@@ -57,9 +57,9 @@ async function seedTestPool(n: number): Promise<void> {
 afterAll(async () => {
   if (!hasDatabase) return;
   if (createdPanelists.length) {
-    await voteDb.delete(moduleAssignments)
+    await db.delete(moduleAssignments)
       .where(inArray(moduleAssignments.panelistId, createdPanelists));
-    await voteDb.delete(panelists).where(inArray(panelists.id, createdPanelists));
+    await db.delete(panelists).where(inArray(panelists.id, createdPanelists));
   }
   await db.delete(moduleItems).where(eq(moduleItems.poolVersion, TEST_POOL_VERSION));
   if (createdBank.length) {

@@ -220,7 +220,8 @@ export async function castAnonymousVoteWithChain(args: {
   const targetDb = args.database ?? db;
 
   return await targetDb.transaction(async (tx: Parameters<Parameters<DrizzleDb['transaction']>[0]>[0]) => {
-    const locked = await tx.execute(sql`SELECT status FROM proposals WHERE id = ${proposalId} FOR UPDATE`);
+    // Through a function, because the voting user has no rights on proposals (migration 0080).
+    const locked = await tx.execute(sql`SELECT public.lock_proposal_for_vote(${proposalId}) AS status`);
     if (locked.rows[0]?.status !== 'voting') throw new VotingClosedError(proposalId);
 
     const [prev] = await tx
