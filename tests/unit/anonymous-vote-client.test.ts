@@ -11,6 +11,8 @@ vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, se
 
 const { api, ApiError } = await import('../../client/src/lib/api');
 const V = await import('../../client/src/lib/anonymous-vote');
+const { setBallotOwner } = await import('../../client/src/lib/ballot-owner');
+const { anonInventory, exportAnonData, importAnonData } = await import('../../client/src/lib/anon-transfer');
 
 let keys: Awaited<ReturnType<typeof generateKey>>;
 /** One signature for each voter and election, as the real ledger keeps it. */
@@ -20,7 +22,7 @@ let lose = 0;
 
 beforeEach(async () => {
   keys ??= await generateKey();
-  store.clear(); ledger.clear(); cast.length = 0; lose = 0;
+  store.clear(); ledger.clear(); cast.length = 0; lose = 0; setBallotOwner(undefined);
   vi.spyOn(api, 'get').mockImplementation(async () => ({ data: { n: keys.n, e: keys.e } }) as any);
   vi.spyOn(api, 'post').mockImplementation(async (url: string, body: any) => {
     if (ledger.has(url) && ledger.get(url) !== body.blindedToken) throw new ApiError(409, 'signed', undefined, 'signed');
@@ -91,5 +93,52 @@ describe('a ballot on the voter’s device', () => {
   it('never matures after the vote has closed', async () => {
     const ballot = await V.requestAnonymousBallot(9, 'e1_12', { election: 1, opensFor: 30_000 });
     expect(ballot.minCastTime).toBeLessThanOrEqual(Date.now() + 10_001);
+  });
+
+  it('keeps two members apart on the same device', async () => {
+    const as = (member: number) => { setBallotOwner(member); ledger.clear(); };
+    const of = { election: 1, opensFor: 86_400_000 };
+    as(1);
+    const first = await V.requestAnonymousBallot(9, 'a', of);
+    // The other member signs in while the first ballot is still waiting.
+    as(2);
+    expect(V.getPendingBallot(9, 1)).toBeUndefined();
+    expect(V.changeBallot(9, 1, 'b')).toBeNull();
+    const second = await V.requestAnonymousBallot(9, 'b', of);
+    expect(second.token).not.toBe(first.token);
+    // Whoever is signed in, both ballots leave and both receipts stay.
+    await V.castPendingBallot(first);
+    await V.castPendingBallot(second);
+    expect(cast.map((x) => [x.token, x.choice])).toEqual([[first.token, 'a'], [second.token, 'b']]);
+    expect(cast.every((x) => !('member' in x))).toBe(true);
+    expect(V.getReceipt(9, 1)?.token).toBe(second.token);
+    expect(V.changeBallot(9, 1, 'c')?.token).toBe(second.token);
+    setBallotOwner(1);
+    expect(V.getReceipt(9, 1)?.token).toBe(first.token);
+    expect(V.getPendingBallot(9, 1)).toBeUndefined();
+    setBallotOwner(undefined);
+    expect(V.getReceipt(9, 1)).toBeUndefined();
+  });
+
+  it('does not repeat one member’s unanswered request for another', async () => {
+    setBallotOwner(1); lose = 1;
+    await expect(V.requestAnonymousBallot(7, 'yes')).rejects.toThrow('Failed to fetch');
+    const asked = JSON.parse(store.get('mazi_sign_requests_v1')!)[0];
+    setBallotOwner(2); const signed = ledger.get('/api/proposals/7/blind-sign')!; ledger.clear();
+    expect((await V.requestAnonymousBallot(7, 'no')).token).not.toBe(asked.token);
+    setBallotOwner(1); ledger.set('/api/proposals/7/blind-sign', signed);
+    expect((await V.requestAnonymousBallot(7, 'yes')).token).toBe(asked.token);
+  });
+
+  it('moves to another device only what is the member’s own', async () => {
+    setBallotOwner(1); await V.castPendingBallot(await V.requestAnonymousBallot(5, 'yes'));
+    setBallotOwner(2); ledger.clear(); await V.castPendingBallot(await V.requestAnonymousBallot(5, 'no'));
+    const mine = V.getReceipt(5)!;
+    expect(anonInventory()).toMatchObject({ receipts: 1, pending: 0 });
+    const code = exportAnonData()!;
+    store.clear();
+    expect(await importAnonData(code)).toMatchObject({ ok: true, receiptsAdded: 1 });
+    expect(V.loadReceipts()).toEqual([mine]);
+    expect(await importAnonData(code)).toMatchObject({ receiptsAdded: 0 });
   });
 });

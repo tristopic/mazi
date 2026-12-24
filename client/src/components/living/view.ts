@@ -2,6 +2,7 @@
  * Where the reader is: the section they chose, how deep they have gone, what
  * they are writing. Nothing here is sent to the server.
  */
+import { ballotOwner } from '@/lib/ballot-owner';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ColumnKey } from '@/components/agora/deliberation';
 import type { Living, Stance } from './api';
@@ -66,10 +67,12 @@ export function useView(id: number, l: Living | undefined) {
   const [column, setColumn] = useState<ColumnKey>('text');
   const [reading, setReading] = useState<Reading>('now');
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [drafts, setDrafts] = useStored<Record<string, Draft>>(`agora_drafts_${id}`, {});
+  // Each member's own, on a device that more than one of them uses.
+  const own = `${id}_${ballotOwner().member ?? ''}`;
+  const [drafts, setDrafts] = useStored<Record<string, Draft>>(`agora_drafts_${own}`, {});
   const [simple, setSimple] = useStored<boolean>('agora_simple', true);
   const [keys, setKeys] = useStored<boolean>('agora_keys', false);
-  const [seen, setSeen] = useStored<Record<number, number>>(`agora_seen_${id}`, {});
+  const [seen, setSeen] = useStored<Record<number, number>>(`agora_seen_${own}`, {});
   const [lexicon, setLexicon] = useState<string | null>(null);
   /** Told apart from the reader's own scrolling: the map or a code asked for this section. */
   const goTo = useRef<number | null>(null);

@@ -12,6 +12,7 @@
  */
 
 import { importPanelToken } from './panel-client';
+import { isMine } from './ballot-owner';
 
 const PANEL_KEY = 'mazi_panel_token_v1';
 const RECEIPTS_KEY = 'mazi_anon_receipts_v1';
@@ -35,6 +36,9 @@ function readJsonArray(key: string): unknown[] {
   }
 }
 
+/** Only the signed-in member's: with another's ballot in hand, one could change it. */
+const own = (key: string): unknown[] => readJsonArray(key).filter((x) => !!x && typeof x === 'object' && isMine(x));
+
 export interface AnonInventory {
   hasPanel: boolean;
   receipts: number;
@@ -47,8 +51,8 @@ export function anonInventory(): AnonInventory {
   try { hasPanel = !!localStorage.getItem(PANEL_KEY); } catch { /* noop */ }
   return {
     hasPanel,
-    receipts: readJsonArray(RECEIPTS_KEY).length,
-    pending: readJsonArray(PENDING_KEY).length,
+    receipts: own(RECEIPTS_KEY).length,
+    pending: own(PENDING_KEY).length,
   };
 }
 
@@ -59,9 +63,9 @@ export function exportAnonData(): string | null {
     const panel = localStorage.getItem(PANEL_KEY);
     if (panel) bundle.panel = panel;
   } catch { /* noop */ }
-  const receipts = readJsonArray(RECEIPTS_KEY);
+  const receipts = own(RECEIPTS_KEY);
   if (receipts.length) bundle.receipts = receipts;
-  const pending = readJsonArray(PENDING_KEY);
+  const pending = own(PENDING_KEY);
   if (pending.length) bundle.pending = pending;
   if (!bundle.panel && !bundle.receipts && !bundle.pending) return null;
   // btoa needs latin1 — go through UTF-8 bytes for the Greek content.
@@ -111,9 +115,9 @@ export async function importAnonData(code: string): Promise<ImportResult> {
     try { localStorage.setItem(PANEL_KEY, bundle.panel); panelImported = true; } catch { /* noop */ }
   }
 
-  // One per proposal, or one per election of a living text.
-  type Entry = { proposalId?: number; election?: number };
-  const nameOf = (r: Entry) => `${r?.proposalId}/${r?.election ?? ''}`;
+  // One per member and proposal, or per member and election of a living text.
+  type Entry = { proposalId?: number; election?: number; member?: number };
+  const nameOf = (r: Entry) => `${r?.proposalId}/${r?.election ?? ''}/${r?.member ?? ''}`;
   const mergeByVote = (key: string, incoming: unknown[]): number => {
     const local = readJsonArray(key) as Entry[];
     const have = new Set(local.map(nameOf));

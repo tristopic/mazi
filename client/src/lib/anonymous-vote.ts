@@ -24,6 +24,7 @@ import {
   type PublicKey,
 } from '@shared/blind-sig';
 import { api } from './api';
+import { ballotOwner, isMine, ownedBy } from './ballot-owner';
 
 // Classic ballots use 'yes' | 'no' | 'abstain'; option ballots use ids like
 // 'final', 'counter_12', 'status_quo'. The blind-signature crypto is
@@ -35,6 +36,8 @@ export interface AnonymousReceipt {
   proposalId: number;
   /** Which election of a living text; absent for a proposal that votes once. */
   election?: number;
+  /** Whose it is, on a device that more than one member uses. Never sent. */
+  member?: number;
   token: string;       // base64 of the 40-byte token
   preparedMsg: string; // base64 of the prepared message (RFC 9474 Randomized)
   signature: string;   // base64 RSA-PSS signature
@@ -50,7 +53,12 @@ export interface AnonymousReceipt {
 const STORAGE_KEY = 'mazi_anon_receipts_v1';
 
 /** A living text holds several elections, each with its own key, ballot and receipt. */
-const same = (x: { proposalId: number; election?: number }, proposalId: number, election?: number) => x.proposalId === proposalId && x.election === election;
+interface OfVote { proposalId: number; election?: number; member?: number }
+const sameVote = (x: OfVote, proposalId: number, election?: number) => x.proposalId === proposalId && x.election === election;
+/** …of the member who is signed in. */
+const mine = (x: OfVote, proposalId: number, election?: number) => sameVote(x, proposalId, election) && isMine(x);
+/** What `next` takes the place of: the same vote of the same member. */
+const replacedBy = (next: OfVote) => (x: OfVote) => sameVote(x, next.proposalId, next.election) && ownedBy(x, next.member);
 const place = (proposalId: number, election?: number) => (election === undefined ? `/api/proposals/${proposalId}` : `/api/deliberations/${proposalId}/elections/${election}`);
 
 /** Load every receipt stored locally. */
@@ -74,11 +82,12 @@ export function loadReceipts(): AnonymousReceipt[] {
 
 /** Receipt for a specific proposal, if any. */
 export function getReceipt(proposalId: number, election?: number): AnonymousReceipt | undefined {
-  return loadReceipts().find(r => same(r, proposalId, election));
+  return loadReceipts().find(r => mine(r, proposalId, election));
 }
 
 function saveReceipt(r: AnonymousReceipt): void {
-  const list = loadReceipts().filter(x => !same(x, r.proposalId, r.election));
+  const replaced = replacedBy(r);
+  const list = loadReceipts().filter(x => !replaced(x));
   list.push(r);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
 }
@@ -118,6 +127,8 @@ export interface PendingBallot {
   proposalId: number;
   /** Which election of a living text; absent for a proposal that votes once. */
   election?: number;
+  /** Whose it is, on a device that more than one member uses. Never sent. */
+  member?: number;
   token: string;       // base64 of the 40-byte token
   preparedMsg: string; // base64 of the prepared message
   signature: string;   // base64 unblinded RSA-PSS signature
@@ -141,17 +152,19 @@ function loadPendingBallots(): PendingBallot[] {
 }
 
 export function getPendingBallot(proposalId: number, election?: number): PendingBallot | undefined {
-  return loadPendingBallots().find(b => same(b, proposalId, election));
+  return loadPendingBallots().find(b => mine(b, proposalId, election));
 }
 
 function savePendingBallot(b: PendingBallot): void {
-  const list = loadPendingBallots().filter(x => !same(x, b.proposalId, b.election));
+  const replaced = replacedBy(b);
+  const list = loadPendingBallots().filter(x => !replaced(x));
   list.push(b);
   localStorage.setItem(PENDING_KEY, JSON.stringify(list));
 }
 
-export function clearPendingBallot(proposalId: number, election?: number): void {
-  const list = loadPendingBallots().filter(x => !same(x, proposalId, election));
+export function clearPendingBallot(proposalId: number, election?: number, owner: { member?: number } = ballotOwner()): void {
+  const cleared = replacedBy({ proposalId, election, ...owner });
+  const list = loadPendingBallots().filter(x => !cleared(x));
   localStorage.setItem(PENDING_KEY, JSON.stringify(list));
 }
 
@@ -164,6 +177,7 @@ export function clearPendingBallot(proposalId: number, election?: number): void 
 interface SignRequest {
   proposalId: number;
   election?: number;
+  member?: number;
   token: string; preparedMsg: string; blindingFactor: string; blinded: string;
   publicKey: PublicKey;
 }
@@ -172,7 +186,7 @@ function loadRequests(): SignRequest[] {
   try { const x = JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]'); return Array.isArray(x) ? x : []; } catch { return []; }
 }
 function keepRequest(proposalId: number, election: number | undefined, r: SignRequest | null): void {
-  const list = loadRequests().filter((x) => !same(x, proposalId, election));
+  const list = loadRequests().filter((x) => !mine(x, proposalId, election));
   if (r) list.push(r);
   localStorage.setItem(ASKED_KEY, JSON.stringify(list));
 }
@@ -197,11 +211,11 @@ export async function requestAnonymousBallot(
   // the count would not be a vote at all.
   const wait = Math.min(MIN_CAST_DELAY_MS + drawJitterMs(), of ? Math.max(0, of.opensFor) / 3 : Infinity);
   const minCastTime = Math.ceil(Date.now() + wait);
-  let asked = loadRequests().find((x) => same(x, proposalId, of?.election) && x.publicKey.n === publicKey.n);
+  let asked = loadRequests().find((x) => mine(x, proposalId, of?.election) && x.publicKey.n === publicKey.n);
   if (!asked) {
     const req = await blind(publicKey, minCastTime);
     asked = {
-      proposalId, ...(of ? { election: of.election } : {}), publicKey, blinded: req.blinded,
+      proposalId, ...(of ? { election: of.election } : {}), ...ballotOwner(), publicKey, blinded: req.blinded,
       token: bytesToBase64(req.token), preparedMsg: bytesToBase64(req.preparedMsg), blindingFactor: bytesToBase64(req.blindingFactor),
     };
     keepRequest(proposalId, of?.election, asked);
@@ -229,6 +243,7 @@ export async function requestAnonymousBallot(
   const pending: PendingBallot = {
     proposalId,
     ...(of ? { election: of.election } : {}),
+    ...(asked.member === undefined ? {} : { member: asked.member }),
     token: asked.token,
     preparedMsg: asked.preparedMsg,
     signature: sig,
@@ -286,6 +301,7 @@ export async function castPendingBallot(pending: PendingBallot): Promise<Anonymo
   const receipt: AnonymousReceipt = {
     proposalId,
     ...(election === undefined ? {} : { election }),
+    ...(pending.member === undefined ? {} : { member: pending.member }),
     token: pending.token,
     preparedMsg: pending.preparedMsg,
     signature: pending.signature,
@@ -296,7 +312,8 @@ export async function castPendingBallot(pending: PendingBallot): Promise<Anonymo
   };
   saveReceipt(receipt);
   // Unless the voter has changed it while it was on its way.
-  if (getPendingBallot(proposalId, election)?.choice === choice) clearPendingBallot(proposalId, election);
+  const now = loadPendingBallots().find(replacedBy(pending));
+  if (now?.choice === choice) clearPendingBallot(proposalId, election, pending);
   return receipt;
 }
 
@@ -310,7 +327,7 @@ export function changeBallot(proposalId: number, election: number, choice: Anony
   const cast = getReceipt(proposalId, election);
   if (!waiting && !cast) return null;
   const next: PendingBallot = waiting ? { ...waiting, choice } : {
-    proposalId, election, token: cast!.token, preparedMsg: cast!.preparedMsg, signature: cast!.signature, publicKey: cast!.publicKey,
+    proposalId, election, ...ballotOwner(), token: cast!.token, preparedMsg: cast!.preparedMsg, signature: cast!.signature, publicKey: cast!.publicKey,
     choice, minCastTime: Date.now(), requestedAt: new Date().toISOString(),
   };
   savePendingBallot(next);
@@ -339,7 +356,7 @@ export async function castMaturedPendingBallots(): Promise<number> {
       // Counted elsewhere (double-spend) or the vote closed — drop it so it
       // doesn't retry forever; anything else stays pending for retry.
       if (/already|duplicate|closed|410|not open|δεν είναι ανοιχτή/i.test(message)) {
-        clearPendingBallot(pending.proposalId, pending.election);
+        clearPendingBallot(pending.proposalId, pending.election, pending);
       }
     }
   }
