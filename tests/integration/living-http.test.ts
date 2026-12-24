@@ -177,6 +177,12 @@ describe.skipIf(!hasDatabase)('a living text over HTTP', () => {
     expect(replies.every((r) => r.status === 200)).toBe(true);
     expect(new Set(replies.map((r) => r.body.id)).size).toBe(60);
     expect(held).toBe(0);
+    // Whoever acts finds their act in the page they ask for right after, also when a hundred others do the same.
+    const codes = await Promise.all(Array.from({ length: 30 }, async (_, i) => {
+      const asked = await call(5 + i, 'POST', at('/questions'), { blockId: b.id, body: `Ερώτηση ${i};` });
+      return [asked.status, (await page(5 + i)).items.some((x: any) => x.id === asked.body.id)];
+    }));
+    expect(codes).toEqual(codes.map(() => [200, true]));
     // One act that fails does not hold up the ones behind it.
     const mixed = await Promise.all([call(1, 'POST', at('/comments'), { blockId: 2_000_000_000, body: 'x' }), call(2, 'POST', at('/comments'), { blockId: b.id, body: 'y' })]);
     expect(mixed.map((r) => r.status < 300)).toEqual([false, true]);
