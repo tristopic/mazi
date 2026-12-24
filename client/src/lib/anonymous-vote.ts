@@ -20,6 +20,7 @@ import {
   blind,
   unblind,
   bytesToBase64,
+  base64ToBytes,
   type PublicKey,
 } from '@shared/blind-sig';
 import { api } from './api';
@@ -155,6 +156,28 @@ export function clearPendingBallot(proposalId: number, election?: number): void 
 }
 
 /**
+ * A signature that was asked for and not answered yet. Kept until the answer
+ * is safely stored: if the connection drops in between, the next try repeats
+ * the same request and gets the same signature, instead of finding out that
+ * this member's one signature was already given to nobody.
+ */
+interface SignRequest {
+  proposalId: number;
+  election?: number;
+  token: string; preparedMsg: string; blindingFactor: string; blinded: string;
+  publicKey: PublicKey;
+}
+const ASKED_KEY = 'mazi_sign_requests_v1';
+function loadRequests(): SignRequest[] {
+  try { const x = JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]'); return Array.isArray(x) ? x : []; } catch { return []; }
+}
+function keepRequest(proposalId: number, election: number | undefined, r: SignRequest | null): void {
+  const list = loadRequests().filter((x) => !same(x, proposalId, election));
+  if (r) list.push(r);
+  localStorage.setItem(ASKED_KEY, JSON.stringify(list));
+}
+
+/**
  * Phase 1 of the anonymous vote: obtain a blind-signed ballot for the
  * chosen option and persist it locally. The ballot becomes valid to cast
  * after MIN_CAST_DELAY_MS (see castPendingBallot).
@@ -174,12 +197,20 @@ export async function requestAnonymousBallot(
   // the count would not be a vote at all.
   const wait = Math.min(MIN_CAST_DELAY_MS + drawJitterMs(), of ? Math.max(0, of.opensFor) / 3 : Infinity);
   const minCastTime = Math.ceil(Date.now() + wait);
-  const req = await blind(publicKey, minCastTime);
+  let asked = loadRequests().find((x) => same(x, proposalId, of?.election) && x.publicKey.n === publicKey.n);
+  if (!asked) {
+    const req = await blind(publicKey, minCastTime);
+    asked = {
+      proposalId, ...(of ? { election: of.election } : {}), publicKey, blinded: req.blinded,
+      token: bytesToBase64(req.token), preparedMsg: bytesToBase64(req.preparedMsg), blindingFactor: bytesToBase64(req.blindingFactor),
+    };
+    keepRequest(proposalId, of?.election, asked);
+  }
 
   // 3. Get the server's blind signature.
   const bsResp = await api.post<{ signature: string; publicKey: PublicKey }>(
     `${place(proposalId, of?.election)}/blind-sign`,
-    { blindedToken: req.blinded },
+    { blindedToken: asked.blinded },
   );
 
   // 4. Unblind to recover a valid RSA-PSS signature on the prepared message.
@@ -187,9 +218,9 @@ export async function requestAnonymousBallot(
   // prepared message must be stored and reused for finalize + verification.
   const sig = await unblind(
     bsResp.data.signature,
-    req.token,
-    req.preparedMsg,
-    req.blindingFactor,
+    base64ToBytes(asked.token),
+    base64ToBytes(asked.preparedMsg),
+    base64ToBytes(asked.blindingFactor),
     bsResp.data.publicKey,
   );
 
@@ -198,8 +229,8 @@ export async function requestAnonymousBallot(
   const pending: PendingBallot = {
     proposalId,
     ...(of ? { election: of.election } : {}),
-    token: bytesToBase64(req.token),
-    preparedMsg: bytesToBase64(req.preparedMsg),
+    token: asked.token,
+    preparedMsg: asked.preparedMsg,
     signature: sig,
     publicKey: bsResp.data.publicKey,
     choice,
@@ -207,6 +238,7 @@ export async function requestAnonymousBallot(
     requestedAt: new Date().toISOString(),
   };
   savePendingBallot(pending);
+  keepRequest(proposalId, of?.election, null);
   return pending;
 }
 

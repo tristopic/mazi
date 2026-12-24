@@ -540,6 +540,13 @@
       "when": 1798067828279,
       "tag": "0074_living_text_deliberation",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798071915306,
+      "tag": "0075_repeatable_blind_signature",
+      "breakpoints": true
     }
   ]
 }

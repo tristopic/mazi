@@ -60,6 +60,8 @@ export const blindSigIssuance = pgTable("blind_sig_issuance", {
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   round: smallint("round").notNull().default(1),
   issuedAt: timestamp("issued_at").notNull().defaultNow(),
+  /** SHA-256 of the blinded value: the same request may be answered again when the first answer was lost. */
+  requestHash: text("request_hash"),
 }, (table) => ({
   unique: uniqueIndex('blind_sig_issuance_unique').on(table.proposalId, table.round, table.userId),
 }));

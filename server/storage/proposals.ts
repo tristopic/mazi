@@ -7,6 +7,7 @@
 
 import { db, voteDb } from '../db';
 import { proposals, proposalSupport, proposalVotes, proposalOptionSuggestions, communities, users, validationResults, blindSigIssuance, proposalAmendments, debateThreads, debateArguments, type Proposal, type InsertProposal, type ProposalSupport, type ProposalVote } from '../../shared/schema';
+import { createHash } from 'node:crypto';
 import { eq, ne, or, and, asc, desc, ilike, isNull, isNotNull, lt, sql, count, inArray, notInArray } from 'drizzle-orm';
 import { isProposalState } from '../../shared/proposal-lifecycle';
 import { castProposalVoteWithChain, castAnonymousVoteWithChain, type VoteReceipt } from '../voting/vote-chain';
@@ -314,15 +315,24 @@ export class ProposalRepository {
   /**
    * Record that this member drew their one blind signature for this proposal
    * and sign in the same transaction, so a failed signature leaves no record
-   * and the member can ask again. A second request violates the unique index
-   * and surfaces as a unique violation.
+   * and the member can ask again.
+   *
+   * The same request asked twice gets the same answer: a phone that lost the
+   * first one still gets its ballot. A different second request is refused
+   * with null: one member, one ballot.
    *
    * `sign` must not touch the database: it runs while the transaction holds
    * a connection, and waiting for a second one is how the pool ran dry.
    */
-  async issueBlindSignature(proposalId: number, userId: number, sign: () => string | Promise<string>, round = 1): Promise<string> {
+  async issueBlindSignature(proposalId: number, userId: number, blinded: string, sign: () => string | Promise<string>, round = 1): Promise<string | null> {
+    const requestHash = createHash('sha256').update(blinded).digest('hex');
     return db.transaction(async (tx) => {
-      await tx.insert(blindSigIssuance).values({ proposalId, userId, round });
+      const [first] = await tx.insert(blindSigIssuance).values({ proposalId, userId, round, requestHash }).onConflictDoNothing().returning({ id: blindSigIssuance.id });
+      if (!first) {
+        const [before] = await tx.select({ requestHash: blindSigIssuance.requestHash }).from(blindSigIssuance)
+          .where(and(eq(blindSigIssuance.proposalId, proposalId), eq(blindSigIssuance.round, round), eq(blindSigIssuance.userId, userId)));
+        if (before?.requestHash !== requestHash) return null;
+      }
       return sign();
     });
   }

@@ -201,23 +201,21 @@ export function registerProposalVotingRoutes(app: Express): void {
       const { signBlinded } = await import('../utils/blind-sign');
       const pub = await ensureKey(proposalId);
 
-      let signature: string;
+      let signature: string | null;
       try {
         // The key is read before the transaction opens. Reading it inside
         // meant every request held one connection (the transaction) while
         // waiting for a second one (the read): with as many voters at once as
         // the pool has connections, each held one and none could get another.
         const priv = await loadPrivateKey(proposalId);
-        signature = await proposalRepo.issueBlindSignature(proposalId, req.user.id, () => signBlinded(blinded, priv));
+        signature = await proposalRepo.issueBlindSignature(proposalId, req.user.id, blinded, () => signBlinded(blinded, priv));
       } catch (err: any) {
-        if (isUniqueViolation(err)) {
-          return res.status(409).json({ message: "You have already requested a signature for this proposal" });
-        }
         if (/out of range/i.test(errorText(err))) {
           return res.status(400).json({ message: "blindedToken is out of valid RSA range for this key" });
         }
         throw err;
       }
+      if (!signature) return res.status(409).json({ message: "You have already requested a signature for this proposal" });
       res.json({ signature, publicKey: pub });
     } catch (error) {
       reportRouteError(req, error);

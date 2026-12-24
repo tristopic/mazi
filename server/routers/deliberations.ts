@@ -17,7 +17,7 @@ import { requireAuth, requireConsent } from '../auth';
 import { STEP, ballotSizes, composeText, decodeBallot, diffWords, normalizeCode, reasonWords } from '@shared/living';
 import { requireProposalContentAccess } from '../utils/community-visibility';
 import { reportRouteError } from '../utils/route-error';
-import { errorText, isUniqueViolation } from '../utils/db-errors';
+import { errorText } from '../utils/db-errors';
 import { VotingClosedError } from '../voting/vote-chain';
 import { awardPoints } from '../economy/points';
 import { Refused, acts, livingNow, settled, visit } from '../living';
@@ -216,11 +216,11 @@ export function registerDeliberationRoutes(app: Express): void {
     const publicKey = await ensureKey(d.proposalId, e.no);
     const key = await loadPrivateKey(d.proposalId, e.no);
     try {
-      const signature = await proposalRepo.issueBlindSignature(d.proposalId, req.user.id, () => signBlinded(blinded, key), e.no);
+      const signature = await proposalRepo.issueBlindSignature(d.proposalId, req.user.id, blinded, () => signBlinded(blinded, key), e.no);
+      if (!signature) return res.status(409).json({ message: 'You have already requested a signature for this vote', code: 'signed' });
       await awardPoints({ userId: req.user.id, actionKey: 'ratification_vote', refType: 'proposal', refId: d.proposalId }).catch(() => {});
       return { signature, publicKey };
     } catch (error) {
-      if (isUniqueViolation(error)) return res.status(409).json({ message: 'You have already requested a signature for this vote', code: 'signed' });
       if (/out of range/i.test(errorText(error))) return res.status(400).json({ message: 'blindedToken is malformed' });
       throw error;
     }

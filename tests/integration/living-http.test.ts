@@ -152,6 +152,9 @@ describe.skipIf(!hasDatabase)('a living text over HTTP', () => {
     const mine = await blind(key, Date.now() - 1000);
     const signed = await call(who, 'POST', at(`/elections/${no}/blind-sign`), { blindedToken: mine.blinded });
     expect(signed.status).toBe(200);
+    // The answer was lost on the way: asking again gives the same signature, also when both arrive at once.
+    const again = await Promise.all([1, 2].map(() => call(who, 'POST', at(`/elections/${no}/blind-sign`), { blindedToken: mine.blinded })));
+    expect(again.map((x) => [x.status, x.body.signature])).toEqual([[200, signed.body.signature], [200, signed.body.signature]]);
     const signature = await unblind(signed.body.signature, mine.token, mine.preparedMsg, mine.blindingFactor, key);
     return { token: bytesToBase64(mine.token), preparedMsg: bytesToBase64(mine.preparedMsg), signature, choice };
   };
