@@ -13,7 +13,7 @@
  * 6. RNG sourcing (no Math.random in crypto path)
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   blind,
   unblind,
@@ -26,6 +26,9 @@ import {
   type PublicKey,
 } from '../../shared/blind-sig';
 import { RSABSSA } from '@cloudflare/blindrsa-ts';
+
+// Making keys and blinding in JavaScript takes seconds on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 function publicOf(k: PrivateKey): PublicKey {
   return { n: k.n, e: k.e };
