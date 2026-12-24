@@ -57,15 +57,15 @@ function dimensionLabel(key: string): string {
 }
 
 function scoreColor(score: number): string {
-  if (score < 20) return 'text-red-700 bg-red-50 border-red-200';
-  if (score > 90) return 'text-green-700 bg-green-50 border-green-200';
-  return 'text-amber-700 bg-amber-50 border-amber-200';
+  if (score < 20) return 'text-kata bg-kata-wash border-line';
+  if (score > 90) return 'text-yper bg-yper-wash border-line';
+  return 'text-warn bg-warn-wash border-line';
 }
 
 function scoreIcon(score: number) {
-  if (score < 20) return <XCircle className="w-5 h-5 text-red-600" />;
-  if (score > 90) return <CheckCircle2 className="w-5 h-5 text-green-600" />;
-  return <AlertTriangle className="w-5 h-5 text-amber-600" />;
+  if (score < 20) return <XCircle className="w-5 h-5 text-kata" />;
+  if (score > 90) return <CheckCircle2 className="w-5 h-5 text-yper" />;
+  return <AlertTriangle className="w-5 h-5 text-warn" />;
 }
 
 function routingLabel(score: number): string {
@@ -89,7 +89,7 @@ export function AIValidationBadge({
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Brain className="w-6 h-6 text-muted-foreground" />
+            <Brain className="w-6 h-6 text-ag-ai-foreground" />
             <CardTitle className="text-base">
               {t('proposal.aiValidation') || 'AI Validation'}
             </CardTitle>
@@ -122,8 +122,8 @@ export function AIValidationBadge({
                   <div
                     className={cn(
                       'h-full rounded-full transition-all',
-                      dim.score < 20 ? 'bg-red-500' :
-                      dim.score > 90 ? 'bg-green-500' : 'bg-amber-500'
+                      dim.score < 20 ? 'bg-kata' :
+                      dim.score > 90 ? 'bg-yper' : 'bg-warn'
                     )}
                     style={{ width: `${dim.score}%` }}
                   />

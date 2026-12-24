@@ -18,7 +18,7 @@ interface LifecycleStepperProps {
 //   with co-drafting:    Σε συνδιαμόρφωση → Σε ψηφοφορία → Ολοκληρωμένο
 // Internal states map onto the step that contains them, so legacy proposals
 // in author_review/sortition still render. A draft sits before the first.
-type MacroStep = { key: string; labelEl: string; labelEn: string; states: ProposalState[] };
+export type MacroStep = { key: string; labelEl: string; labelEn: string; states: ProposalState[] };
 const CODRAFTING_STEP: MacroStep = {
   key: 'codrafting', labelEl: 'Σε συνδιαμόρφωση', labelEn: 'Co-drafting',
   states: ['review', 'author_review', 'community_signal', 'sortition_synthesis', 'final_review'],
@@ -26,22 +26,25 @@ const CODRAFTING_STEP: MacroStep = {
 const VOTING_STEP: MacroStep = { key: 'vote', labelEl: 'Σε ψηφοφορία', labelEn: 'Voting', states: ['voting'] };
 const COMPLETED_STEP: MacroStep = { key: 'completed', labelEl: 'Ολοκληρωμένο', labelEn: 'Completed', states: ['decided'] };
 
-function macroSteps(track?: string): MacroStep[] {
+export function macroSteps(track?: string): MacroStep[] {
   return track === 'vote'
     ? [VOTING_STEP, COMPLETED_STEP]
     : [CODRAFTING_STEP, VOTING_STEP, COMPLETED_STEP];
 }
 
 // Per-phase accent color. Only applied to the CURRENT step so the rest of
-// the stepper stays neutral and the app keeps a serious tone.
+// the stepper stays neutral and the app keeps a serious tone. Agora tokens,
+// one colour per meaning: co-drafting is talk (warm brown), waiting on the
+// community is pending (amber), the sortition is governance, voting is the
+// proposal navy, a decision is success (green); a draft has no colour yet.
 const PHASE_ACCENT: Record<string, { ring: string; bg: string; border: string; text: string }> = {
-  draft:              { ring: 'ring-blue-200',    bg: 'bg-blue-50',    border: 'border-blue-500',    text: 'text-blue-700' },
-  review:             { ring: 'ring-green-200',   bg: 'bg-green-50',   border: 'border-green-500',   text: 'text-green-700' },
-  author_review:      { ring: 'ring-indigo-200',  bg: 'bg-indigo-50',  border: 'border-indigo-500',  text: 'text-indigo-700' },
-  community_signal:   { ring: 'ring-amber-200',   bg: 'bg-amber-50',   border: 'border-amber-500',   text: 'text-amber-700' },
-  sortition_synthesis:{ ring: 'ring-purple-200',  bg: 'bg-purple-50',  border: 'border-purple-500',  text: 'text-purple-700' },
-  voting:             { ring: 'ring-emerald-200', bg: 'bg-emerald-50', border: 'border-emerald-500', text: 'text-emerald-700' },
-  decided:            { ring: 'ring-emerald-200', bg: 'bg-emerald-50', border: 'border-emerald-600', text: 'text-emerald-700' },
+  draft:              { ring: 'ring-ag-border-default',             bg: 'bg-ag-surface-subtle',             border: 'border-ag-text-secondary',             text: 'text-ag-text-secondary' },
+  review:             { ring: 'ring-ag-zone-talk-border',           bg: 'bg-ag-zone-talk-background',       border: 'border-ag-zone-talk-foreground',       text: 'text-ag-zone-talk-foreground' },
+  author_review:      { ring: 'ring-ag-zone-talk-border',           bg: 'bg-ag-zone-talk-background',       border: 'border-ag-zone-talk-foreground',       text: 'text-ag-zone-talk-foreground' },
+  community_signal:   { ring: 'ring-ag-status-pending-background',  bg: 'bg-ag-status-pending-background',  border: 'border-ag-status-pending-foreground',  text: 'text-ag-status-pending-foreground' },
+  sortition_synthesis:{ ring: 'ring-ag-tag-governance-bg',  bg: 'bg-ag-tag-governance-bg',  border: 'border-ag-tag-governance-fg',  text: 'text-ag-tag-governance-fg' },
+  voting:             { ring: 'ring-ag-zone-proposal-border',       bg: 'bg-ag-zone-proposal-background',   border: 'border-ag-vote-solid',                 text: 'text-ag-zone-proposal-foreground' },
+  decided:            { ring: 'ring-ag-status-success-background',  bg: 'bg-ag-status-success-background',  border: 'border-ag-status-success-foreground',  text: 'text-ag-status-success-foreground' },
 };
 const NEUTRAL_ACCENT = { ring: 'ring-primary/20', bg: 'bg-primary/10', border: 'border-primary', text: 'text-primary' };
 
@@ -234,7 +237,7 @@ export default function LifecycleStepper({ status, track, kind, interactive = tr
       )}
 
       {isArchived && (
-        <div className="mt-3 text-center text-xs text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1.5">
+        <div className="mt-3 text-center text-xs text-kata bg-kata-wash border border-line rounded px-2 py-1.5">
           {STATUS_MAP.archived.icon} {locale === 'el' ? STATUS_MAP.archived.greekLabel : STATUS_MAP.archived.englishLabel}
         </div>
       )}

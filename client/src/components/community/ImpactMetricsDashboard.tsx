@@ -44,7 +44,7 @@ function Metric({
 }) {
   return (
     <div className="flex flex-col gap-1 px-4 py-3 first:pl-0">
-      <div className="font-serif text-3xl leading-none text-ink tabular-nums">{value}</div>
+      <div className="ag-number-gauge text-ink">{value}</div>
       <div className="text-xs uppercase tracking-wider text-ink-faint font-semibold">{label}</div>
       {subtitle && <div className="text-xs text-ink-soft">{subtitle}</div>}
     </div>

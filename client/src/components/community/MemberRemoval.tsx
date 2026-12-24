@@ -184,7 +184,7 @@ function VoteCard({ communityId, vote, onChange }: { communityId: number | strin
   };
 
   return (
-    <li className="space-y-3 rounded-xl border border-amber-300/60 bg-amber-50/60 p-4 dark:border-amber-500/30 dark:bg-amber-500/5">
+    <li className="space-y-3 rounded-sm border border-amber-300/60 bg-amber-50/60 p-4 dark:border-amber-500/30 dark:bg-amber-500/5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium">
           {vote.isAboutMe ? t('removal.vote_about_you') : t('removal.vote_title', { name })}
@@ -305,7 +305,7 @@ export function RemovalPanel({
 
         {(removals.length > 0 || finished.length > 0) && (
           <div>
-            <button type="button" className="flex min-h-11 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
+            <button type="button" className="flex min-h-[34px] [@media(pointer:coarse)]:min-h-11 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
               onClick={() => setShowLog((s) => !s)} aria-expanded={showLog}>
               {showLog ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               {t('removal.log_title', { count: removals.length })}

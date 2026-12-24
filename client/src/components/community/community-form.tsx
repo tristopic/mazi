@@ -49,7 +49,7 @@ export function CommunityForm() {
   };
 
   return (
-    <Card className="rounded-2xl border-line">
+    <Card className="rounded-sm border-line">
       <CardHeader>
         <CardTitle>{t('community.create_title')}</CardTitle>
         <CardDescription>
@@ -67,7 +67,7 @@ export function CommunityForm() {
               placeholder={t('community.name_placeholder')}
               required
               maxLength={120}
-              className="min-h-12 rounded-xl text-base"
+              className="min-h-12 rounded-sm text-base"
             />
           </div>
 
@@ -79,14 +79,14 @@ export function CommunityForm() {
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t('community.description_placeholder')}
               rows={4}
-              className="rounded-xl text-base leading-relaxed"
+              className="rounded-sm text-base leading-relaxed"
             />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="type">{t('community.type_label')}</Label>
             <Select value={type} onValueChange={setType}>
-              <SelectTrigger id="type" className="min-h-12 rounded-xl">
+              <SelectTrigger id="type" className="min-h-12 rounded-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -99,7 +99,7 @@ export function CommunityForm() {
           <div className="space-y-2">
             <Label htmlFor="join-policy">{t('community.createMembershipLabel')}</Label>
             <Select value={joinPolicy} onValueChange={setJoinPolicy}>
-              <SelectTrigger id="join-policy" className="min-h-12 rounded-xl"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="join-policy" className="min-h-12 rounded-sm"><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value="open">{t('communities.openJoin')}</SelectItem><SelectItem value="approval">{t('communities.approvalJoin')}</SelectItem><SelectItem value="invite_only">{t('communities.inviteJoin')}</SelectItem></SelectContent>
             </Select>
             <p className="text-sm text-ink-soft">{t('community.createMembershipHelp')}</p>
@@ -110,10 +110,10 @@ export function CommunityForm() {
           )}
 
           <div className="flex gap-2">
-            <Button className="min-h-11 rounded-xl" type="submit" disabled={loading || !name.trim()}>
+            <Button className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-sm" type="submit" disabled={loading || !name.trim()}>
               {loading ? t('community.creating') : t('community.create_button')}
             </Button>
-            <Button className="min-h-11 rounded-xl" type="button" variant="outline" onClick={() => navigate('/communities')}>
+            <Button className="min-h-[34px] [@media(pointer:coarse)]:min-h-11 rounded-sm" type="button" variant="outline" onClick={() => navigate('/communities')}>
               {t('common.cancel')}
             </Button>
           </div>

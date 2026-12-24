@@ -18,6 +18,7 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The layers, the database, voting, jobs, failure and shutdown |
 | [API.md](API.md) | Every endpoint. Generated: `node scripts/list-routes.mjs` |
 | [DELIBERATION.md](DELIBERATION.md) | The proposal path as a member experiences it |
+| [AGORA_DESIGN_SYSTEM.md](AGORA_DESIGN_SYSTEM.md) | The default look: Agora tokens, `ag-*` classes, dark mode, the six rules (Greek) |
 | [VOTE_CHAIN_ANCHORING.md](VOTE_CHAIN_ANCHORING.md) | The sealed ballot box and how a third party verifies it |
 | [POLLING.md](POLLING.md) | The polling panel and its methodology |
 | [media-pipeline.md](media-pipeline.md) | Podcast and video scripts, uploads, the feed |

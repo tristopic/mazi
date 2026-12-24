@@ -3,6 +3,7 @@
  */
 import type { TranslationDictionary } from '../lib/i18n-types';
 import { redesignShellEn } from './redesign-shell';
+import { agoraV4En } from './agora-v4';
 import { redesignCommunityEn } from './redesign-community';
 import { redesignSurveysEn } from './redesign-surveys';
 import { redesignFeedEn } from './redesign-feed';
@@ -1910,6 +1911,13 @@ const en: TranslationDictionary = {
 
   // Colour theme picker (header)
   'theme.label': 'Colour theme',
+  'theme.agora': 'Agora',
+  'theme.agora.mood': 'Default',
+  'theme.agora.about': 'True greys, Sofia Sans and one colour for each meaning; light or dark.',
+  'theme.scheme': 'Appearance',
+  'theme.scheme.light': 'Light',
+  'theme.scheme.dark': 'Dark',
+  'theme.scheme.system': 'Match device',
   'theme.navy': 'Navy',
   'theme.teal': 'Teal',
   'theme.burgundy': 'Burgundy',
@@ -1938,7 +1946,7 @@ const en: TranslationDictionary = {
 
   // Themes gallery page (/appearance)
   'themes.title': 'Appearance',
-  'themes.intro': 'Four palettes, one for each colour of the MAZI mark. A theme re-inks the whole platform; the vote colours stay the same in every one, so a ballot always reads the same way.',
+  'themes.intro': 'Agora is the default, light or dark; eight more palettes sit beside it. A theme re-inks the whole platform; yes stays green and no stays red in every theme, so a ballot always reads the same.',
   'themes.hoverHint': 'Move over a card to see that theme on this page.',
   'themes.current': 'Current theme',
   'themes.apply': 'Use this theme',
@@ -2380,6 +2388,7 @@ const en: TranslationDictionary = {
   ...(redesignFeedEn as TranslationDictionary),
   ...(redesignMediaEn as TranslationDictionary),
   ...(redesignPersonalEn as TranslationDictionary),
+  ...(agoraV4En as TranslationDictionary),
 };
 
 export default en;

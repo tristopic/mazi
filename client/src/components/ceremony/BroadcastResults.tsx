@@ -191,7 +191,7 @@ export function BroadcastResults({ yes, no, abstain, total, participationPct, qu
                 )}
               </span>
               <span style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.9rem, 9vw, 2.6rem)', lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: r.color, whiteSpace: 'nowrap' }}>
-                <CountUp target={pct(r.n)} reduced={reduced} play={play} /><span style={{ fontSize: '1rem' }}>%</span>
+                <CountUp target={pct(r.n)} reduced={reduced} play={play} /><span style={{ fontSize: '1rem', color: 'var(--bc-ink-soft)' }}>%</span>
               </span>
             </div>
             );

@@ -1,10 +1,12 @@
-import { Check, Palette } from "lucide-react";
+import { Check, Monitor, Moon, Palette, Sun } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
 import { useAuth } from "@/hooks/use-auth";
-import { previewTheme, useTheme } from "@/hooks/use-theme";
+import { previewTheme, useColorScheme, useTheme } from "@/hooks/use-theme";
 import { useTranslation } from "@/hooks/use-translation";
 import { api } from "@/lib/api";
-import { ACCENT_THEMES, type AccentTheme } from "@shared/theme";
+import { ACCENT_THEMES, COLOR_SCHEMES, SCHEMED_THEMES, type AccentTheme, type ColorScheme } from "@shared/theme";
+
+const SCHEME_ICON: Record<ColorScheme, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 import { MaziLogo } from "@/components/brand/MaziLogo";
 
 /**
@@ -141,6 +143,7 @@ export default function AppearancePage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { theme, setTheme } = useTheme();
+  const { scheme, setScheme } = useColorScheme();
 
   const choose = (next: AccentTheme) => {
     setTheme(next);
@@ -157,6 +160,37 @@ export default function AppearancePage() {
         <p className="mt-3 max-w-[60ch] text-sm leading-relaxed text-ink-soft sm:text-base">{t('themes.intro')}</p>
         <p className="mt-2 text-xs text-ink-faint">{t('themes.hoverHint')}</p>
       </section>
+
+      {SCHEMED_THEMES.includes(theme) && (
+        <div
+          role="radiogroup"
+          aria-label={t('theme.scheme')}
+          className="mb-6 flex flex-wrap items-center gap-2"
+          data-testid="appearance-scheme"
+        >
+          <span className="mr-2 text-sm font-medium text-ink-soft">{t('theme.scheme')}</span>
+          {COLOR_SCHEMES.map((option) => {
+            const Icon = SCHEME_ICON[option];
+            const on = scheme === option;
+            return (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setScheme(option)}
+                className={`inline-flex h-11 items-center gap-2 rounded-sm border px-4 text-sm font-medium transition-colors duration-[120ms] ${
+                  on ? "border-kyanos bg-kyanos-wash text-ink" : "border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink"
+                }`}
+                data-testid={`appearance-scheme-${option}`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {t(`theme.scheme.${option}`)}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {ACCENT_THEMES.map((option) => (

@@ -126,25 +126,25 @@ export default function SearchBar() {
   return (
     <div ref={containerRef} className="relative w-full max-w-md">
       <div className="relative">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-faint" />
         <Input
           value={query}
           onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           placeholder={t('search.placeholder')}
-          className="pl-8 pr-8 h-9"
+          className="pl-8 pr-8 h-[34px] ag-label-meta"
           aria-label={t('search.placeholder')}
           data-testid="search-input"
         />
         {loading && (
-          <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-muted-foreground" />
+          <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-ink-faint" />
         )}
       </div>
 
       {open && query.trim().length >= 2 && (
         <div
-          className="absolute left-0 right-0 mt-1 bg-background border rounded-md shadow-lg z-50 max-h-96 overflow-y-auto"
+          className="absolute left-0 right-0 mt-1 bg-background text-foreground border rounded-md shadow-lg z-50 max-h-96 overflow-y-auto"
           data-testid="search-dropdown"
         >
           {!loading && items.length === 0 ? (

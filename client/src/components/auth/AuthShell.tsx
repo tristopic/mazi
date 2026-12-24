@@ -21,7 +21,7 @@ import type { ReactNode } from 'react';
 import { LanguageSwitcher } from '@/components/ui/language-switcher';
 import { useTranslation } from '@/hooks/use-translation';
 import { EYEBROW } from './auth-styles';
-import { MaziLogo } from '@/components/brand/MaziLogo';
+import { Wordmark } from '@/components/brand/Wordmark';
 
 interface AuthShellProps {
   title: string;
@@ -35,12 +35,13 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-paper text-ink">
-      <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <a href="/" className="flex items-center gap-2" aria-label={t('brand.name')}>
-            <MaziLogo className="h-9 w-auto" />
+      {/* The v4 top bar (Μπάρα κορυφής), as on every page. */}
+      <header className="ag-top-bar">
+        <div className="mx-auto flex min-h-[52px] w-full max-w-6xl items-center justify-between px-4 py-2 sm:min-h-[60px] sm:px-6">
+          <a href="/" className="flex items-center gap-2">
+            <Wordmark />
             <span
-              className="rounded-sm border border-kyanos/40 bg-kyanos-wash px-1 py-0.5 font-sans text-[10px] font-semibold uppercase leading-none tracking-[0.12em] text-kyanos"
+              className="rounded-sm border border-line px-1 py-0.5 font-sans text-[10px] font-semibold uppercase leading-none tracking-[0.12em] text-ink-soft"
               data-testid="badge-beta"
             >
               Beta
@@ -51,13 +52,13 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
       </header>
 
       <main className="flex flex-1 items-start justify-center px-4 py-10 sm:px-6 lg:items-center lg:py-16">
-        <div className="w-full max-w-md rounded-sm border border-line bg-surface p-6 sm:p-8">
+        <div className="w-full max-w-md rounded-sm border border-line bg-surface p-5 sm:p-6">
           <p className={EYEBROW}>{t('header.digitalDemocracy')}</p>
-          <h1 className="mt-4 font-serif text-2xl font-normal leading-tight text-ink">
+          <h1 className="mb-0 mt-2 ag-title-section text-ink">
             {title}
           </h1>
           {subtitle && (
-            <p className="mt-2 text-sm leading-relaxed text-ink-soft">{subtitle}</p>
+            <p className="mb-0 mt-1.5 ag-reading-help text-ink-soft">{subtitle}</p>
           )}
           <div className="mt-6 space-y-4">{children}</div>
         </div>

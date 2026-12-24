@@ -104,8 +104,8 @@ export function ArticleBallotForm({ ballot, initial, disabled, onSubmit, onCance
       <div className="space-y-2">
         <div className="text-sm font-medium">{t('vote.article_whole')}</div>
         <div className="grid grid-cols-3 gap-2">
-          {wholeButton('yes', t('vote.article_yes'), 'bg-yper hover:bg-yper text-white border-transparent')}
-          {wholeButton('no', t('vote.article_no'), 'bg-kata hover:bg-kata text-white border-transparent')}
+          {wholeButton('yes', t('vote.article_yes'), 'bg-yper hover:bg-yper text-ag-vote-on-solid border-transparent')}
+          {wholeButton('no', t('vote.article_no'), 'bg-kata hover:bg-kata text-ag-vote-on-solid border-transparent')}
           {wholeButton('abstain', t('proposal.abstain'), '')}
         </div>
         <p className="text-xs text-muted-foreground">{t('vote.article_whole_hint')}</p>
@@ -171,7 +171,7 @@ export function ArticleBallotForm({ ballot, initial, disabled, onSubmit, onCance
                           onClick={() => set(c.value)}
                           className={`min-w-[2.25rem] px-2 py-1 text-xs transition-colors ${
                             answer === c.value
-                              ? c.value === 'no' ? 'bg-kata text-white' : c.value === 'abstain' ? 'bg-muted-foreground text-white' : 'bg-yper text-white'
+                              ? c.value === 'no' ? 'bg-kata text-ag-vote-on-solid' : c.value === 'abstain' ? 'bg-muted-foreground text-ag-vote-on-solid' : 'bg-yper text-ag-vote-on-solid'
                               : 'hover:bg-muted'
                           }`}
                           data-testid={`article-${q.ref}-${c.value}`}

@@ -20,7 +20,8 @@ import {
   Settings, HelpCircle, PlusCircle, Plus, Search,
 } from "lucide-react";
 import { useTranslation } from "@/hooks/use-translation";
-import { MaziLogo } from "@/components/brand/MaziLogo";
+import { Wordmark } from "@/components/brand/Wordmark";
+import type { ReactNode } from "react";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 
@@ -34,7 +35,30 @@ import { isFeedbackWidgetEnabled, setFeedbackWidgetEnabled } from "@/components/
 import { initials } from "@/lib/initials";
 
 /** Compact masthead for the personal shell; standalone pages retain direct links. */
-export default function Header({ compact = false }: { compact?: boolean } = {}) {
+export interface HeaderCrumb { label: string; href?: string }
+
+/**
+ * v4 / Μπάρα κορυφής (Figma 22:7269): the dark top bar. Wordmark, then the
+ * page's place (crumbs in label/crumb over the title in title/page), then
+ * search and the member's controls at 34px (44px on touch screens).
+ */
+export default function Header({
+  compact = false,
+  crumbs,
+  title,
+  code,
+  wide = false,
+}: {
+  compact?: boolean;
+  /** Where the page sits, shown over the title. */
+  crumbs?: HeaderCrumb[];
+  /** The page's own title in the bar; rendered as its h1. */
+  title?: ReactNode;
+  /** A code before the title (number/code), e.g. a proposal's number. */
+  code?: string;
+  /** Full-width bar for workspace pages. */
+  wide?: boolean;
+} = {}) {
   const { user, logoutMutation } = useAuth();
   const { t, locale } = useTranslation();
   const [location, navigate] = useLocation();
@@ -86,37 +110,65 @@ export default function Header({ compact = false }: { compact?: boolean } = {}) 
   ];
 
   const navLinkClass = (active: boolean) =>
-    `relative inline-flex items-center whitespace-nowrap px-0.5 py-1 text-[15px] transition-colors duration-[120ms] ${
+    `relative inline-flex items-center whitespace-nowrap px-0.5 py-1 ag-label-tab transition-colors duration-[120ms] ${
       active
-        ? "font-semibold text-ink after:absolute after:inset-x-0 after:-bottom-[13px] after:h-[3px] after:bg-kyanos after:content-['']"
+        ? "text-ink after:absolute after:inset-x-0 after:-bottom-[13px] after:h-[3px] after:bg-kyanos after:content-['']"
         : "text-ink-soft hover:text-ink"
     }`;
 
   const iconButtonClass =
-    "inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-soft transition-colors duration-[120ms] hover:bg-sunken hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kyanos";
+    "inline-flex h-[34px] w-[34px] items-center justify-center rounded-sm border border-line text-ink transition-colors duration-[120ms] hover:bg-sunken";
 
   return (
-    <header className="platform-header sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur" data-shell={compact || undefined}>
-      <div className="mx-auto flex max-w-[1480px] items-center gap-2 px-4 py-3 sm:gap-3 lg:gap-5 lg:px-6">
+    <header className="platform-header ag-top-bar sticky top-0 z-30" data-shell={compact || undefined}>
+      <div className={`mx-auto flex min-h-[52px] items-center gap-2 px-3 py-2 sm:min-h-[60px] sm:gap-3.5 sm:px-4 ${wide ? "max-w-none" : "max-w-[1480px]"}`}>
         {/* ── Wordmark ── */}
         <Link
           href={user ? "/feed" : "/"}
-          className={`flex min-w-0 items-center gap-2 ${compact ? "mr-auto shrink-0 md:mr-3 xl:w-[228px]" : "mr-auto shrink-0"}`}
+          className={`flex min-w-0 items-center gap-2 ${title || crumbs?.length ? "shrink-0" : compact ? "mr-auto shrink-0 md:mr-3" : "mr-auto shrink-0"}`}
           data-testid="logo-link"
         >
-          <span className="relative flex-shrink-0">
-            <MaziLogo title={t('brand.name')} className="h-6 w-auto min-[380px]:h-7 sm:h-8" />
+          <span className="relative flex-shrink-0 py-1">
+            <Wordmark />
             {/* The platform is not finished and should never pretend to be:
                 votes are advisory (Terms §7) and the rules still move. It
                 hangs under the letters, where the full logo has its tagline. */}
             <span
-              className="absolute -bottom-2 right-0 rounded-sm border border-kyanos/40 bg-kyanos-wash px-1 py-px font-sans text-[8px] font-bold uppercase leading-none tracking-[0.12em] text-kyanos"
+              className="absolute -bottom-2 right-0 rounded-sm bg-ag-surface-inverse px-0.5 font-sans text-[8px] font-bold uppercase leading-none tracking-[0.12em] text-ag-text-inverse-muted"
               data-testid="badge-beta"
             >
               Beta
             </span>
           </span>
         </Link>
+
+        {/* ── The page's place and title ── */}
+        {(title || (crumbs && crumbs.length > 0)) && (
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-px">
+            {crumbs && crumbs.length > 0 && (
+              <nav aria-label={t('shell.primaryNavigation')} data-testid="appshell-breadcrumb" className="hidden min-w-0 sm:block">
+                <ol className="m-0 flex min-w-0 items-center gap-1 ag-label-crumb text-ink-soft">
+                  {crumbs.map((c, i) => (
+                    <li key={`${c.label}-${i}`} className="flex min-w-0 items-center gap-1">
+                      {i > 0 && <span aria-hidden="true">›</span>}
+                      {c.href ? (
+                        <Link href={c.href} className="truncate hover:text-ink hover:underline underline-offset-2">{c.label}</Link>
+                      ) : (
+                        <span className="truncate" aria-current={!title && i === crumbs.length - 1 ? "page" : undefined}>{c.label}</span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )}
+            {title && (
+              <h1 className="m-0 flex min-w-0 items-baseline gap-2 text-ink" data-testid="topbar-title">
+                {code && <span className="ag-number-code shrink-0 text-ink-soft">{code}</span>}
+                <span className="truncate ag-title-zone-tab sm:ag-title-page">{title}</span>
+              </h1>
+            )}
+          </div>
+        )}
 
         {/* ── Primary nav (desktop) ── */}
         {!compact && <nav className="hidden flex-1 items-center justify-center gap-4 xl:flex 2xl:gap-6" aria-label={t('shell.primaryNavigation')}>
@@ -133,7 +185,7 @@ export default function Header({ compact = false }: { compact?: boolean } = {}) 
         </nav>}
 
         {compact && user && (
-          <div className="hidden min-w-0 flex-1 md:block lg:max-w-[560px]">
+          <div className={`hidden min-w-0 md:block ${title || crumbs?.length ? "w-[230px] shrink-0 lg:w-[280px]" : "flex-1 lg:max-w-[560px]"}`}>
             <SearchBar />
           </div>
         )}
@@ -192,7 +244,7 @@ export default function Header({ compact = false }: { compact?: boolean } = {}) 
               <button
                 type="button"
                 onClick={() => navigate("/proposals/new")}
-                className={`hidden h-11 items-center gap-1.5 rounded-full bg-kyanos px-4 text-sm font-semibold text-accent-foreground transition-colors duration-[120ms] hover:bg-kyanos-deep ${compact ? "min-[1200px]:inline-flex" : "min-[1600px]:inline-flex"}`}
+                className={`hidden h-[34px] items-center gap-1.5 rounded-sm bg-ag-surface-raised pl-3 pr-3.5 ag-label-console text-ag-text-primary transition-opacity duration-[120ms] hover:opacity-90 ${compact ? "min-[1200px]:inline-flex" : "min-[1600px]:inline-flex"}`}
                 data-testid="button-new-proposal"
               >
                 <span>{t('nav.newProposal')}</span>
@@ -205,11 +257,11 @@ export default function Header({ compact = false }: { compact?: boolean } = {}) 
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="ml-0.5 flex h-11 items-center gap-1.5 rounded-full border border-line pl-1 pr-1 sm:pr-2.5 transition-colors duration-[120ms] hover:border-line-strong hover:bg-sunken"
+                    className="ml-0.5 flex h-[34px] items-center gap-1.5 rounded-sm border border-line pl-1 pr-1 sm:pr-2 transition-colors duration-[120ms] hover:bg-sunken"
                     data-testid="button-user-menu"
                     aria-label={t('nav.account')}
                   >
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-kyanos font-sans text-xs font-semibold tracking-wide text-paper">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-kyanos ag-label-face text-paper">
                       {initials(user.name)}
                     </span>
                     {isAccountOpen ? (

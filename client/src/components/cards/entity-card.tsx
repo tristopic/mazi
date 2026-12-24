@@ -74,24 +74,28 @@ export function EntityCard({
 
   return (
     <>
+      {/* v4 / Κάρτα (Figma 21:6126) at feed size: the stripe and the chip
+          say what it is (a proposal in the proposal navy), then the title,
+          a few lines, the meta and the actions. */}
       <article
-        className="group flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 transition-colors duration-[120ms] hover:border-line-strong sm:p-6"
+        className="group relative flex flex-col overflow-hidden rounded-sm border border-line bg-surface py-3 pl-4 pr-3.5 transition-colors duration-[120ms] hover:border-line-strong sm:py-3.5 sm:pl-[18px] sm:pr-4"
         data-testid={`card-${subject}-${id}`}
       >
+        <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-[3px] ${subject === 'proposal' ? 'bg-ag-zone-proposal-foreground' : 'bg-line-strong'}`} />
         <div className="flex min-w-0 flex-1 flex-col">
           {/* ── Eyebrow ── */}
-          <div className="mb-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="inline-flex items-center gap-1.5 font-sans text-sm font-medium text-ink-soft">
-              <MotifIcon subject={subject} size={13} />
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+            <span className={`inline-flex items-center gap-1 rounded-sm py-[3px] pl-1.5 pr-[7px] ag-label-chip ${subject === 'proposal' ? 'bg-ag-zone-proposal-background text-ag-zone-proposal-foreground' : 'bg-sunken text-ink'}`}>
+              <MotifIcon subject={subject} size={14} />
               {kindLabel}
             </span>
             {tag && (
               tagHref ? (
-                <Link href={tagHref} className="inline-flex min-h-8 items-center rounded-lg bg-kyanos-wash px-2.5 py-1 text-sm font-medium leading-snug text-kyanos hover:underline">
+                <Link href={tagHref} className="inline-flex min-h-[22px] [@media(pointer:coarse)]:min-h-11 items-center rounded-sm border border-line px-1.5 ag-label-chip text-ink hover:bg-sunken">
                   {tag}
                 </Link>
               ) : (
-                <span className="inline-flex min-h-8 items-center rounded-lg bg-kyanos-wash px-2.5 py-1 text-sm font-medium leading-snug text-kyanos">{tag}</span>
+                <span className="inline-flex min-h-[22px] items-center rounded-sm border border-line px-1.5 ag-label-chip text-ink">{tag}</span>
               )
             )}
             {badge && <span className="ml-auto">{badge}</span>}
@@ -99,24 +103,24 @@ export function EntityCard({
 
           {/* ── Title ── */}
           <Link href={href} className="block">
-            <h3 className="font-sans text-xl font-semibold leading-snug text-ink sm:text-2xl group-hover:text-kyanos">
+            <h3 className="m-0 ag-title-panel text-ink group-hover:underline underline-offset-2">
               {title}
             </h3>
           </Link>
 
           {excerpt && (
-            <p className="mt-3 line-clamp-3 text-base leading-relaxed text-ink-soft">{excerpt}</p>
+            <p className="mb-0 mt-1.5 line-clamp-3 ag-reading-comment text-ink-soft">{excerpt}</p>
           )}
 
-          {meta && <div className="mt-3 text-sm text-ink-soft">{meta}</div>}
-          {inlineDetail && detail && <div className="mt-4 overflow-hidden rounded-xl">{detail}</div>}
-          {actions && <div className="mt-4 border-t border-line pt-4">{actions}</div>}
+          {meta && <div className="mt-2 ag-label-meta text-ink-soft">{meta}</div>}
+          {inlineDetail && detail && <div className="mt-3 overflow-hidden rounded-sm">{detail}</div>}
+          {actions && <div className="mt-3 border-t border-line pt-3">{actions}</div>}
 
           {/* ── Actions ── */}
-          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
             <Link
               href={href}
-              className="inline-flex min-h-11 items-center rounded-sm bg-ink px-3.5 text-sm font-medium text-paper transition-colors duration-[120ms] hover:bg-kyanos-deep"
+              className="inline-flex h-[34px] items-center rounded-sm bg-strong pl-3 pr-3.5 ag-label-console text-strong-fg transition-opacity duration-[120ms] hover:opacity-90"
               data-testid={`card-open-${subject}-${id}`}
             >
               {ctaLabel ?? t('rail.learnMore')}
@@ -125,7 +129,7 @@ export function EntityCard({
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-sm border border-line bg-surface text-ink-soft transition-colors duration-[120ms] hover:border-line-strong hover:bg-sunken hover:text-ink"
+              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-sm border border-line bg-surface text-ink transition-colors duration-[120ms] hover:border-line-strong hover:bg-sunken"
               aria-label={t('card.quickView')}
               title={t('card.quickView')}
               data-testid={`card-quickview-${subject}-${id}`}

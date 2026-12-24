@@ -186,7 +186,7 @@ export function PlatformSettingsPage() {
                   {setting.type === "textarea" ? (
                     <textarea
                       id={`setting-${setting.key}`}
-                      className="w-full sm:flex-1 rounded-lg border border-input bg-background px-3 py-3 text-base focus:outline-none focus:ring-2 focus:ring-primary"
+                      className="w-full sm:flex-1 rounded-lg border border-input bg-background px-3 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ring"
                       rows={3}
                       value={values[setting.key] ?? ""}
                       onChange={(e) => handleChange(setting.key, e.target.value)}
@@ -194,7 +194,7 @@ export function PlatformSettingsPage() {
                   ) : setting.type === "select" ? (
                     <select
                       id={`setting-${setting.key}`}
-                      className="min-h-11 w-full sm:w-auto rounded-lg border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary"
+                      className="min-h-11 w-full sm:w-auto rounded-lg border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring"
                       value={values[setting.key] ?? ""}
                       onChange={(e) => handleChange(setting.key, e.target.value)}
                     >
@@ -216,7 +216,7 @@ export function PlatformSettingsPage() {
                     <input
                       id={`setting-${setting.key}`}
                       type={setting.type}
-                      className="min-h-11 w-full sm:w-48 rounded-lg border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary"
+                      className="min-h-11 w-full sm:w-48 rounded-lg border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring"
                       value={values[setting.key] ?? ""}
                       onChange={(e) => handleChange(setting.key, e.target.value)}
                     />

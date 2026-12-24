@@ -3,6 +3,9 @@
  * community signal indicators, and duplicate grouping.
  */
 
+import { ArrowBigDown, ArrowBigUp, PencilLine } from 'lucide-react';
+import { KIND } from '@/components/agora/kinds';
+import { EmptyState, KindChip } from '@/components/agora/primitives';
 import { ReadableText } from '@/components/proposal/ReadableText';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,8 +25,6 @@ import {
   FileText,
   Plus,
   Link2,
-  TrendingUp,
-  TrendingDown,
   MinusCircle,
   AlertTriangle,
   CheckCircle,
@@ -57,10 +58,10 @@ interface Amendment {
 }
 
 const STATUS_CONFIG = {
-  pending: { icon: Clock, color: 'bg-yellow-100 text-yellow-800', labelKey: 'workspace.amendments.statusPending' },
-  accepted: { icon: CheckCircle, color: 'bg-green-100 text-green-800', labelKey: 'workspace.amendments.statusAccepted' },
-  rejected: { icon: XCircle, color: 'bg-red-100 text-red-700', labelKey: 'workspace.amendments.statusRejected' },
-  flagged: { icon: AlertTriangle, color: 'bg-purple-100 text-purple-800', labelKey: 'workspace.amendments.statusFlagged' },
+  pending: { icon: Clock, color: 'bg-warn-wash text-warn', labelKey: 'workspace.amendments.statusPending' },
+  accepted: { icon: CheckCircle, color: 'bg-yper-wash text-yper', labelKey: 'workspace.amendments.statusAccepted' },
+  rejected: { icon: XCircle, color: 'bg-kata-wash text-kata', labelKey: 'workspace.amendments.statusRejected' },
+  flagged: { icon: AlertTriangle, color: 'bg-ag-tag-warning-bg text-ag-tag-warning-fg', labelKey: 'workspace.amendments.statusFlagged' },
 };
 
 /** The author's decision overrides the raw row status, which stays 'pending'. */
@@ -259,7 +260,7 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground text-center py-4">{t('workspace.amendments.empty')}</p>
+          <EmptyState>{t('workspace.amendments.empty')}</EmptyState>
           {canSubmit && user && (
             <div className="mt-4 space-y-3">
               <div className="space-y-1">
@@ -282,9 +283,9 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
                 rows={3}
               />
               <div className="flex justify-between items-center">
-                {submitError && <span className="text-red-600 text-sm">{submitError}</span>}
+                {submitError && <span className="ag-reading-help text-kata">{submitError}</span>}
                 <Button size="sm" onClick={handleSubmit} disabled={submitting || !newText.trim() || missingArticle}>
-                  <Plus className="w-4 h-4 mr-1" />
+                  <Plus />
                   {t('workspace.amendments.submit') || 'Υποβολή'}
                 </Button>
               </div>
@@ -320,13 +321,13 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <FileText className="w-5 h-5" />
+            <PencilLine className="size-[18px] text-ag-kind-improvement-foreground" aria-hidden="true" />
             {t('workspace.tabs.amendments')}
             <Badge variant="secondary">{amendments.length}</Badge>
           </div>
           {canSubmit && user && (
             <Button size="sm" variant="outline" onClick={() => document.getElementById('new-amendment')?.focus()}>
-              <Plus className="w-4 h-4 mr-1" />
+              <Plus />
               {t('workspace.amendments.new') || 'Νέα τροπολογία'}
             </Button>
           )}
@@ -347,7 +348,7 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
         {/* One hint for the one amendment phase the deliberation track uses.
             The old 'author_review' copy described a phase that never runs. */}
         {proposalStatus === 'community_signal' && (
-          <div className="mt-3 rounded-md border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-900">
+          <div className="mt-2 rounded-sm bg-warn-wash px-3 py-2 ag-reading-help text-ink">
             {t('workspace.amendments.phaseHint.community_signal')}
           </div>
         )}
@@ -364,37 +365,35 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
               return (
                 <div
                   key={amendment.id}
-                  className={`p-4 rounded-lg border transition-colors ${
-                    isCounter
-                      ? 'border-antip/40 bg-antip-wash/40 hover:border-antip/60'
-                      : 'bg-card hover:border-primary/30'
-                  }`}
+                  className="relative overflow-hidden rounded-sm border border-line bg-surface py-[9px] pl-[13px] pr-2.5"
+                  data-kind={isCounter ? 'proposal' : 'improvement'}
                 >
-                  <div className="flex items-start justify-between gap-4 mb-2">
-                    <div className="flex items-center gap-2 flex-wrap">
+                  <span aria-hidden className={`absolute inset-y-0 left-0 w-[3px] ${isCounter ? KIND.proposal.solid : KIND.improvement.solid}`} />
+                  <div className="flex items-start justify-between gap-4 mb-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <KindChip
+                        kind={isCounter ? 'proposal' : 'improvement'}
+                        label={isCounter ? (t('workspace.amendments.counterBadge') || 'Αντιπρόταση') : t('workspace.amendments.type.improvement')}
+                        code={`#${amendment.id}`}
+                      />
                       {articleBadge(amendment)}
-                      {isCounter && (
-                        <Badge className="bg-antip-wash text-antip-deep border border-antip/30 hover:bg-antip-wash">
-                          {t('workspace.amendments.counterBadge') || 'Αντιπρόταση'}
-                        </Badge>
-                      )}
                       <Badge className={config.color}>
-                        <Icon className="w-3 h-3 mr-1" />
+                        <Icon />
                         {t(config.labelKey)}
                       </Badge>
                       {amendment.duplicateGroupId && group.length > 1 && (
                         <Badge variant="outline" className="text-xs">
-                          <Link2 className="w-3 h-3 mr-1" />
+                          <Link2 />
                           {t('workspace.amendments.duplicateGroup', { count: group.length }) || `${group.length} similar`}
                         </Badge>
                       )}
                     </div>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="ag-label-meta text-ink-soft">
                       {new Date(amendment.createdAt).toLocaleDateString()}
                     </span>
                   </div>
                   <ReadableText text={amendment.text} size="sm" idPrefix={`amendment-${amendment.id}`} />
-                  <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground gap-2 flex-wrap">
+                  <div className="flex items-center justify-between mt-2 ag-label-meta text-ink-soft gap-2 flex-wrap">
                     <span>
                       {amendment.authorName || amendment.authorUsername || t('proposal.userWithId', { id: amendment.authorId })}
                     </span>
@@ -404,23 +403,23 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2 text-green-700 border-green-300 hover:bg-green-50"
+                            className="text-yper"
                             onClick={() => reviewAmendment(amendment, 'accepted')}
                             disabled={!!reviewing[amendment.id]}
                             data-testid={`amendment-accept-${amendment.id}`}
                           >
-                            <CheckCircle className="w-3 h-3 mr-1" />
+                            <CheckCircle />
                             {t('workspace.amendments.accept') || 'Αποδοχή'}
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2 text-red-700 border-red-300 hover:bg-red-50"
+                            className="text-kata"
                             onClick={() => reviewAmendment(amendment, 'rejected')}
                             disabled={!!reviewing[amendment.id]}
                             data-testid={`amendment-reject-${amendment.id}`}
                           >
-                            <XCircle className="w-3 h-3 mr-1" />
+                            <XCircle />
                             {t('workspace.amendments.reject') || 'Απόρριψη'}
                           </Button>
                         </div>
@@ -429,28 +428,30 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
                         <div className="flex items-center gap-1">
                           <Button
                             size="sm"
-                            variant={amendment.userVote === 1 ? 'default' : 'outline'}
-                            className={`h-7 px-2 ${amendment.userVote === 1 ? 'bg-green-600 hover:bg-green-700' : ''}`}
+                            variant="outline"
+                            aria-pressed={amendment.userVote === 1}
+                            className={amendment.userVote === 1 ? 'border-line-strong bg-kyanos-wash' : ''}
                             onClick={() => castVote(amendment.id, 1, amendment.userVote ?? 0)}
                             disabled={!!voting[amendment.id]}
                           >
-                            <TrendingUp className="w-3 h-3 mr-1" />
+                            <ArrowBigUp />
                             {amendment.upvotes ?? 0}
                           </Button>
                           <Button
                             size="sm"
-                            variant={amendment.userVote === -1 ? 'default' : 'outline'}
-                            className={`h-7 px-2 ${amendment.userVote === -1 ? 'bg-red-600 hover:bg-red-700' : ''}`}
+                            variant="outline"
+                            aria-pressed={amendment.userVote === -1}
+                            className={amendment.userVote === -1 ? 'border-line-strong bg-kyanos-wash' : ''}
                             onClick={() => castVote(amendment.id, -1, amendment.userVote ?? 0)}
                             disabled={!!voting[amendment.id]}
                           >
-                            <TrendingDown className="w-3 h-3 mr-1" />
+                            <ArrowBigDown />
                             {amendment.downvotes ?? 0}
                           </Button>
                         </div>
                       )}
                       {(amendment.popularityScore ?? 0) !== 0 && (
-                        <span className={amendment.popularityScore! > 0 ? 'text-green-700' : 'text-red-700'}>
+                        <span className={`ag-number-count ${amendment.popularityScore! > 0 ? 'text-yper' : 'text-kata'}`}>
                           {amendment.popularityScore! > 0 ? '+' : ''}{amendment.popularityScore} ({Math.round((amendment.popularityRatio ?? 0) * 100)}%)
                         </span>
                       )}
@@ -461,13 +462,13 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 border-antip/40 text-antip-deep hover:bg-antip-wash"
+                        className="text-antip"
                         onClick={() => {
                           setAmendTarget(amendment);
                           document.getElementById('new-amendment')?.focus();
                         }}
                       >
-                        <Plus className="w-3 h-3 mr-1" />
+                        <Plus />
                         {t('workspace.amendments.amendCounter') || 'Τροπολογία στην αντιπρόταση'}
                       </Button>
                     </div>
@@ -479,29 +480,29 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
                     onPosted={addComment}
                   />
                   {children.length > 0 && (
-                    <div className="mt-3 space-y-2 border-l-2 border-antip/30 pl-3">
+                    <div className="mt-2.5 space-y-2 border-l-[3px] border-antip pl-3">
                       {children.map((child) => {
                         const childStatus = (child.authorDecision ?? child.status) as keyof typeof STATUS_CONFIG;
                         const childConfig = STATUS_CONFIG[childStatus] ?? STATUS_CONFIG.pending;
                         const ChildIcon = childConfig.icon;
                         return (
-                          <div key={child.id} className="rounded-md border bg-card/60 p-3">
+                          <div key={child.id} className="rounded-sm border border-line bg-surface p-2.5">
                             <div className="flex items-start justify-between gap-2 mb-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <Badge variant="outline" className="text-xs text-antip-deep border-antip/30">
+                                <Badge variant="outline" className="border-antip text-antip">
                                   {t('workspace.amendments.childBadge') || 'Τροπολογία αντιπρότασης'}
                                 </Badge>
                                 <Badge className={childConfig.color}>
-                                  <ChildIcon className="w-3 h-3 mr-1" />
+                                  <ChildIcon />
                                   {t(childConfig.labelKey)}
                                 </Badge>
                               </div>
-                              <span className="text-xs text-muted-foreground">
+                              <span className="ag-label-meta text-ink-soft">
                                 {new Date(child.createdAt).toLocaleDateString()}
                               </span>
                             </div>
                             <ReadableText text={child.text} size="sm" idPrefix={`amendment-${child.id}`} />
-                            <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground gap-2 flex-wrap">
+                            <div className="flex items-center justify-between mt-2 ag-label-meta text-ink-soft gap-2 flex-wrap">
                               <span>{child.authorName || child.authorUsername || t('proposal.userWithId', { id: child.authorId })}</span>
                               <div className="flex items-center gap-1">
                                 {canReviewChild(child, amendment) && (
@@ -509,21 +510,21 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
                                     <Button
                                       size="sm"
                                       variant="outline"
-                                      className="h-7 px-2 text-green-700 border-green-300 hover:bg-green-50"
+                                      className="text-yper"
                                       onClick={() => reviewAmendment(child, 'accepted')}
                                       disabled={!!reviewing[child.id]}
                                     >
-                                      <CheckCircle className="w-3 h-3 mr-1" />
+                                      <CheckCircle />
                                       {t('workspace.amendments.accept') || 'Αποδοχή'}
                                     </Button>
                                     <Button
                                       size="sm"
                                       variant="outline"
-                                      className="h-7 px-2 text-red-700 border-red-300 hover:bg-red-50"
+                                      className="text-kata"
                                       onClick={() => reviewAmendment(child, 'rejected')}
                                       disabled={!!reviewing[child.id]}
                                     >
-                                      <XCircle className="w-3 h-3 mr-1" />
+                                      <XCircle />
                                       {t('workspace.amendments.reject') || 'Απόρριψη'}
                                     </Button>
                                   </>
@@ -532,22 +533,24 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
                                   <div className="flex items-center gap-1">
                                     <Button
                                       size="sm"
-                                      variant={child.userVote === 1 ? 'default' : 'outline'}
-                                      className={`h-7 px-2 ${child.userVote === 1 ? 'bg-green-600 hover:bg-green-700' : ''}`}
+                                      variant="outline"
+                                      aria-pressed={child.userVote === 1}
+                                      className={child.userVote === 1 ? 'border-line-strong bg-kyanos-wash' : ''}
                                       onClick={() => castVote(child.id, 1, child.userVote ?? 0)}
                                       disabled={!!voting[child.id]}
                                     >
-                                      <TrendingUp className="w-3 h-3 mr-1" />
+                                      <ArrowBigUp />
                                       {child.upvotes ?? 0}
                                     </Button>
                                     <Button
                                       size="sm"
-                                      variant={child.userVote === -1 ? 'default' : 'outline'}
-                                      className={`h-7 px-2 ${child.userVote === -1 ? 'bg-red-600 hover:bg-red-700' : ''}`}
+                                      variant="outline"
+                                      aria-pressed={child.userVote === -1}
+                                      className={child.userVote === -1 ? 'border-line-strong bg-kyanos-wash' : ''}
                                       onClick={() => castVote(child.id, -1, child.userVote ?? 0)}
                                       disabled={!!voting[child.id]}
                                     >
-                                      <TrendingDown className="w-3 h-3 mr-1" />
+                                      <ArrowBigDown />
                                       {child.downvotes ?? 0}
                                     </Button>
                                   </div>
@@ -572,17 +575,17 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
         ))}
 
         {canSubmit && user && (
-          <div className="pt-4 border-t space-y-3">
+          <div className="pt-3 border-t border-line space-y-2.5">
             {amendTarget ? (
-              <div className="flex items-start justify-between gap-2 rounded-md border border-antip/40 bg-antip-wash/60 px-3 py-2">
-                <p className="text-xs text-antip-deep">
+              <div className="flex items-start justify-between gap-2 rounded-sm bg-antip-wash px-3 py-2">
+                <p className="m-0 ag-reading-help text-ink">
                   <span className="font-medium">{t('workspace.amendments.amendingCounter') || 'Τροπολογία στην αντιπρόταση:'}</span>{' '}
                   «{amendTarget.text.slice(0, 100)}{amendTarget.text.length > 100 ? '…' : ''}»
                 </p>
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-6 px-2 text-xs shrink-0"
+                  className="shrink-0"
                   onClick={() => setAmendTarget(null)}
                 >
                   {t('general.cancel') || 'Ακύρωση'}
@@ -611,9 +614,9 @@ export function AmendmentsPanel({ proposalId, proposalStatus, userIsAuthor, arti
               rows={3}
             />
             <div className="flex justify-between items-center">
-              {submitError && <span className="text-red-600 text-sm">{submitError}</span>}
+              {submitError && <span className="ag-reading-help text-kata">{submitError}</span>}
               <Button size="sm" onClick={handleSubmit} disabled={submitting || !newText.trim() || missingArticle}>
-                <Plus className="w-4 h-4 mr-1" />
+                <Plus />
                 {t('workspace.amendments.submit') || 'Υποβολή'}
               </Button>
             </div>

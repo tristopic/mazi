@@ -10,16 +10,16 @@
 import { useTranslation } from '@/hooks/use-translation';
 import { proposalStageOf, type ProposalStage } from '@shared/proposal-kinds';
 
-/** One restrained token treatment per stage. */
+/**
+ * One Agora tag per stage (v4 tag tokens; a colour always comes with its
+ * word): the phase blue while members shape the text, the vote navy while
+ * it is voted on, the quiet privacy grey for a draft and for what is over.
+ */
 const STAGE_STYLE: Record<ProposalStage, { dot: string; chip: string }> = {
-  // Not yet public — quiet.
-  draft:      { dot: 'bg-line-strong', chip: 'text-ink-faint border-line bg-surface' },
-  // Being shaped by the members — neutral in-progress.
-  codrafting: { dot: 'bg-bronze',      chip: 'text-ink-soft border-line bg-sunken' },
-  // Live vote — the one active-blue stage.
-  voting:     { dot: 'bg-kyanos',      chip: 'text-kyanos border-kyanos/30 bg-kyanos-wash' },
-  // Over, whatever the outcome; the outcome itself is on the proposal page.
-  completed:  { dot: 'bg-ink-faint',   chip: 'text-ink-soft border-line bg-surface' },
+  draft:      { dot: 'bg-current', chip: 'bg-ag-tag-privacy-bg text-ag-tag-privacy-fg' },
+  codrafting: { dot: 'bg-current', chip: 'bg-ag-tag-phase-bg text-ag-tag-phase-fg' },
+  voting:     { dot: 'bg-current', chip: 'bg-ag-zone-proposal-background text-ag-zone-proposal-foreground' },
+  completed:  { dot: 'bg-current', chip: 'bg-ag-tag-privacy-bg text-ag-tag-privacy-fg' },
 };
 
 export default function StatusBadge({ status, className = '' }: { status: string; className?: string }) {
@@ -28,7 +28,7 @@ export default function StatusBadge({ status, className = '' }: { status: string
   const s = STAGE_STYLE[stage];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-sm font-medium ${s.chip} ${className}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-sm py-[3px] pl-1.5 pr-[7px] ag-label-chip ${s.chip} ${className}`}
       data-testid="status-badge"
       data-stage={stage}
     >

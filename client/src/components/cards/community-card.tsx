@@ -56,10 +56,10 @@ export function CommunityCard({ community }: { community: CommunityCardData }) {
   const { t } = useTranslation();
   const isMember = community.viewerIsMember;
   return (
-    <article className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm transition-colors hover:border-kyanos/35 sm:p-6" data-testid={`card-community-${community.id}`}>
+    <article className="flex min-w-0 flex-col rounded-sm border border-line bg-surface p-5 shadow-sm transition-colors hover:border-kyanos/35 sm:p-6" data-testid={`card-community-${community.id}`}>
       <div className="flex items-start gap-4">
-        <Link href={`/communities/${community.id}`} className="block w-16 shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kyanos" aria-label={community.name}>
-          <Thumbnail src={mediaUrl(community.avatarPath || community.coverPath)} thumbnailKey={community.thumbnailKey} seed={`community-avatar-${community.id}`} subject="community" ratio="1:1" compact className="rounded-xl" />
+        <Link href={`/communities/${community.id}`} className="block w-16 shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={community.name}>
+          <Thumbnail src={mediaUrl(community.avatarPath || community.coverPath)} thumbnailKey={community.thumbnailKey} seed={`community-avatar-${community.id}`} subject="community" ratio="1:1" compact className="rounded-sm" />
         </Link>
         <div className="min-w-0 flex-1">
           <Link href={`/communities/${community.id}`} className="block break-words text-xl font-semibold leading-snug text-ink hover:text-kyanos">{community.name}</Link>
@@ -74,11 +74,11 @@ export function CommunityCard({ community }: { community: CommunityCardData }) {
         {community.region && <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin className="h-4 w-4 shrink-0 text-ink-faint" /><span className="truncate">{community.region}</span></span>}
       </div>
       {!isMember && <p className="mt-3 text-sm text-ink-faint">{t(community.joinPolicy === 'approval' ? 'communities.approvalJoin' : community.joinPolicy === 'invite_only' ? 'communities.inviteJoin' : 'communities.openJoin')}</p>}
-      {isMember && community.latestProposal && <Link href={`/proposals/${community.latestProposal.id}`} className="mt-4 block rounded-xl bg-kyanos-wash p-3 text-sm leading-relaxed text-ink hover:text-kyanos"><span className="mb-1 block text-xs font-medium text-ink-soft">{t('community.latest_proposal')}</span><span className="line-clamp-2">{community.latestProposal.question}</span></Link>}
+      {isMember && community.latestProposal && <Link href={`/proposals/${community.latestProposal.id}`} className="mt-4 block rounded-sm bg-kyanos-wash p-3 text-sm leading-relaxed text-ink hover:text-kyanos"><span className="mb-1 block text-xs font-medium text-ink-soft">{t('community.latest_proposal')}</span><span className="line-clamp-2">{community.latestProposal.question}</span></Link>}
       <div className="mt-auto pt-5">
         {!isMember && <CommunityJoinAction communityId={community.id} className="w-full" compact />}
         <div className={`flex items-center gap-2 ${!isMember ? 'mt-3' : ''}`}>
-          <Link href={`/communities/${community.id}`} className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors ${isMember ? 'bg-kyanos text-white hover:bg-kyanos-deep' : 'border border-line text-ink hover:bg-sunken'}`} data-testid={`link-view-community-${community.id}`}>{t('communities.open')}<ArrowRight className="h-4 w-4" /></Link>
+          <Link href={`/communities/${community.id}`} className={`inline-flex min-h-[34px] [@media(pointer:coarse)]:min-h-11 flex-1 items-center justify-center gap-2 rounded-sm px-3 text-sm font-semibold transition-colors ${isMember ? 'bg-kyanos text-accent-foreground hover:bg-kyanos-deep' : 'border border-line text-ink hover:bg-sunken'}`} data-testid={`link-view-community-${community.id}`}>{t('communities.open')}<ArrowRight className="h-4 w-4" /></Link>
           {isMember && <PinButton community={community} />}
           <SaveButton entityType="community" entityId={community.id} initialSaved={community.savedByViewer} />
           <ShareButton url={`/communities/${community.id}`} title={community.name} />

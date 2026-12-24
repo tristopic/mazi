@@ -1,3 +1,5 @@
+@import "./styles/agora-tokens.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -10,8 +12,15 @@
      onto the same palette so every existing component adopts it for free.
      Institutional baseline; bronze + broadcast tokens power the three
      ceremony surfaces only. All pairings WCAG AA vs. their ground.
+
+     The block is also the base of every element that carries a theme
+     ([data-accent]), so a theme starts from these values rather than from
+     whatever its parent is painted in: a Navy preview card on an Agora
+     page is Navy through and through, fonts and vote colours included.
+     The Agora theme (the default, no attribute) is mapped further down.
      ══════════════════════════════════════════════════════════════════ */
-  :root {
+  :root,
+  [data-accent] {
     /* ── Ground ── */
     --paper:        #FAFAF7;
     --surface:      #FFFFFF;
@@ -50,6 +59,10 @@
     --font-heading: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-ui:      system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-data:    "IBM Plex Mono", Menlo, Consolas, monospace;
+    /* Labels and chips, numbers and codes: the UI and data faces unless a
+       theme has its own (Agora: Sofia Sans Condensed / Extra Condensed). */
+    --font-label:   var(--font-ui);
+    --font-number:  var(--font-data);
     --display-weight: 650;
     --heading-weight: 600;
     /* ── Space (4px base) ── */
@@ -83,6 +96,13 @@
     --ring: 210 85% 29.6%;               /* kyanós */
     --radius: 0.75rem;                   /* 12px — the one radius; every
                                             rounded-* scale derives from it */
+    /* The strong action (primary buttons, the current stage, the top bar):
+       the accent in most themes, surface/inverse in Agora. */
+    --action-strong: var(--kyanos);
+    --on-action-strong: hsl(var(--accent-foreground));
+    /* Keyboard focus: the accent, drawn 3px off the edge. */
+    --focus-ring: var(--kyanos);
+    --focus-offset: 3px;
 
     --chart-1: 210 85% 29.6%;            /* kyanós */
     --chart-2: 136 39% 30.2%;            /* yper */
@@ -103,7 +123,8 @@
   /* ── Colour themes ─────────────────────────────────────────────────
      Four from the MAZI logo set and four born as design sketches
      (Marble, Parliament, Spray, Poster), chosen per member from the
-     header (shared/theme.ts). Navy is the bare :root above; the selectors
+     header (shared/theme.ts), plus Agora, the default, mapped onto the
+     Agora Design System below. Navy is the base block above; the selectors
      are unscoped so any element can carry a theme, which is how the
      Appearance page renders each card's preview in its own palette.
 
@@ -115,47 +136,6 @@
      colours mean the same thing in every theme. Pairings below all pass
      AA against their ground (ink ≥ 11:1, ink-faint ≥ 4.9:1, accent ≥ 5:1).
      ── */
-  /* Navy repeats the :root values so a scoped preview (Appearance page)
-     can show navy inside a page that is currently another theme. */
-  [data-accent="navy"] {
-    --paper:        #FAFAF7;
-    --sunken:       #F1F2ED;
-    --line:         #D9DCD4;
-    --line-strong:  #9AA096;
-    --ink:          #14212E;
-    --ink-soft:     #4A5561;
-    --ink-faint:    #6B7480;
-    --kyanos:       #0B4C8C;
-    --kyanos-deep:  #093A6B;
-    --kyanos-wash:  #EDF2F8;
-    --accent-2:     #093A6B;
-    --bc-ground: #0C1B2A;  --bc-panel: #12253A;  --bc-line: #27405C;
-    --bc-ink: #F2F6FA;     --bc-ink-soft: #93A6BA;
-
-    --background: 60 23% 97.5%;
-    --foreground: 210 39% 12.9%;
-    --card-foreground: 210 39% 12.9%;
-    --popover-foreground: 210 39% 12.9%;
-    --primary: 210 39% 12.9%;
-    --primary-foreground: 60 23% 97.5%;
-    --accent: 210 85% 29.6%;
-    --secondary: 72 16% 93.9%;
-    --secondary-foreground: 210 39% 12.9%;
-    --muted: 72 16% 93.9%;
-    --muted-foreground: 214 9% 46.1%;
-    --destructive-foreground: 60 23% 97.5%;
-    --border: 83 10% 84.7%;
-    --input: 83 10% 84.7%;
-    --ring: 210 85% 29.6%;
-    --chart-1: 210 85% 29.6%;
-    --sidebar-background: 210 39% 12.9%;
-    --sidebar-foreground: 60 23% 97.5%;
-    --sidebar-primary: 210 85% 29.6%;
-    --sidebar-accent: 210 84% 22.7%;
-    --sidebar-accent-foreground: 60 23% 97.5%;
-    --sidebar-border: 210 30% 24%;
-    --sidebar-ring: 210 85% 29.6%;
-  }
   [data-accent="teal"] {
     --paper:        #F6FAF8;
     --sunken:       #EAF1EE;
@@ -470,6 +450,99 @@
     --sidebar-ring: 236 100.0% 58.8%;
   }
 
+  /* ── Agora — the default look (shared/theme.ts) ─────────────────────
+     The page wears it when no theme is set (no data-accent attribute), and
+     any element can still carry data-accent="agora" for a preview. Mazi's
+     tokens point at the Agora Design System (styles/agora-tokens.css), so
+     every component that paints with --paper, --ink, --kyanos… or with the
+     shadcn tokens takes the look unchanged. The --ag-* values flip under
+     .dark, and the var() mappings flip with them; only the shadcn HSL
+     triplets need their own dark block (after .dark below). Bronze and
+     broadcast stay as the base block sets them.
+     ── */
+  :root:not([data-accent]),
+  [data-accent="agora"] {
+    color-scheme: light;
+    --font-display: var(--ag-font-semi);
+    --font-heading: var(--ag-font-semi);
+    --font-ui:      var(--ag-font-body);
+    --font-label:   var(--ag-font-cond);
+    --font-number:  var(--ag-font-xcond);
+    --display-weight: 700;
+    --heading-weight: 600;
+    --radius: 0.5rem;                    /* 8px: lg 8, md 6, sm 4, xl 12 —
+                                            every derived step on the scale */
+    /* Ground */
+    --paper:        var(--ag-surface-canvas);
+    --surface:      var(--ag-surface-raised);
+    --sunken:       var(--ag-surface-subtle);
+    --line:         var(--ag-border-default);
+    --line-strong:  var(--ag-border-strong);
+    /* Ink */
+    --ink:          var(--ag-text-primary);
+    --ink-soft:     var(--ag-text-secondary);
+    --ink-faint:    var(--ag-text-tertiary);
+    /* The accent is the grey action; selection is a grey wash */
+    --kyanos:       var(--ag-action-default);
+    --kyanos-deep:  var(--ag-action-default);
+    --kyanos-wash:  var(--ag-state-selected-background);
+    --accent-2:     var(--ag-action-default);
+    /* Status: one colour, one meaning */
+    --yper:         var(--ag-status-success-foreground);
+    --yper-wash:    var(--ag-status-success-background);
+    --kata:         var(--ag-status-error-foreground);
+    --kata-wash:    var(--ag-status-error-background);
+    --warn:         var(--ag-status-pending-foreground);
+    --warn-wash:    var(--ag-status-pending-background);
+    /* Abstention is neutral, so a true grey (rule 1) */
+    --apochi:       var(--ag-text-secondary);
+    --apochi-wash:  var(--ag-surface-subtle);
+    /* Counter-proposals are proposals: the proposal navy */
+    --antip:        var(--ag-zone-proposal-foreground);
+    --antip-deep:   var(--ag-zone-proposal-foreground);
+    --antip-wash:   var(--ag-zone-proposal-background);
+    --action-strong:    var(--ag-surface-inverse);
+    --on-action-strong: var(--ag-text-inverse);
+    /* Focus: 2px of proposal navy, 2px off the edge */
+    --focus-ring:   var(--ag-zone-proposal-foreground);
+    --focus-offset: 2px;
+
+    /* shadcn, light — HSL of the Agora hex values */
+    --background: 0 0% 96.1%;            /* surface/canvas  #F5F5F5 */
+    --foreground: 0 0% 9%;               /* text/primary    #171717 */
+    --card: 0 0% 100%;                   /* surface/raised  #FFFFFF */
+    --card-foreground: 0 0% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 9%;
+    --primary: 0 0% 9%;                  /* surface/inverse #171717 — the v4
+                                            Κύριο button */
+    --primary-foreground: 0 0% 98%;      /* text/inverse    #FAFAFA */
+    --accent: 0 0% 20%;
+    --accent-foreground: 0 0% 98%;
+    --secondary: 0 0% 92.2%;             /* surface/subtle  #EBEBEB */
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 92.2%;
+    --muted-foreground: 0 0% 39.2%;      /* text/tertiary   #646464 */
+    --destructive: 0 73.7% 41.8%;        /* status/error    #B91C1C */
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 83.9%;                /* border/default  #D6D6D6 */
+    --input: 0 0% 78.8%;                 /* border/strong   #C9C9C9 */
+    --ring: 224 57.9% 38.2%;             /* zone/proposal   #29479A */
+    --chart-1: 224 57.9% 38.2%;          /* vote/solid */
+    --chart-2: 143 64.2% 24.1%;          /* status/success  #166534 */
+    --chart-3: 0 73.7% 41.8%;            /* status/error */
+    --chart-4: 38 62% 33.3%;             /* bronze, unchanged */
+    --chart-5: 0 0% 38%;                 /* text/secondary  #616161 */
+    --sidebar-background: 0 0% 9%;       /* surface/inverse #171717 */
+    --sidebar-foreground: 0 0% 98%;      /* text/inverse */
+    --sidebar-primary: 0 0% 98%;
+    --sidebar-primary-foreground: 0 0% 9%;
+    --sidebar-accent: 0 0% 16.9%;        /* surface/inverse-raised #2B2B2B */
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 0 0% 28.2%;        /* border/inverse  #484848 */
+    --sidebar-ring: 216 48.1% 78.8%;     /* proposal navy, as on dark */
+  }
+
   /* ── Per-theme typography and ornament ─────────────────────────────
      The four sketch-born themes change more than colour. Spray sets its
      Tektur titles in bold capitals; Poster sets a heavy display face with
@@ -530,6 +603,48 @@
     --sidebar-ring: 221 83% 53%;
   }
 
+  /* ── Agora, dark ── the .dark class is set only while Agora is the
+     theme (use-theme.ts and the pre-paint script in index.html), so the
+     generic block above never meets another theme. Same list as the light
+     Agora block: its selector outranks .dark, so every triplet it sets is
+     set again here. ── */
+  .dark:not([data-accent]),
+  .dark [data-accent="agora"] {
+    color-scheme: dark;
+    --background: 0 0% 10.6%;            /* surface/canvas  #1B1B1B */
+    --foreground: 0 0% 91%;              /* text/primary    #E8E8E8 */
+    --card: 0 0% 14.1%;                  /* surface/raised  #242424 */
+    --card-foreground: 0 0% 91%;
+    --popover: 0 0% 14.1%;
+    --popover-foreground: 0 0% 91%;
+    --primary: 0 0% 7.5%;                /* surface/inverse #131313 */
+    --primary-foreground: 0 0% 92.2%;    /* text/inverse    #EBEBEB */
+    --accent: 0 0% 91%;
+    --accent-foreground: 0 0% 9%;
+    --secondary: 0 0% 20%;               /* surface/subtle  #333333 */
+    --secondary-foreground: 0 0% 91%;
+    --muted: 0 0% 20%;
+    --muted-foreground: 0 0% 62.7%;      /* text/tertiary   #A0A0A0 */
+    --destructive: 8 100% 77.1%;         /* status/error    #FF9A8A */
+    --destructive-foreground: 0 0% 9%;
+    --border: 0 0% 22%;                  /* border/default  #383838 */
+    --input: 0 0% 28.2%;                 /* border/strong   #484848 */
+    --ring: 216 48.1% 78.8%;             /* zone/proposal   #AFC4E3 */
+    --chart-1: 216 48.1% 78.8%;          /* vote/solid */
+    --chart-2: 144 61.1% 71.8%;          /* status/success  #8BE3AE */
+    --chart-3: 8 100% 77.1%;             /* status/error */
+    --chart-4: 38 62% 33.3%;
+    --chart-5: 0 0% 68.2%;               /* text/secondary  #AEAEAE */
+    --sidebar-background: 0 0% 7.5%;     /* surface/inverse #131313 */
+    --sidebar-foreground: 0 0% 92.2%;    /* text/inverse    #EBEBEB */
+    --sidebar-primary: 0 0% 92.2%;
+    --sidebar-primary-foreground: 0 0% 7.5%;
+    --sidebar-accent: 0 0% 16.9%;        /* surface/inverse-raised #2B2B2B */
+    --sidebar-accent-foreground: 0 0% 92.2%;
+    --sidebar-border: 0 0% 20%;          /* border/inverse  #333333 */
+    --sidebar-ring: 216 48.1% 78.8%;
+  }
+
   * {
     @apply border-border;
   }
@@ -542,8 +657,16 @@
   html { scroll-padding-top: 100px; }
 
   :focus-visible {
-    outline: 2px solid var(--kyanos);
-    outline-offset: 3px;
+    outline: 2px solid var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  /* Agora draws focus as two rings (Figma: Κατάσταση=Εστίαση): 2px of
+     surface/canvas, then 2px of zone/proposal-foreground. The light gap
+     keeps it visible on the dark top bar too. */
+  :root:not([data-accent]) :focus-visible,
+  [data-accent="agora"] :focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--ag-surface-canvas), 0 0 0 4px var(--ag-zone-proposal-foreground);
   }
 
   img, video { max-width: 100%; }
@@ -611,14 +734,23 @@
   }
 
   /* Tablet and phone controls remain easy to touch in both orientations. */
+  /* Rule 5: on a touch screen every control is at least 44px. Important,
+     because the v4 sizes (34px buttons, 28px chips and tabs) are utilities
+     and would otherwise win over this base rule. Inline links in running
+     text are inline boxes, which min-height does not touch. */
   @media (pointer: coarse) {
-    button, a, [role="button"] {
-      min-height: 44px;
+    button, a, [role="button"], [role="tab"] {
+      min-height: 44px !important;
       min-width: 44px;
     }
 
+    /* Menu and list rows are full-width already; give them the height. */
+    [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"] {
+      min-height: 44px !important;
+    }
+
     input, textarea, select {
-      min-height: 44px;
+      min-height: 44px !important;
     }
   }
 }
@@ -703,7 +835,7 @@
      every existing usage adopts the institution's primary action. */
   .btn-gradient {
     background: var(--kyanos);
-    color: #fff;
+    color: hsl(var(--accent-foreground));
     transition: background var(--t-fast);
   }
   .btn-gradient:hover {
@@ -745,6 +877,13 @@
     padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
     background: var(--paper);
   }
+  .platform-shell-workspace { padding-bottom: 0; }
+  /* On the deliberation page the console and the column switch hold the
+     bottom of the screen; the feedback button waits above them. */
+  body:has(.platform-shell-workspace) .feedback-widget-button { bottom: calc(10.5rem + env(safe-area-inset-bottom, 0px)); }
+  @media (min-width: 1280px) {
+    body:has(.platform-shell-workspace) .feedback-widget-button { bottom: 6.5rem; }
+  }
   .platform-skip-link {
     position: fixed;
     top: 8px;
@@ -753,7 +892,7 @@
     transform: translateY(-160%);
     border-radius: 8px;
     background: var(--kyanos);
-    color: white;
+    color: hsl(var(--accent-foreground));
     padding: 12px 20px;
   }
   .platform-skip-link:focus { transform: translateY(0); }
@@ -776,40 +915,65 @@
     padding: 4px 0 24px;
     scrollbar-width: thin;
   }
+  /* v4 / Μπάρα κορυφής (Figma 22:7269): the top bar is surface/inverse in
+     every theme. Inside it the theme's ink, line and surface tokens turn
+     inverse, so search, menus' triggers and icons need no variants of
+     their own. Popovers render in a portal and keep the page's colours. */
+  .ag-top-bar {
+    --paper: var(--ag-surface-inverse);
+    --surface: var(--ag-surface-inverse-raised);
+    --sunken: var(--ag-surface-inverse-raised);
+    --line: var(--ag-border-inverse);
+    --line-strong: var(--ag-border-inverse);
+    --ink: var(--ag-text-inverse);
+    --ink-soft: var(--ag-text-inverse-muted);
+    --ink-faint: var(--ag-text-inverse-muted);
+    --kyanos: var(--ag-text-inverse);
+    --kyanos-deep: var(--ag-text-inverse);
+    --kyanos-wash: var(--ag-surface-inverse-raised);
+    background: var(--ag-surface-inverse);
+    color: var(--ag-text-inverse);
+  }
+
+  /* Navigation rows follow v4 / Γραμμή Χάρτη (21:6445): radius 2–4,
+     title/author, hover surface/hover, selected state/selected. */
   .platform-navigation-link {
     display: flex;
     align-items: center;
-    gap: 14px;
-    min-height: 48px;
-    border-radius: 12px;
-    padding: 12px 14px;
+    gap: 10px;
+    min-height: 36px;
+    border-radius: calc(var(--radius) - 4px);
+    padding: 8px 10px;
     color: var(--ink);
-    font-size: 15px;
-    font-weight: 500;
-    line-height: 1.35;
+    font-family: var(--font-heading);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.125rem;
     transition: background var(--t-fast), color var(--t-fast);
   }
   .platform-navigation-link:hover { background: var(--sunken); }
   .platform-navigation-link-active {
     background: var(--kyanos-wash);
-    color: var(--kyanos);
-    font-weight: 650;
+    color: var(--ink);
   }
+  /* The one create action: v4 / Κουμπί, Κύριο. */
   .platform-navigation-create {
     display: flex;
-    min-height: 48px;
+    min-height: 34px;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    margin: 20px 6px 28px;
-    border-radius: 999px;
-    background: var(--kyanos);
-    color: hsl(var(--accent-foreground));
-    padding: 12px;
-    font-size: 14px;
+    gap: 6px;
+    margin: 16px 0 24px;
+    border-radius: calc(var(--radius) - 4px);
+    background: var(--action-strong);
+    color: var(--on-action-strong);
+    padding: 0 14px 0 12px;
+    font-family: var(--font-label);
+    font-size: 0.875rem;
     font-weight: 600;
+    line-height: 1rem;
   }
-  .platform-navigation-create:hover { background: var(--kyanos-deep); }
+  .platform-navigation-create:hover { opacity: 0.9; }
   .platform-navigation-communities {
     border-top: 1px solid var(--line);
     padding-top: 20px;
@@ -825,7 +989,7 @@
   .platform-context { min-width: 0; padding-bottom: 24px; }
   .platform-context-disclosure > summary::-webkit-details-marker { display: none; }
   .platform-bottom-navigation { display: block; }
-  .platform-header [data-testid="search-input"] { height: 44px; border-radius: 999px; }
+  .platform-header [data-testid="search-input"] { height: 34px; }
   .platform-header p { margin-bottom: 0; }
   .platform-navigation p { margin-bottom: 0; }
 
@@ -835,7 +999,7 @@
     .platform-body { grid-template-columns: 64px minmax(0, 1fr); padding-top: 24px; }
     .platform-navigation { display: block; }
     .platform-navigation-label, .platform-navigation-communities { display: none; }
-    .platform-navigation-link { justify-content: center; padding: 12px; }
+    .platform-navigation-link { justify-content: center; padding: 8px; }
     .platform-navigation-create { margin-left: 6px; margin-right: 6px; }
     .platform-community-shortcuts { display: none; }
     .platform-main { padding-top: 4px; }
@@ -844,7 +1008,7 @@
   @media (min-width: 1100px) {
     .platform-body { grid-template-columns: 232px minmax(0, 1fr); padding: 28px 24px 40px; gap: 32px; }
     .platform-navigation-label, .platform-navigation-communities { display: block; }
-    .platform-navigation-link { justify-content: flex-start; padding: 12px 14px; }
+    .platform-navigation-link { justify-content: flex-start; padding: 8px 10px; }
   }
   @media (min-width: 1440px) {
     .platform-body-with-context { max-width: 1480px; grid-template-columns: 232px minmax(0, 1fr) 272px; gap: 28px; }

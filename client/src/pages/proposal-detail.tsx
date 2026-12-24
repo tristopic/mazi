@@ -15,18 +15,15 @@ import { type ProposalActionTarget } from '@/components/proposal/NextActionPanel
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, MessageSquare, FileText, Trash2, Mic, Pencil, Loader2, ChevronDown, AlertTriangle } from 'lucide-react';
+import { MessageSquare, FileText, Trash2, Mic, Pencil, Loader2, ChevronDown, Check, Map as MapIcon, Pilcrow, PencilLine, SquareCheck, BarChart3, Sparkles } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 import { Input } from '@/components/ui/input';
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible';
 import { useToast } from '@/hooks/use-toast';
-import { PhaseCountdown } from '@/components/ui/PhaseCountdown';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
 import AppShell from '@/components/layout/AppShell';
-import { CommunityContextRail } from '@/components/rails/context-rails';
 import ShareButton from '@/components/ShareButton';
-import LifecycleStepper from '@/components/ui/LifecycleStepper';
 import NextActionPanel from '@/components/proposal/NextActionPanel';
 import { DebatePanel } from '@/components/debate/DebatePanel';
 import { AmendmentsPanel } from '@/components/proposal/AmendmentsPanel';
@@ -40,6 +37,11 @@ import { AIValidationBadge } from '@/components/proposal/AIValidationBadge';
 import { kindAllowsDeliberation, kindCollectsOptions, proposalKindOf } from '@shared/proposal-kinds';
 import { articleSectionsFor } from '@shared/statute-articles';
 import { OptionCollectionPanel } from '@/components/proposal/OptionCollectionPanel';
+import { textArticles } from '@/components/proposal/ReadableText';
+import { cn } from '@/lib/utils';
+import { Notice } from '@/components/agora/primitives';
+import { ZoneTab, type Zone } from '@/components/agora/cards';
+import { Column, ColumnSwitch, ConsoleBar, ConsoleGroup, MapRow, PathBar, StatusBar, type ColumnKey } from '@/components/agora/deliberation';
 
 interface Proposal {
   id: number;
@@ -87,9 +89,30 @@ export default function ProposalDetailPage() {
   const membership = useCommunityMembership(proposal?.communityId ?? 0);
   const [loadError, setLoadError] = useState<number | null>(null);
   const [participationTab, setParticipationTab] = useState(() => new URLSearchParams(window.location.search).get('tab') === 'media' ? 'media' : 'debate');
+  // The details column's zone (v4): Πρόταση holds what changes or judges the
+  // text (amendments, the ballot), Συζήτηση what we say (threads, media).
+  // ?tab=amendments opens Πρόταση; ?tab=debate and ?tab=media open Συζήτηση.
+  const [zone, setZone] = useState<Zone>(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    return tab === 'debate' || tab === 'media' ? 'talk' : 'proposal';
+  });
+  // On a phone one column shows at a time (Εναλλαγή στηλών).
+  const [column, setColumn] = useState<ColumnKey>('text');
+  const [selectedPart, setSelectedPart] = useState('text');
+  const [hintsSeen, setHintsSeen] = useState<Record<Zone, boolean>>(() => {
+    try { return { proposal: false, talk: false, ...JSON.parse(localStorage.getItem('mazi-v4-zone-hints') || '{}') }; } catch { return { proposal: false, talk: false }; }
+  });
+  const dismissHint = (z: Zone) => {
+    const next = { ...hintsSeen, [z]: true };
+    setHintsSeen(next);
+    try { localStorage.setItem('mazi-v4-zone-hints', JSON.stringify(next)); } catch { /* the hint just returns next visit */ }
+  };
   useEffect(() => {
     const tab = new URLSearchParams(search).get('tab');
-    if (tab === 'media' || tab === 'amendments' || tab === 'debate') setParticipationTab(tab);
+    if (tab === 'media' || tab === 'amendments' || tab === 'debate') {
+      if (tab !== 'amendments') setParticipationTab(tab);
+      setZone(tab === 'amendments' ? 'proposal' : 'talk');
+    }
     if (tab === 'media' && proposal) window.requestAnimationFrame(() => document.getElementById('proposal-participation')?.scrollIntoView({ block: 'start' }));
   }, [search, proposal?.id]);
   const [finalReview, setFinalReview] = useState<FinalReviewData | null>(null);
@@ -310,22 +333,34 @@ export default function ProposalDetailPage() {
   if (!proposal) {
     return (
       <AppShell>
-        <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-6" role="alert"><h1 className="text-2xl font-semibold text-ink">{t(loadError === 403 ? 'proposal.membersOnlyTitle' : 'proposal.notFound')}</h1><p className="mt-3 text-base leading-relaxed text-ink-soft">{t(loadError === 403 ? 'proposal.membersOnlyHelp' : loadError === 404 ? 'proposal.notFoundHelp' : 'proposal.loadError')}</p><Link href="/communities" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-kyanos px-4 text-sm font-semibold text-white">{t('communities.discover')}</Link></div>
+        <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-6" role="alert"><h1 className="text-2xl font-semibold text-ink">{t(loadError === 403 ? 'proposal.membersOnlyTitle' : 'proposal.notFound')}</h1><p className="mt-3 text-base leading-relaxed text-ink-soft">{t(loadError === 403 ? 'proposal.membersOnlyHelp' : loadError === 404 ? 'proposal.notFoundHelp' : 'proposal.loadError')}</p><Link href="/communities" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-kyanos px-4 text-sm font-semibold text-accent-foreground">{t('communities.discover')}</Link></div>
       </AppShell>
     );
   }
 
   const userIsAuthor = !!user && user.id === proposal.authorId;
   const canParticipate = !!user && (membership.status === 'member' || userIsAuthor);
+  const scrollTo = (id: string) => window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   const navigateToAction = (target: ProposalActionTarget) => {
     if (target === 'debate' || target === 'amendments' || target === 'media') changeParticipationTab(target);
-    const id = target === 'vote' ? 'proposal-ballot' : target === 'options' ? 'proposal-options' : target === 'finalReview' ? 'proposal-final-review' : 'proposal-participation';
-    window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (target === 'vote') { setZone('proposal'); setColumn('details'); }
+    if (target === 'options' || target === 'finalReview') setColumn('text');
+    const id = target === 'vote' ? 'proposal-ballot' : target === 'options' ? 'proposal-options' : target === 'finalReview' ? 'proposal-final-review' : target === 'amendments' ? 'proposal-amendments' : 'proposal-participation';
+    scrollTo(id);
   };
   const changeParticipationTab = (tab: string) => {
-    setParticipationTab(tab);
+    if (tab !== 'amendments') setParticipationTab(tab);
+    setZone(tab === 'amendments' ? 'proposal' : 'talk');
+    setColumn('details');
     const url = new URL(window.location.href); url.searchParams.set('tab', tab);
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  };
+  /** A row in the Δομή column: select it, show its column, bring it into view. */
+  const openPart = (part: string, target: { column: ColumnKey; id: string; zone?: Zone }) => {
+    setSelectedPart(part);
+    if (target.zone) setZone(target.zone);
+    setColumn(target.column);
+    scrollTo(target.id);
   };
   // Displayed merged text during final_review: the endpoint's copy wins,
   // proposal.finalText is the fallback if the fetch failed.
@@ -348,422 +383,605 @@ export default function ProposalDetailPage() {
   const initialSolutionExpanded = initialSolutionOpen
     ?? !(proposal.status === 'voting' && hasDistinctFinalText);
 
+  const isVotingStage = ['voting', 'decided', 'archived'].includes(proposal.status);
+  const articles = hasText ? textArticles(proposal.solution) : [];
+  const textLabel = hasDistinctFinalText
+    ? t('proposal.initialSolution')
+    : kind === 'decision' ? t('proposal.proposedSolution') : t(`proposal.form_text_${kind}`);
+  const communityName = proposal.communityName || membership.community?.name || t('proposal.communityWithId', { id: proposal.communityId });
+  const showsFinalText = proposal.status !== 'final_review' && proposal.status !== 'community_signal' && !!proposal.finalText && proposal.finalText.trim() !== proposal.solution.trim();
+  const showsFinalReview = proposal.status === 'final_review' || (proposal.status === 'community_signal' && finalReviewText.trim() !== '');
+  const showsOptions = collectsOptions && proposal.status === 'community_signal';
+  const partLabels: Record<string, string> = {
+    text: textLabel,
+    final: t('v4.map.finalText'),
+    review: t('proposal.final_review_title') || t('v4.map.finalText'),
+    options: t('v4.map.ballot'),
+    ballot: t('v4.map.ballot'),
+    amendments: t('v4.map.improvements'),
+    talk: t('v4.map.discussion'),
+  };
+  const targetLabel = partLabels[selectedPart] ?? articles.find((a) => `article-${a.id}` === selectedPart)?.text ?? textLabel;
+
+  const authorActions = (
+    <>
+      {userIsAuthor && proposal.status === 'draft' && (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => setLocation(`/proposals/${proposal.id}/edit`)}
+          data-testid="proposal-edit"
+        >
+          <Pencil />
+          {t('proposal.edit') || 'Edit'}
+        </Button>
+      )}
+      {userIsAuthor && (!['voting', 'decided', 'archived'].includes(proposal.status)
+        || (proposal.status === 'voting' && ballotCount === 0)) && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-kata hover:bg-kata-wash"
+          data-testid="proposal-delete"
+          onClick={async () => {
+            const confirmKey = proposal.status === 'voting' ? 'proposal.deleteVoteConfirm' : 'proposal.deleteConfirm';
+            if (!window.confirm(t(confirmKey) || 'Να διαγραφεί η πρόταση;')) return;
+            try {
+              await apiRequest('DELETE', `/api/proposals/${proposal.id}`);
+              setLocation('/home');
+            } catch (err: any) {
+              // Others contributed — deletion refused; offer withdrawal
+              // (archives the proposal, keeps everyone's work).
+              const msg = err instanceof Error ? err.message : String(err);
+              if (/409/.test(msg) || /συνεισφέρει|withdraw/i.test(msg)) {
+                const offer = t('proposal.withdrawOffer')
+                  || 'Άλλα μέλη έχουν συνεισφέρει (τροπολογίες/συζήτηση/στήριξη), οπότε η πρόταση δεν διαγράφεται. Να αποσυρθεί; Θα αρχειοθετηθεί και οι συνεισφορές τους θα διατηρηθούν.';
+                if (window.confirm(offer)) {
+                  try {
+                    await apiRequest('POST', `/api/proposals/${proposal.id}/withdraw`);
+                    window.location.reload();
+                  } catch (werr) {
+                    alert(werr instanceof Error ? werr.message : String(werr));
+                  }
+                }
+                return;
+              }
+              alert(msg);
+            }
+          }}
+        >
+          <Trash2 />
+          {proposal.status === 'draft' || proposal.status === 'voting'
+            ? (t('proposal.delete') || 'Διαγραφή')
+            : (t('proposal.deleteOrWithdraw') || 'Διαγραφή / Απόσυρση')}
+        </Button>
+      )}
+    </>
+  );
+
+  // Sticky columns stop under the top bar and above the console.
+  const stickyColumn = 'xl:sticky xl:top-[68px] xl:max-h-[calc(100dvh-68px-96px)] xl:overflow-y-auto';
+
   return (
     <AppShell
       breadcrumb={[
         { label: t('home.proposals'), href: '/proposals' },
-        { label: proposal.question.length > 60 ? proposal.question.slice(0, 60) + '…' : proposal.question },
+        { label: communityName, href: `/communities/${proposal.communityId}` },
       ]}
-      leftRail={<CommunityContextRail communityId={proposal.communityId} excludeProposalId={proposal.id} />}
+      workspace={{ title: proposal.question, code: `#${proposal.id}` }}
     >
-          {/* Proposal header — no card chrome, generous type */}
-          <header className="mb-6">
-            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
-              <h1 className="min-w-0 flex-1 break-words text-2xl font-semibold leading-snug text-ink sm:text-3xl">
-                {proposal.question}
-              </h1>
-              <div className="flex flex-wrap items-center gap-2">
-                <ShareButton
-                  url={`/proposals/${proposal.id}`}
-                  title={proposal.question}
-                  text={proposal.solution ?? undefined}
-                  iconOnly
-                />
-                {userIsAuthor && proposal.status === 'draft' && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setLocation(`/proposals/${proposal.id}/edit`)}
-                    data-testid="proposal-edit"
-                  >
-                    <Pencil className="w-4 h-4 mr-1" />
-                    {t('proposal.edit') || 'Edit'}
-                  </Button>
-                )}
-                {userIsAuthor && (!['voting', 'decided', 'archived'].includes(proposal.status)
-                  || (proposal.status === 'voting' && ballotCount === 0)) && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-red-600 hover:bg-red-50"
-                    data-testid="proposal-delete"
-                    onClick={async () => {
-                      const confirmKey = proposal.status === 'voting' ? 'proposal.deleteVoteConfirm' : 'proposal.deleteConfirm';
-                      if (!window.confirm(t(confirmKey) || 'Να διαγραφεί η πρόταση;')) return;
-                      try {
-                        await apiRequest('DELETE', `/api/proposals/${proposal.id}`);
-                        setLocation('/home');
-                      } catch (err: any) {
-                        // Others contributed — deletion refused; offer withdrawal
-                        // (archives the proposal, keeps everyone's work).
-                        const msg = err instanceof Error ? err.message : String(err);
-                        if (/409/.test(msg) || /συνεισφέρει|withdraw/i.test(msg)) {
-                          const offer = t('proposal.withdrawOffer')
-                            || 'Άλλα μέλη έχουν συνεισφέρει (τροπολογίες/συζήτηση/στήριξη), οπότε η πρόταση δεν διαγράφεται. Να αποσυρθεί; Θα αρχειοθετηθεί και οι συνεισφορές τους θα διατηρηθούν.';
-                          if (window.confirm(offer)) {
-                            try {
-                              await apiRequest('POST', `/api/proposals/${proposal.id}/withdraw`);
-                              window.location.reload();
-                            } catch (werr) {
-                              alert(werr instanceof Error ? werr.message : String(werr));
-                            }
-                          }
-                          return;
-                        }
-                        alert(msg);
-                      }
-                    }}
-                  >
-                    <Trash2 className="w-4 h-4 mr-1" />
-                    {proposal.status === 'draft' || proposal.status === 'voting'
-                      ? (t('proposal.delete') || 'Διαγραφή')
-                      : (t('proposal.deleteOrWithdraw') || 'Διαγραφή / Απόσυρση')}
-                  </Button>
-                )}
-              </div>
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <span>
-                {t('proposal.by')} <span className="font-medium text-ink">{proposal.authorName || proposal.authorUsername || t('proposal.userWithId', { id: proposal.authorId })}</span> · <time dateTime={proposal.createdAt}>{new Date(proposal.createdAt).toLocaleString(locale === 'el' ? 'el-GR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
+      <div className="flex min-h-[calc(100dvh-60px)] flex-col bg-paper">
+        <PathBar status={proposal.status} track={proposal.track} deadline={(proposal as any).phaseDeadline} />
+
+        <div
+          className={cn(
+            'grid flex-1 items-start gap-2 p-2 sm:gap-3 sm:p-3',
+            isVotingStage ? 'xl:grid-cols-[240px_minmax(0,1fr)_492px]' : 'xl:grid-cols-[240px_minmax(0,1fr)_420px]',
+          )}
+        >
+          {/* ── Δομή (v4 / Στήλη Χάρτη) ── */}
+          <Column
+            label={t('v4.column.map')}
+            className={cn('p-2.5', stickyColumn, column !== 'map' && 'max-xl:hidden')}
+            data-testid="column-map"
+          >
+            <div className="mb-2 flex items-center gap-1.5">
+              <MapIcon className="size-4 text-ink-soft" aria-hidden />
+              <h2 className="m-0 ag-title-card text-ink">{t('v4.column.map')}</h2>
+              <span className="ml-auto ag-label-meta text-ink-faint">
+                {articles.length > 0 ? t('v4.map.articles', { count: articles.length }) : ''}
               </span>
-              <Link href={`/communities/${proposal.communityId}`} className="font-medium text-kyanos hover:underline">{proposal.communityName || membership.community?.name || t('proposal.communityWithId', { id: proposal.communityId })}</Link>
+            </div>
+            <ul className="m-0 list-none space-y-px p-0">
+              {hasText && (
+                <MapRow selected={selectedPart === 'text'} onClick={() => openPart('text', { column: 'text', id: 'proposal-text' })}>
+                  {textLabel}
+                </MapRow>
+              )}
+              {articles.map((a) => (
+                <MapRow
+                  key={a.id}
+                  number={a.number}
+                  selected={selectedPart === `article-${a.id}`}
+                  onClick={() => {
+                    if (initialSolutionOpen === false) setInitialSolutionOpen(true);
+                    openPart(`article-${a.id}`, { column: 'text', id: `solution-${a.id}` });
+                  }}
+                >
+                  {a.text.replace(/^(Άρθρο|Article)\s+\d+\.?\s*/i, '') || a.text}
+                </MapRow>
+              ))}
+              {showsFinalText && (
+                <MapRow selected={selectedPart === 'final'} onClick={() => openPart('final', { column: 'text', id: 'merged-final-text-section' })}>
+                  {partLabels.final}
+                </MapRow>
+              )}
+              {showsFinalReview && (
+                <MapRow selected={selectedPart === 'review'} onClick={() => openPart('review', { column: 'text', id: 'proposal-final-review' })}>
+                  {partLabels.review}
+                </MapRow>
+              )}
+              {showsOptions && (
+                <MapRow selected={selectedPart === 'options'} onClick={() => openPart('options', { column: 'text', id: 'proposal-options' })}>
+                  {partLabels.options}
+                </MapRow>
+              )}
+            </ul>
+            <div className="mt-3 border-t border-line pt-2">
+              <ul className="m-0 list-none space-y-px p-0">
+                {isVotingStage && (
+                  <MapRow selected={selectedPart === 'ballot'} onClick={() => openPart('ballot', { column: 'details', id: 'proposal-ballot', zone: 'proposal' })}>
+                    {partLabels.ballot}
+                  </MapRow>
+                )}
+                {isTextCodrafting && (
+                  <MapRow selected={selectedPart === 'amendments'} onClick={() => openPart('amendments', { column: 'details', id: 'proposal-amendments', zone: 'proposal' })}>
+                    {partLabels.amendments}
+                  </MapRow>
+                )}
+                <MapRow selected={selectedPart === 'talk'} onClick={() => openPart('talk', { column: 'details', id: 'proposal-participation', zone: 'talk' })}>
+                  {partLabels.talk}
+                </MapRow>
+              </ul>
+            </div>
+          </Column>
+
+          {/* ── Κείμενο (v4 / Στήλη Κειμένου) ── */}
+          <Column
+            label={t('v4.column.text')}
+            className={cn('flex flex-col gap-1.5 px-3 pb-2.5 pt-3.5 sm:px-5', column !== 'text' && 'max-xl:hidden')}
+            data-testid="column-text"
+          >
+            <p className="m-0 ag-label-crumb text-ink-faint">
+              #{proposal.id} › {t(`proposal.kind_${kind}`)}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 ag-label-meta text-ink-soft">
+              <span>
+                {t('proposal.by')} <span className="text-ink">{proposal.authorName || proposal.authorUsername || t('proposal.userWithId', { id: proposal.authorId })}</span> · <time dateTime={proposal.createdAt}>{new Date(proposal.createdAt).toLocaleString(locale === 'el' ? 'el-GR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
+              </span>
+              <Link href={`/communities/${proposal.communityId}`} className="text-ink underline-offset-2 hover:underline">{communityName}</Link>
               <StatusBadge status={proposal.status} />
               <Badge variant="outline" data-testid="proposal-kind-badge">
                 {t(`proposal.kind_${kind}`)}
               </Badge>
               {proposal.category && <Badge variant="secondary">{proposal.category}</Badge>}
-            </div>
-          </header>
-
-      <NextActionPanel status={proposal.status} proposalId={proposal.id} userIsAuthor={userIsAuthor} communityId={proposal.communityId} canParticipate={canParticipate} kind={kind} onNavigate={navigateToAction} onSubmitDraft={handleSubmitDraft} submittingDraft={submittingDraft} draftSubmitError={draftSubmitError} />
-      {['author_review', 'community_signal'].includes(proposal.status) && (proposal as any).phaseDeadline && <div className="mb-6"><PhaseCountdown deadline={(proposal as any).phaseDeadline} /></div>}
-      {/* While the LLM is scoring (status='review'), tell the user what's
-          happening — the page polls every 3s and updates itself. */}
-      {proposal.status === 'review' && (
-        <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-center gap-3" data-testid="proposal-validation-banner">
-          <span className="text-lg leading-none">🤖</span>
-          <span>{t('proposal.validating')}</span>
-        </div>
-      )}
-
-      <details className="mb-6 rounded-2xl border border-line bg-surface p-4">
-        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-base font-medium text-ink">{t('proposal.processDetails')}<ChevronDown className="h-4 w-4 text-ink-faint" /></summary>
-        <div className="pt-4"><LifecycleStepper status={proposal.status} track={proposal.track} kind={kind} /></div>
-      </details>
-      {/* One readable flow on desktop, tablet and mobile. */}
-      <div className="space-y-6">
-        <div className="min-w-0">
-          {/* Unjudged amendments are silently dropped from the merge — the
-              one failure in this flow that a user cannot see coming. */}
-          {pendingAmendments > 0 && (
-            <div
-              className="mb-6 flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between"
-              data-testid="pending-amendments-banner"
-            >
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
-                <p className="text-sm text-amber-900">
-                  {t('proposal.pendingAmendmentsWarning', { count: pendingAmendments })}
-                </p>
-              </div>
-              <Button size="sm" className="shrink-0" asChild>
-                <a href={`/proposals/${proposal.id}/amendments/review`}>
-                  {t('proposal.pendingAmendmentsAction')}
-                </a>
-              </Button>
-            </div>
-          )}
-
-          {/* During an active vote, the distinct final text is primary. */}
-          <section className="mb-8">
-            {hasText && (
-            <Collapsible
-              open={initialSolutionExpanded}
-              onOpenChange={setInitialSolutionOpen}
-              className="border-y"
-              data-testid="initial-solution"
-            >
-              <CollapsibleTrigger
-                className="flex w-full items-center justify-between gap-4 py-3 text-left hover:text-foreground"
-                data-testid="initial-solution-toggle"
-              >
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">
-                    {hasDistinctFinalText
-                      ? t('proposal.initialSolution')
-                      : kind === 'decision' ? t('proposal.proposedSolution') : t(`proposal.form_text_${kind}`)}
-                  </span>
-                  {hasDistinctFinalText && (
-                    <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                      {t('proposal.initialSolutionContext')}
-                    </span>
-                  )}
-                </span>
-                <ChevronDown
-                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${initialSolutionExpanded ? 'rotate-180' : ''}`}
-                  aria-hidden="true"
+              <span className="ml-auto flex items-center gap-1">
+                <ShareButton
+                  url={`/proposals/${proposal.id}`}
+                  title={proposal.question}
+                  text={proposal.solution ?? undefined}
+                  iconOnly
+                  size="sm"
+                  variant="ghost"
                 />
-              </CollapsibleTrigger>
-              <CollapsibleContent data-testid="initial-solution-content">
-                <ReadableText text={proposal.solution} outline idPrefix="solution" className="pb-6 pt-2" />
-              </CollapsibleContent>
-            </Collapsible>
-            )}
-
-            {sortitionRevisions.length > 0 && (
-              <div className="mt-4 p-4 border rounded space-y-3">
-                <div>
-                  <h4 className="text-sm font-medium">{t('proposal.sortitionRevisions')}</h4>
-                  <p className="text-xs text-muted-foreground">{t('proposal.sortitionRevisionsHint')}</p>
-                </div>
-                {sortitionRevisions.map((r, i) => (
-                  <div key={r.id} className="text-sm border-l-2 border-purple-300 pl-3">
-                    <div className="text-xs text-muted-foreground">
-                      {t('proposal.sortitionRevisionLabel', { n: i + 1 })} · {r.authorName}
-                    </div>
-                    <ReadableText text={r.text} size="sm" idPrefix={`revision-${r.id}`} />
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Merged final text (voting/decided/…) — during final_review the
-                dedicated section below owns this display, so skip it here.
-                This is also what keeps the merged proposal.finalText visible
-                for option-ballot proposals once voting starts. */}
-            {proposal.status !== 'final_review' && proposal.status !== 'community_signal' && proposal.finalText && proposal.finalText.trim() !== proposal.solution.trim() && (
-              <div className="mt-6 space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-8" data-testid="merged-final-text">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-sm font-medium text-muted-foreground">{t('proposal.mergedFinalText') || 'Τελικό κείμενο (μετά τις τροπολογίες)'}</h4>
-                  {userIsAuthor && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={async () => {
-                        try {
-                          await apiRequest('POST', `/api/proposals/${proposal.id}/merge`);
-                          window.location.reload();
-                        } catch {}
-                      }}
-                    >
-                      {t('proposal.regenerateMerge') || 'Επανεκτέλεση συγχώνευσης'}
-                    </Button>
-                  )}
-                </div>
-                <ReadableText text={proposal.finalText} outline idPrefix="final" />
-              </div>
-            )}
-
-            <div className="mt-4">
-              <ProposalMediaPreview proposalId={proposal.id} />
+                {authorActions}
+              </span>
             </div>
-          </section>
 
-          {/* Final review — the AI-merged vote-ready text. Everyone sees the
-              text and the ballot alternatives; the author additionally gets
-              accept + AI-refine controls. */}
-          {(proposal.status === 'final_review' || (proposal.status === 'community_signal' && finalReviewText.trim() !== '')) && (
-            <section id="proposal-final-review" className="mb-8 scroll-mt-24" data-testid="final-review-section">
-              <h2 className="text-sm font-medium text-muted-foreground mb-2">
-                {t('proposal.final_review_title') || 'Τελικό κείμενο προς ψηφοφορία'}
-              </h2>
-              <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-8">
-                <p className="text-xs text-muted-foreground">
+            {/* The text, paragraph by paragraph (v4 / Παράγραφος). During an
+                active vote the distinct final text is primary, so the initial
+                one folds. */}
+            <section id="proposal-text" className="mt-2 scroll-mt-36">
+              {hasText && (
+                <Collapsible
+                  open={initialSolutionExpanded}
+                  onOpenChange={setInitialSolutionOpen}
+                  data-testid="initial-solution"
+                >
+                  <CollapsibleTrigger
+                    className="flex w-full items-center justify-between gap-4 rounded-sm py-1 text-left"
+                    data-testid="initial-solution-toggle"
+                  >
+                    <span className="min-w-0">
+                      <span className="block ag-title-section text-ink">{textLabel}</span>
+                      {hasDistinctFinalText && (
+                        <span className="mt-0.5 block ag-reading-help text-ink-soft">
+                          {t('proposal.initialSolutionContext')}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown
+                      className={`h-5 w-5 shrink-0 text-ink-soft transition-transform ${initialSolutionExpanded ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </CollapsibleTrigger>
+                  <CollapsibleContent data-testid="initial-solution-content">
+                    <ReadableText text={proposal.solution} outline idPrefix="solution" className="pb-4 pt-2" />
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
+
+              {sortitionRevisions.length > 0 && (
+                <div className="mt-4 space-y-3 rounded-sm border border-line p-3">
+                  <div>
+                    <h3 className="m-0 ag-title-card text-ink">{t('proposal.sortitionRevisions')}</h3>
+                    <p className="m-0 ag-reading-help text-ink-soft">{t('proposal.sortitionRevisionsHint')}</p>
+                  </div>
+                  {sortitionRevisions.map((r, i) => (
+                    <div key={r.id} className="border-l-[3px] border-ag-tag-governance-fg pl-3">
+                      <div className="ag-label-meta text-ink-soft">
+                        {t('proposal.sortitionRevisionLabel', { n: i + 1 })} · {r.authorName}
+                      </div>
+                      <ReadableText text={r.text} size="sm" idPrefix={`revision-${r.id}`} />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Merged final text (voting/decided/…) — during final_review the
+                  dedicated section below owns this display, so skip it here.
+                  This is also what keeps the merged proposal.finalText visible
+                  for option-ballot proposals once voting starts. */}
+              {showsFinalText && (
+                <div id="merged-final-text-section" className="mt-6 scroll-mt-36 space-y-2 border-t border-line pt-4" data-testid="merged-final-text">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="m-0 ag-title-section text-ink">{t('proposal.mergedFinalText') || 'Τελικό κείμενο (μετά τις τροπολογίες)'}</h2>
+                    {userIsAuthor && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          try {
+                            await apiRequest('POST', `/api/proposals/${proposal.id}/merge`);
+                            window.location.reload();
+                          } catch {}
+                        }}
+                      >
+                        {t('proposal.regenerateMerge') || 'Επανεκτέλεση συγχώνευσης'}
+                      </Button>
+                    )}
+                  </div>
+                  <ReadableText text={proposal.finalText!} outline idPrefix="final" />
+                </div>
+              )}
+
+              <div className="mt-4">
+                <ProposalMediaPreview proposalId={proposal.id} />
+              </div>
+            </section>
+
+            {/* Final review — the AI-merged vote-ready text. Everyone sees the
+                text and the ballot alternatives; the author additionally gets
+                accept + AI-refine controls. */}
+            {showsFinalReview && (
+              <section id="proposal-final-review" className="mt-6 scroll-mt-36 border-t border-line pt-4" data-testid="final-review-section">
+                <h2 className="m-0 mb-2 ag-title-section text-ink">
+                  {t('proposal.final_review_title') || 'Τελικό κείμενο προς ψηφοφορία'}
+                </h2>
+                <Notice tone="info" className="mb-3">
                   {t('proposal.final_review_note') || 'Το κείμενο συντέθηκε από το AI ενσωματώνοντας τις αποδεκτές και τις κοινοτικά προωθημένες τροπολογίες.'}
-                </p>
+                </Notice>
                 {finalReviewLoading ? (
-                  <p className="text-sm text-muted-foreground">{t('general.loading')}</p>
+                  <p className="ag-reading-help text-ink-soft">{t('general.loading')}</p>
                 ) : (
                   <div data-testid="final-review-text">
                     <ReadableText text={finalReviewText} outline idPrefix="final-review" />
                   </div>
                 )}
-              </div>
 
-              {finalReviewAlternatives.length > 0 && (
-                <div className="mt-4 space-y-2" data-testid="final-review-alternatives">
-                  <h3 className="text-sm font-medium">
-                    {t('proposal.final_review_alternatives_title') || 'Εναλλακτικές στην ψηφοφορία'}
-                  </h3>
-                  {finalReviewAlternatives.map((alt, i) => (
-                    <Collapsible key={alt.id} className="border rounded">
-                      <CollapsibleTrigger className="flex w-full items-center justify-between px-3 py-2 text-sm font-medium hover:bg-muted/50">
-                        <span>{(t('proposal.final_review_alternative_label') || 'Εναλλακτική') + ` ${i + 1}`}</span>
-                        <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
-                      </CollapsibleTrigger>
-                      <CollapsibleContent className="px-3 pb-3">
-                        <ReadableText text={alt.text} size="sm" idPrefix={`alternative-${alt.id}`} />
-                      </CollapsibleContent>
-                    </Collapsible>
-                  ))}
-                  <div className="border rounded px-3 py-2 text-sm text-muted-foreground">
-                    {t('proposal.final_review_status_quo') || 'Καμία αλλαγή'}
-                  </div>
-                </div>
-              )}
-
-              {userIsAuthor && (
-                <div className="mt-4 p-4 border rounded space-y-3" data-testid="final-review-author-actions">
-                  {proposal.status === 'community_signal' && finalReview?.authorAcceptedFinalAt ? (
-                    <Badge variant="secondary" data-testid="final-review-accepted-badge">
-                      {t('proposal.final_review_accepted_badge') || 'Αποδεχθήκατε το τρέχον κείμενο — η ψηφοφορία ανοίγει στη λήξη της συνδιαμόρφωσης'}
-                    </Badge>
-                  ) : (
-                    <Button
-                      className="w-full sm:w-auto"
-                      disabled={acceptingFinal || refining || finalReviewLoading}
-                      onClick={handleAcceptFinalReview}
-                      data-testid="final-review-accept"
-                    >
-                      {acceptingFinal && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                      {proposal.status === 'community_signal'
-                        ? (t('proposal.final_review_accept_live') || 'Αποδοχή τελικού κειμένου')
-                        : (t('proposal.final_review_accept') || 'Αποδοχή & έναρξη ψηφοφορίας')}
-                    </Button>
-                  )}
-                  <div className="space-y-2">
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <Input
-                        value={refineInstruction}
-                        onChange={(e) => setRefineInstruction(e.target.value)}
-                        placeholder={t('proposal.final_review_refine_placeholder') || 'π.χ. Κάνε τη διατύπωση της παραγράφου 2 πιο συγκεκριμένη'}
-                        maxLength={500}
-                        disabled={refining}
-                        data-testid="final-review-refine-input"
-                      />
-                      <Button
-                        variant="outline"
-                        className="shrink-0"
-                        disabled={refining || acceptingFinal || refineInstruction.trim().length < 3}
-                        onClick={handleRefineFinalReview}
-                        data-testid="final-review-refine"
-                      >
-                        {refining && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                        {t('proposal.final_review_refine_button') || 'Βελτίωση με AI'}
-                      </Button>
+                {finalReviewAlternatives.length > 0 && (
+                  <div className="mt-4 space-y-2" data-testid="final-review-alternatives">
+                    <h3 className="m-0 ag-title-card text-ink">
+                      {t('proposal.final_review_alternatives_title') || 'Εναλλακτικές στην ψηφοφορία'}
+                    </h3>
+                    {finalReviewAlternatives.map((alt, i) => (
+                      <Collapsible key={alt.id} className="rounded-sm border border-line bg-surface">
+                        <CollapsibleTrigger className="flex w-full items-center justify-between px-3 py-2 text-left ag-title-author text-ink hover:bg-paper">
+                          <span>{(t('proposal.final_review_alternative_label') || 'Εναλλακτική') + ` ${i + 1}`}</span>
+                          <ChevronDown className="h-4 w-4 shrink-0 text-ink-soft" />
+                        </CollapsibleTrigger>
+                        <CollapsibleContent className="px-3 pb-3">
+                          <ReadableText text={alt.text} size="sm" idPrefix={`alternative-${alt.id}`} />
+                        </CollapsibleContent>
+                      </Collapsible>
+                    ))}
+                    <div className="rounded-sm border border-line px-3 py-2 ag-reading-help text-ink-soft">
+                      {t('proposal.final_review_status_quo') || 'Καμία αλλαγή'}
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {t('proposal.final_review_ai_only_caption') || 'Το τελικό κείμενο τροποποιείται μόνο μέσω AI — οι ενσωματωμένες τροπολογίες προστατεύονται.'}
-                    </p>
                   </div>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* An election or a poll building its list: the list is the page */}
-          {collectsOptions && proposal.status === 'community_signal' && <section id="proposal-options" className="scroll-mt-24"><OptionCollectionPanel proposalId={proposal.id} kind={kind as 'election' | 'poll'} allowParticipation={canParticipate} /></section>}
-
-          {/* Direct vote: the ballot is the main event, right under the text */}
-          {['voting', 'decided', 'archived'].includes(proposal.status) && (
-            <section id="proposal-ballot" className="mb-8 scroll-mt-24" data-testid="direct-vote-panel">
-              <VotePanel
-                proposalId={proposal.id}
-                proposalStatus={proposal.status}
-                proposalAuthorId={proposal.authorId}
-                votingMode={proposal.votingMode}
-                phaseDeadline={(proposal as any).phaseDeadline}
-                articleBallot={(proposal as any).articleBallot}
-                communityId={proposal.communityId}
-                canParticipate={canParticipate}
-                joinAction={<CommunityJoinAction communityId={proposal.communityId} />}
-                onVoteResultsChange={handleVoteResults}
-                onProposalAdvanced={handleProposalAdvanced}
-              />
-              {voteError && (
-                <div className="mt-2 text-red-600 text-sm text-center">{voteError}</div>
-              )}
-            </section>
-          )}
-
-          {/* Participation — the people's surface, always visible */}
-          <section id="proposal-participation" className="scroll-mt-24">
-            {!canParticipate && <div className="mb-4 rounded-xl border border-line bg-surface p-4"><p className="mb-3 text-sm text-ink-soft">{t('proposal.joinToParticipate')}</p><CommunityJoinAction communityId={proposal.communityId} /></div>}
-            <Tabs value={participationTab} onValueChange={changeParticipationTab}>
-              <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
-                <TabsTrigger value="debate" className="min-h-11 gap-2 rounded-lg px-4 text-sm">
-                  <MessageSquare className="w-4 h-4 sm:mr-1" />
-                  <span className="text-sm">{t('workspace.tabs.debate')}</span>
-                </TabsTrigger>
-                {isTextCodrafting && (
-                  <TabsTrigger value="amendments" className="min-h-11 gap-2 rounded-lg px-4 text-sm">
-                    <FileText className="w-4 h-4 sm:mr-1" />
-                    <span className="text-sm">{t('workspace.tabs.amendments')}</span>
-                  </TabsTrigger>
                 )}
-                <TabsTrigger value="media" className="min-h-11 gap-2 rounded-lg px-4 text-sm">
-                  <Mic className="w-4 h-4 sm:mr-1" />
-                  <span className="text-sm">{t('media.tabLabel')}</span>
-                </TabsTrigger>
-              </TabsList>
 
-              <TabsContent value="debate">
-                <DebatePanel proposalId={proposal.id} proposalStatus={proposal.status} allowParticipation={canParticipate} />
-              </TabsContent>
-
-              {isTextCodrafting && (
-                <TabsContent value="amendments">
-                  <AmendmentsPanel
-                    proposalId={proposal.id}
-                    proposalStatus={proposal.status}
-                    userIsAuthor={userIsAuthor}
-                    allowParticipation={canParticipate}
-                    articles={articleSectionsFor(kind, proposal.solution ?? '')}
-                  />
-                </TabsContent>
-              )}
-
-              <TabsContent value="media">
-                <MediaStudioPanel proposalId={proposal.id} userIsAuthor={userIsAuthor} communityId={proposal.communityId} canParticipate={canParticipate} />
-              </TabsContent>
-            </Tabs>
-          </section>
-        </div>
-
-        <aside className="space-y-4">
-          <div className="space-y-4">
-            {/* Sortition is dormant: the panel appears only while a jury is
-                actually convened (manual dispute path), never as a "skipped"
-                explainer on ordinary proposals. */}
-            {isTextCodrafting && proposal.status === 'sortition_synthesis' && (
-              <SortitionPanel
-                proposalId={proposal.id}
-                proposalStatus={proposal.status}
-              />
+                {userIsAuthor && (
+                  <div className="mt-4 space-y-3 rounded-sm border border-line p-3" data-testid="final-review-author-actions">
+                    {proposal.status === 'community_signal' && finalReview?.authorAcceptedFinalAt ? (
+                      <Badge variant="secondary" data-testid="final-review-accepted-badge">
+                        {t('proposal.final_review_accepted_badge') || 'Αποδεχθήκατε το τρέχον κείμενο — η ψηφοφορία ανοίγει στη λήξη της συνδιαμόρφωσης'}
+                      </Badge>
+                    ) : (
+                      <Button
+                        className="w-full sm:w-auto"
+                        disabled={acceptingFinal || refining || finalReviewLoading}
+                        onClick={handleAcceptFinalReview}
+                        data-testid="final-review-accept"
+                      >
+                        {acceptingFinal && <Loader2 className="animate-spin" />}
+                        {proposal.status === 'community_signal'
+                          ? (t('proposal.final_review_accept_live') || 'Αποδοχή τελικού κειμένου')
+                          : (t('proposal.final_review_accept') || 'Αποδοχή & έναρξη ψηφοφορίας')}
+                      </Button>
+                    )}
+                    <div className="space-y-2">
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <Input
+                          value={refineInstruction}
+                          onChange={(e) => setRefineInstruction(e.target.value)}
+                          placeholder={t('proposal.final_review_refine_placeholder') || 'π.χ. Κάνε τη διατύπωση της παραγράφου 2 πιο συγκεκριμένη'}
+                          maxLength={500}
+                          disabled={refining}
+                          data-testid="final-review-refine-input"
+                        />
+                        <Button
+                          variant="outline"
+                          className="shrink-0"
+                          disabled={refining || acceptingFinal || refineInstruction.trim().length < 3}
+                          onClick={handleRefineFinalReview}
+                          data-testid="final-review-refine"
+                        >
+                          {refining ? <Loader2 className="animate-spin" /> : <Sparkles className="text-ag-ai-foreground" />}
+                          {t('proposal.final_review_refine_button') || 'Βελτίωση με AI'}
+                        </Button>
+                      </div>
+                      <p className="m-0 ag-label-meta text-ink-faint">
+                        {t('proposal.final_review_ai_only_caption') || 'Το τελικό κείμενο τροποποιείται μόνο μέσω AI — οι ενσωματωμένες τροπολογίες προστατεύονται.'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </section>
             )}
 
-            {isTextCodrafting && <details className="rounded-2xl border border-line bg-surface p-4"><summary className="min-h-11 cursor-pointer text-base font-medium text-ink">{t('proposal.validationDetails')}</summary><div className="pt-4">{(() => {
-              const numericScore = proposal.llmScore != null ? Number(proposal.llmScore) : null;
-              const score = Number.isFinite(numericScore) ? (numericScore as number) : null;
-              if (score === null) {
-                return userIsAuthor ? (
-                  <div className="p-4 border rounded-lg">
-                    <h4 className="text-sm font-medium mb-2">{t('proposal.llmValidation')}</h4>
-                    <p className="text-sm text-muted-foreground mb-3">{t('proposal.llmNotYetValidated')}</p>
-                    <Button size="sm" onClick={handleRevalidate} disabled={revalidating} data-testid="proposal-revalidate-empty">
-                      {revalidating ? t('proposal.revalidating') : t('proposal.requestRevalidation')}
-                    </Button>
-                    {revalidateError && (
-                      <p className="text-xs text-red-600 mt-2">{revalidateError}</p>
-                    )}
-                  </div>
-                ) : null;
-              }
-              return (
-                <div data-testid="proposal-llm-validation">
-                  <AIValidationBadge
-                    score={score}
-                    feedback={proposal.llmFeedback || undefined}
-                    onDisagree={userIsAuthor ? handleRevalidate : undefined}
-                  />
-                  {revalidateError && (
-                    <p className="text-xs text-red-600 mt-2">{revalidateError}</p>
-                  )}
+            {/* An election or a poll building its list: the list is the page */}
+            {showsOptions && <section id="proposal-options" className="mt-6 scroll-mt-36 border-t border-line pt-4"><OptionCollectionPanel proposalId={proposal.id} kind={kind as 'election' | 'poll'} allowParticipation={canParticipate} /></section>}
+          </Column>
+
+          {/* ── Λεπτομέρειες (v4 / Στήλη Λεπτομερειών) ── */}
+          <Column
+            label={t('v4.column.details')}
+            className={cn('p-2.5', stickyColumn, column !== 'details' && 'max-xl:hidden')}
+            data-testid="column-details"
+          >
+            <div role="tablist" aria-label={t('v4.column.details')} className="flex items-end gap-1 border-b border-line">
+              <ZoneTab zone="proposal" selected={zone === 'proposal'} onSelect={() => setZone('proposal')} id="zone-tab-proposal" controls="zone-panel" />
+              <ZoneTab zone="talk" selected={zone === 'talk'} onSelect={() => setZone('talk')} id="zone-tab-talk" controls="zone-panel" />
+            </div>
+
+            <div
+              id="zone-panel"
+              role="tabpanel"
+              aria-labelledby={zone === 'proposal' ? 'zone-tab-proposal' : 'zone-tab-talk'}
+              className="space-y-2.5 pt-2.5"
+            >
+              {!hintsSeen[zone] && (
+                <div className={cn('flex items-center gap-2 rounded-sm py-2 pl-2.5 pr-2', zone === 'proposal' ? 'bg-ag-zone-proposal-background' : 'bg-ag-zone-talk-background')}>
+                  <p className="m-0 flex-1 ag-reading-help text-ink">{t(zone === 'proposal' ? 'v4.zone.proposalNotice' : 'v4.zone.talkNotice')}</p>
+                  <Button size="sm" variant="ghost" onClick={() => dismissHint(zone)}>
+                    <Check />
+                    {t('v4.gotIt')}
+                  </Button>
                 </div>
-              );
-            })()}</div></details>}
-          </div>
-        </aside>
+              )}
+
+              {zone === 'proposal' ? (
+                <>
+                  <NextActionPanel status={proposal.status} proposalId={proposal.id} userIsAuthor={userIsAuthor} communityId={proposal.communityId} canParticipate={canParticipate} kind={kind} onNavigate={navigateToAction} onSubmitDraft={handleSubmitDraft} submittingDraft={submittingDraft} draftSubmitError={draftSubmitError} />
+                  {/* While the LLM is scoring (status='review'), tell the user what's
+                      happening — the page polls every 3s and updates itself. */}
+                  {proposal.status === 'review' && (
+                    <div className="flex items-center gap-2.5 rounded-lg bg-ag-ai-background py-3 pl-3 pr-3.5 ag-reading-notice text-ink" data-testid="proposal-validation-banner">
+                      <Sparkles className="size-5 shrink-0 text-ag-ai-foreground" aria-hidden />
+                      <span>{t('proposal.validating')}</span>
+                    </div>
+                  )}
+                  {/* Unjudged amendments are silently dropped from the merge — the
+                      one failure in this flow that a user cannot see coming. */}
+                  {pendingAmendments > 0 && (
+                    <Notice
+                      tone="pending"
+                      data-testid="pending-amendments-banner"
+                      action={
+                        <Button size="sm" asChild>
+                          <a href={`/proposals/${proposal.id}/amendments/review`}>
+                            {t('proposal.pendingAmendmentsAction')}
+                          </a>
+                        </Button>
+                      }
+                    >
+                      {t('proposal.pendingAmendmentsWarning', { count: pendingAmendments })}
+                    </Notice>
+                  )}
+
+                  {/* The ballot (v4 / Πάνελ ψηφοδελτίου sits in this column). */}
+                  {isVotingStage && (
+                    <section id="proposal-ballot" className="scroll-mt-36" data-testid="direct-vote-panel">
+                      <VotePanel
+                        proposalId={proposal.id}
+                        proposalStatus={proposal.status}
+                        proposalAuthorId={proposal.authorId}
+                        votingMode={proposal.votingMode}
+                        phaseDeadline={(proposal as any).phaseDeadline}
+                        articleBallot={(proposal as any).articleBallot}
+                        communityId={proposal.communityId}
+                        canParticipate={canParticipate}
+                        joinAction={<CommunityJoinAction communityId={proposal.communityId} />}
+                        onVoteResultsChange={handleVoteResults}
+                        onProposalAdvanced={handleProposalAdvanced}
+                      />
+                      {voteError && (
+                        <div className="mt-2 text-center ag-reading-help text-kata">{voteError}</div>
+                      )}
+                    </section>
+                  )}
+
+                  {!canParticipate && <div className="rounded-sm border border-line bg-surface p-3"><p className="mb-2 ag-reading-help text-ink-soft">{t('proposal.joinToParticipate')}</p><CommunityJoinAction communityId={proposal.communityId} /></div>}
+
+                  {isTextCodrafting && (
+                    <section id="proposal-amendments" className="scroll-mt-36">
+                      <AmendmentsPanel
+                        proposalId={proposal.id}
+                        proposalStatus={proposal.status}
+                        userIsAuthor={userIsAuthor}
+                        allowParticipation={canParticipate}
+                        articles={articleSectionsFor(kind, proposal.solution ?? '')}
+                      />
+                    </section>
+                  )}
+
+                  {/* Sortition is dormant: the panel appears only while a jury is
+                      actually convened (manual dispute path), never as a "skipped"
+                      explainer on ordinary proposals. */}
+                  {isTextCodrafting && proposal.status === 'sortition_synthesis' && (
+                    <SortitionPanel
+                      proposalId={proposal.id}
+                      proposalStatus={proposal.status}
+                    />
+                  )}
+
+                  {isTextCodrafting && <details className="rounded-sm border border-line bg-surface px-3 py-1"><summary className="flex min-h-9 cursor-pointer items-center gap-2 ag-title-author text-ink"><Sparkles className="size-4 text-ag-ai-foreground" aria-hidden />{t('proposal.validationDetails')}</summary><div className="pb-2 pt-2">{(() => {
+                    const numericScore = proposal.llmScore != null ? Number(proposal.llmScore) : null;
+                    const score = Number.isFinite(numericScore) ? (numericScore as number) : null;
+                    if (score === null) {
+                      return userIsAuthor ? (
+                        <div className="rounded-sm border border-line p-3">
+                          <h4 className="mb-1 ag-title-card text-ink">{t('proposal.llmValidation')}</h4>
+                          <p className="mb-3 ag-reading-help text-ink-soft">{t('proposal.llmNotYetValidated')}</p>
+                          <Button size="sm" onClick={handleRevalidate} disabled={revalidating} data-testid="proposal-revalidate-empty">
+                            {revalidating ? t('proposal.revalidating') : t('proposal.requestRevalidation')}
+                          </Button>
+                          {revalidateError && (
+                            <p className="mt-2 ag-label-meta text-kata">{revalidateError}</p>
+                          )}
+                        </div>
+                      ) : null;
+                    }
+                    return (
+                      <div data-testid="proposal-llm-validation">
+                        <AIValidationBadge
+                          score={score}
+                          feedback={proposal.llmFeedback || undefined}
+                          onDisagree={userIsAuthor ? handleRevalidate : undefined}
+                        />
+                        {revalidateError && (
+                          <p className="mt-2 ag-label-meta text-kata">{revalidateError}</p>
+                        )}
+                      </div>
+                    );
+                  })()}</div></details>}
+                </>
+              ) : (
+                /* Participation — what we say to each other */
+                <section id="proposal-participation" className="scroll-mt-36">
+                  {!canParticipate && <div className="mb-2.5 rounded-sm border border-line bg-surface p-3"><p className="mb-2 ag-reading-help text-ink-soft">{t('proposal.joinToParticipate')}</p><CommunityJoinAction communityId={proposal.communityId} /></div>}
+                  <Tabs value={participationTab === 'media' ? 'media' : 'debate'} onValueChange={changeParticipationTab}>
+                    <TabsList>
+                      <TabsTrigger value="debate">
+                        <MessageSquare aria-hidden="true" />
+                        {t('workspace.tabs.debate')}
+                      </TabsTrigger>
+                      <TabsTrigger value="media">
+                        <Mic aria-hidden="true" />
+                        {t('media.tabLabel')}
+                      </TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="debate">
+                      <DebatePanel proposalId={proposal.id} proposalStatus={proposal.status} allowParticipation={canParticipate} />
+                    </TabsContent>
+                    <TabsContent value="media">
+                      <MediaStudioPanel proposalId={proposal.id} userIsAuthor={userIsAuthor} communityId={proposal.communityId} canParticipate={canParticipate} />
+                    </TabsContent>
+                  </Tabs>
+                </section>
+              )}
+            </div>
+          </Column>
+        </div>
+
+        {/* ── Κονσόλα (v4 / Γραμμή Κονσόλας): the actions, by zone ── */}
+        <div className="sticky bottom-0 z-20">
+          <ConsoleBar
+            target={
+              <>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-line bg-surface px-2 py-1 ag-label-meta text-ink">
+                  <Pilcrow className="size-3.5" aria-hidden />
+                  <span className="ag-number-code">#{proposal.id}</span>
+                </span>
+                <span className="min-w-0 truncate ag-label-meta text-ink-soft">{targetLabel}</span>
+              </>
+            }
+          >
+            <ConsoleGroup zone="talk" title={t('v4.zone.talk')} hint={t('v4.zone.talkHint')} className="flex-1 lg:flex-none">
+              <Button variant="outline" onClick={() => { changeParticipationTab('debate'); scrollTo('proposal-participation'); }} data-testid="console-comment">
+                <MessageSquare />
+                <span className="max-sm:hidden">{t('v4.console.writeComment')}</span>
+                <span className="sm:hidden">{t('v4.console.comment')}</span>
+              </Button>
+              <Button variant="outline" size="icon" aria-label={t('media.tabLabel')} title={t('media.tabLabel')} onClick={() => { changeParticipationTab('media'); scrollTo('proposal-participation'); }}>
+                <Mic />
+              </Button>
+            </ConsoleGroup>
+            {isTextCodrafting && ['draft', 'author_review', 'community_signal'].includes(proposal.status) && (
+              <ConsoleGroup zone="proposal" title={t('v4.zone.proposal')} hint={t('v4.zone.proposalHint')} className="flex-1 lg:flex-none">
+                <Button variant="outline" onClick={() => navigateToAction('amendments')} data-testid="console-propose-change">
+                  <PencilLine />
+                  <span className="max-sm:hidden">{t('v4.console.proposeChange')}</span>
+                  <span className="sm:hidden">{t('v4.console.proposeChangeShort')}</span>
+                </Button>
+              </ConsoleGroup>
+            )}
+            {isVotingStage && (
+              <ConsoleGroup zone="vote" title={t('v4.console.vote')}>
+                <Button variant="vote" onClick={() => navigateToAction('vote')} data-testid="console-vote">
+                  {proposal.status === 'voting' ? <SquareCheck /> : <BarChart3 />}
+                  {proposal.status === 'voting' ? t('v4.console.goVote') : t('v4.console.seeResults')}
+                </Button>
+              </ConsoleGroup>
+            )}
+            <ConsoleGroup zone="me" title={t('v4.console.forMe')} className="max-sm:hidden">
+              <ShareButton
+                url={`/proposals/${proposal.id}`}
+                title={proposal.question}
+                text={proposal.solution ?? undefined}
+                iconOnly
+              />
+            </ConsoleGroup>
+          </ConsoleBar>
+          <ColumnSwitch value={column} onChange={setColumn} />
+        </div>
+
+        {/* ── Μπάρα κατάστασης ── */}
+        <StatusBar
+          end={
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/walkthrough">
+                <FileText />
+                {t('nav.help')}
+              </Link>
+            </Button>
+          }
+        >
+          <StatusBadge status={proposal.status} />
+          <span className="ag-number-code text-ink-soft">#{proposal.id}</span>
+          <span className="max-sm:hidden">{t('v4.status.updated', { date: new Date((proposal as any).updatedAt ?? proposal.createdAt).toLocaleDateString(locale === 'el' ? 'el-GR' : 'en-GB') })}</span>
+        </StatusBar>
       </div>
     </AppShell>
   );

@@ -60,13 +60,17 @@ export default function BottomNav({ user }: BottomNavProps) {
       // Creating is «Νέο», not browsing the votes.
       && !(path === '/proposals' && location.startsWith('/proposals/new')));
 
+  // The deliberation page brings its own bottom bars (console and column
+  // switch), so the navigation steps aside there.
+  if (/^\/proposals\/\d+$/.test(location)) return null;
+
   return (
     <nav
-      className="platform-bottom-navigation fixed bottom-0 left-0 right-0 z-40 border-t border-line bg-surface/95 backdrop-blur safe-area-inset-bottom"
+      className="platform-bottom-navigation fixed bottom-0 left-0 right-0 z-40 border-t border-line bg-surface safe-area-inset-bottom"
       data-testid="bottom-navigation"
       aria-label={t('shell.primaryNavigation')}
     >
-      <div className="flex justify-around items-center h-16 px-2">
+      <div className="flex h-16 items-center justify-around gap-1 px-2">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = isActive(item.path);
@@ -82,10 +86,10 @@ export default function BottomNav({ user }: BottomNavProps) {
                 aria-label={t('nav.newProposal')}
                 aria-current={active ? 'page' : undefined}
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-kyanos text-accent-foreground">
+                <span className="flex h-9 w-9 items-center justify-center rounded-sm bg-strong text-strong-fg">
                   <Icon className="h-5 w-5" />
                 </span>
-                <span className={cn("mt-0.5 text-xs font-medium", active ? "text-kyanos" : "text-ink-faint")}>
+                <span className={cn("mt-0.5 ag-label-chip", active ? "text-ink" : "text-ink-soft")}>
                   {item.label}
                 </span>
               </Link>
@@ -96,22 +100,14 @@ export default function BottomNav({ user }: BottomNavProps) {
               key={item.path}
               href={item.path}
               className={cn(
-                "relative flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center tap-highlight-none transition-smooth",
-                active ? "text-kyanos" : "text-ink-faint"
+                "relative flex min-h-[52px] min-w-[44px] flex-1 flex-col items-center justify-center rounded-sm tap-highlight-none transition-colors",
+                active ? "bg-kyanos-wash text-ink" : "text-ink-soft"
               )}
               data-testid={item.testId}
               aria-current={active ? 'page' : undefined}
             >
-              <Icon
-                className={cn(
-                  "mb-1 h-6 w-6 transition-smooth",
-                  active && "text-kyanos"
-                )}
-              />
-              <span className="text-xs font-medium">{item.label}</span>
-              {active && (
-                <span className="absolute top-0 h-1 w-12 rounded-b-full bg-kyanos transition-smooth" />
-              )}
+              <Icon className="mb-0.5 h-5 w-5" aria-hidden="true" />
+              <span className="ag-label-chip">{item.label}</span>
             </Link>
           );
         })}

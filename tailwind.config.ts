@@ -1,5 +1,14 @@
 import type { Config } from "tailwindcss";
 
+import { AGORA_COLOR_TOKENS } from "./client/src/styles/agora-colors";
+
+/**
+ * Agora Design System colours as ag-* utilities: `bg-ag-surface-raised`,
+ * `text-ag-kind-improvement-foreground`, `border-ag-zone-talk-border`. The
+ * value is the CSS variable, so light and dark follow the .dark class.
+ */
+const agoraColors = Object.fromEntries(AGORA_COLOR_TOKENS.map((name) => [name, `var(--ag-${name})`]));
+
 export default {
   darkMode: ["class"],
   content: ["./client/index.html", "./client/src/**/*.{js,jsx,ts,tsx}"],
@@ -12,6 +21,16 @@ export default {
         serif: ["var(--font-display)"],
         display: ["var(--font-display)"],
         mono: ["var(--font-data)"],
+        /* Agora's one family in four widths, whatever the theme:
+           reading, titles and buttons, labels and chips, numbers and codes. */
+        body: ["var(--ag-font-body)"],
+        semi: ["var(--ag-font-semi)"],
+        cond: ["var(--ag-font-cond)"],
+        xcond: ["var(--ag-font-xcond)"],
+        /* The same four roles, following the theme (Agora: the Sofia widths). */
+        title: ["var(--font-heading)"],
+        label: ["var(--font-label)"],
+        number: ["var(--font-number)"],
       },
       // Every radius in the app derives from the one token, so the whole
       // interface rounds or squares together and nothing is left behind at an
@@ -23,8 +42,20 @@ export default {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
         DEFAULT: "calc(var(--radius) - 4px)",
+        // Agora's fixed steps, for pieces drawn to the Figma scale:
+        // rounded-ag-2 … rounded-ag-16, rounded-ag-full.
+        "ag-2": "var(--ag-radius-2)",
+        "ag-4": "var(--ag-radius-4)",
+        "ag-6": "var(--ag-radius-6)",
+        "ag-8": "var(--ag-radius-8)",
+        "ag-12": "var(--ag-radius-12)",
+        "ag-16": "var(--ag-radius-16)",
+        "ag-full": "var(--ag-radius-full)",
       },
       colors: {
+        ag: agoraColors,
+        /* The strong action: the theme accent, or surface/inverse in Agora. */
+        strong: { DEFAULT: "var(--action-strong)", fg: "var(--on-action-strong)" },
         /* ── Mazi named palette (design-system tokens) ── */
         paper: "var(--paper)",
         surface: "var(--surface)",

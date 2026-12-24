@@ -4,6 +4,7 @@
 import { TranslationDictionary } from '../lib/i18n-types';
 
 import { redesignShellEl } from './redesign-shell';
+import { agoraV4El } from './agora-v4';
 
 import { redesignCommunityEl } from './redesign-community';
 
@@ -1916,6 +1917,13 @@ const el: TranslationDictionary = {
 
   // Επιλογέας χρωματικού θέματος (header)
   'theme.label': 'Χρωματικό θέμα',
+  'theme.agora': 'Agora',
+  'theme.agora.mood': 'Προεπιλογή',
+  'theme.agora.about': 'Καθαροί γκρι τόνοι, Sofia Sans και ένα χρώμα για κάθε νόημα· φωτεινό ή σκούρο.',
+  'theme.scheme': 'Φωτισμός',
+  'theme.scheme.light': 'Φωτεινό',
+  'theme.scheme.dark': 'Σκούρο',
+  'theme.scheme.system': 'Όπως η συσκευή',
   'theme.navy': 'Μπλε',
   'theme.teal': 'Πετρόλ',
   'theme.burgundy': 'Μπορντό',
@@ -1944,7 +1952,7 @@ const el: TranslationDictionary = {
 
   // Σελίδα γκαλερί θεμάτων (/appearance)
   'themes.title': 'Εμφάνιση',
-  'themes.intro': 'Τέσσερις παλέτες, μία για κάθε χρώμα του σήματος MAZI. Το θέμα αλλάζει το μελάνι σε όλη την πλατφόρμα· τα χρώματα ψήφου μένουν ίδια σε κάθε θέμα, ώστε η κάλπη να διαβάζεται πάντα το ίδιο.',
+  'themes.intro': 'Το Agora είναι η προεπιλογή, φωτεινό ή σκούρο· δίπλα του οκτώ ακόμη παλέτες. Το θέμα αλλάζει το μελάνι σε όλη την πλατφόρμα· το «υπέρ» μένει πράσινο και το «κατά» κόκκινο σε κάθε θέμα, ώστε η κάλπη να διαβάζεται πάντα το ίδιο.',
   'themes.hoverHint': 'Πέρασε τον δείκτη πάνω από μια κάρτα για να δεις το θέμα σε αυτή τη σελίδα.',
   'themes.current': 'Τρέχον θέμα',
   'themes.apply': 'Χρήση αυτού του θέματος',
@@ -2386,6 +2394,7 @@ const el: TranslationDictionary = {
   ...(redesignFeedEl as TranslationDictionary),
   ...(redesignMediaEl as TranslationDictionary),
   ...(redesignPersonalEl as TranslationDictionary),
+  ...(agoraV4El as TranslationDictionary),
 };
 
 export default el;
