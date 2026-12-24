@@ -73,6 +73,12 @@ Copy `.env.example` to `.env`. Key variables:
 | `EG_GUARDIANS` / `EG_THRESHOLD` | no | ElectionGuard trustee quorum (dev: 1-of-1) |
 | `LLM_API_KEY` / `LLM_API_URL` | no | proposal quality validation |
 
+## Updating an installed site
+
+`scripts/update-site.sh` backs the database up, takes the newest `main`, builds
+it while the old version keeps running, applies the migrations, tries the ballot
+box and only then switches over. Its first lines say how the folder must look.
+
 ## 5. Start the services
 
 Start PostgreSQL, then the app (or `docker compose up` for both).
