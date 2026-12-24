@@ -5,6 +5,7 @@
  * For production, replace with Redis-backed limiter (express-rate-limit).
  */
 
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 
 interface RateLimitEntry {
@@ -72,10 +73,39 @@ export function rateLimit({
 // for normal browser use: a single SPA load can fire 10–20 /api/* calls.
 const isDev = process.env.NODE_ENV !== 'production';
 
-export const apiLimit = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  maxRequests: isDev ? 10000 : 600,
-});
+/**
+ * Whose requests are counted together: a signed-in member's own, by their
+ * session. An assembly is a hundred members behind one address; counted by
+ * address, the first few would use up everyone's share. The session id only
+ * counts when its signature is ours, so made-up cookies stay with the address.
+ */
+export function requesterKey(req: Request): string {
+  const address = `ip:${req.ip || 'unknown'}`;
+  const secret = process.env.SESSION_SECRET;
+  const raw = /(?:^|;\s*)connect\.sid=([^;]+)/.exec(req.headers.cookie ?? '')?.[1];
+  if (!raw || !secret) return address;
+  let value: string;
+  try { value = decodeURIComponent(raw); } catch { return address; }
+  const dot = value.lastIndexOf('.');
+  if (!value.startsWith('s:') || dot < 3) return address;
+  const sid = value.slice(2, dot);
+  const given = Buffer.from(value.slice(dot + 1));
+  const ours = Buffer.from(createHmac('sha256', secret).update(sid).digest('base64').replace(/=+$/, ''));
+  return given.length === ours.length && timingSafeEqual(given, ours) ? `sid:${sid}` : address;
+}
+
+const memberLimit = rateLimit({ windowMs: 15 * 60 * 1000, maxRequests: isDev ? 10000 : 1200, keyGenerator: requesterKey });
+// Not signed in: an address may be a whole hall, so it gets a hall's share.
+const addressLimit = rateLimit({ windowMs: 15 * 60 * 1000, maxRequests: isDev ? 10000 : 3000, keyGenerator: requesterKey });
+// An anonymous ballot carries no sign-in, and it must not be turned away
+// because many members vote from the same place. A ballot without a valid
+// signature is refused after one check.
+const ballotLimit = rateLimit({ windowMs: 15 * 60 * 1000, maxRequests: isDev ? 20000 : 10000, keyGenerator: (req) => `ballot:${req.ip || 'unknown'}` });
+
+export function apiLimit(req: Request, res: Response, next: NextFunction): void {
+  if (/\/anonymous-vote$/.test(req.path)) return ballotLimit(req, res, next);
+  return (requesterKey(req).startsWith('sid:') ? memberLimit : addressLimit)(req, res, next);
+}
 export const authLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   maxRequests: isDev ? 1000 : 30,
