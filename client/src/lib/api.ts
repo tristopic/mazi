@@ -8,9 +8,12 @@
 export class ApiError extends Error {
   status: number;
   errors?: Record<string, any>;
+  /** The server's own name for what went wrong, when it gives one. */
+  code?: string;
 
-  constructor(status: number, message: string, errors?: Record<string, any>) {
+  constructor(status: number, message: string, errors?: Record<string, any>, code?: string) {
     super(message);
+    this.code = code;
     this.name = "ApiError";
     this.status = status;
     this.errors = errors;
@@ -20,6 +23,7 @@ export class ApiError extends Error {
 async function parseErrorResponse(res: Response): Promise<ApiError> {
   let errorMessage = res.statusText;
   let errorDetails: Record<string, any> | undefined;
+  let code: string | undefined;
 
   try {
     const contentType = res.headers.get("content-type");
@@ -27,6 +31,7 @@ async function parseErrorResponse(res: Response): Promise<ApiError> {
       const errorData = await res.json();
       errorMessage = errorData.message || errorMessage;
       errorDetails = errorData.errors;
+      code = typeof errorData.code === 'string' ? errorData.code : undefined;
     } else {
       errorMessage = await res.text();
     }
@@ -34,7 +39,7 @@ async function parseErrorResponse(res: Response): Promise<ApiError> {
     errorMessage = "An error occurred. Please try again later.";
   }
 
-  return new ApiError(res.status, errorMessage, errorDetails);
+  return new ApiError(res.status, errorMessage, errorDetails, code);
 }
 
 async function throwIfResNotOk(res: Response) {

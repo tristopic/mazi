@@ -78,9 +78,9 @@ export interface ImportResult {
 }
 
 /**
- * Merge a transfer code into this device. Receipts/ballots union by
- * proposalId with local entries winning (each proposal can only ever have
- * one, cast from one device). A panel token is validated against the
+ * Merge a transfer code into this device. Receipts/ballots union by vote
+ * (a proposal, or one election of a living text) with local entries winning:
+ * each vote can only ever have one, cast from one device. A panel token is validated against the
  * server before it replaces the local one.
  */
 export async function importAnonData(code: string): Promise<ImportResult> {
@@ -111,14 +111,17 @@ export async function importAnonData(code: string): Promise<ImportResult> {
     try { localStorage.setItem(PANEL_KEY, bundle.panel); panelImported = true; } catch { /* noop */ }
   }
 
-  const mergeByProposal = (key: string, incoming: unknown[]): number => {
-    const local = readJsonArray(key) as Array<{ proposalId?: number }>;
-    const have = new Set(local.map((r) => r?.proposalId));
+  // One per proposal, or one per election of a living text.
+  type Entry = { proposalId?: number; election?: number };
+  const nameOf = (r: Entry) => `${r?.proposalId}/${r?.election ?? ''}`;
+  const mergeByVote = (key: string, incoming: unknown[]): number => {
+    const local = readJsonArray(key) as Entry[];
+    const have = new Set(local.map(nameOf));
     let added = 0;
-    for (const item of incoming as Array<{ proposalId?: number }>) {
-      if (typeof item?.proposalId !== 'number' || have.has(item.proposalId)) continue;
+    for (const item of incoming as Entry[]) {
+      if (typeof item?.proposalId !== 'number' || have.has(nameOf(item))) continue;
       local.push(item);
-      have.add(item.proposalId);
+      have.add(nameOf(item));
       added++;
     }
     if (added) {
@@ -127,8 +130,8 @@ export async function importAnonData(code: string): Promise<ImportResult> {
     return added;
   };
 
-  const receiptsAdded = Array.isArray(bundle.receipts) ? mergeByProposal(RECEIPTS_KEY, bundle.receipts) : 0;
-  const pendingAdded = Array.isArray(bundle.pending) ? mergeByProposal(PENDING_KEY, bundle.pending) : 0;
+  const receiptsAdded = Array.isArray(bundle.receipts) ? mergeByVote(RECEIPTS_KEY, bundle.receipts) : 0;
+  const pendingAdded = Array.isArray(bundle.pending) ? mergeByVote(PENDING_KEY, bundle.pending) : 0;
 
   return { ok: true, panelImported, receiptsAdded, pendingAdded };
 }
