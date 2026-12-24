@@ -547,6 +547,13 @@
       "when": 1798071915306,
       "tag": "0075_repeatable_blind_signature",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798072355715,
+      "tag": "0076_default_theme_agora",
+      "breakpoints": true
     }
   ]
 }

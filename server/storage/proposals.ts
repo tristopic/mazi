@@ -100,6 +100,14 @@ export class ProposalRepository {
       .orderBy(desc(proposals.createdAt));
   }
 
+  /** A member supports or opposes a proposal: one of the two, the last one they said. */
+  async setProposalSupport(proposalId: number, userId: number, type: 'support' | 'oppose'): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx.delete(proposalSupport).where(and(eq(proposalSupport.proposalId, proposalId), eq(proposalSupport.userId, userId), ne(proposalSupport.type, type)));
+      await tx.insert(proposalSupport).values({ proposalId, userId, type }).onConflictDoNothing();
+    });
+  }
+
   /** Get proposal support counts. */
   async getProposalSupport(proposalId: number, userId?: number): Promise<{ support: number; oppose: number; userVote?: string }> {
     const supports = await db

@@ -42,9 +42,9 @@ export const users = pgTable("users", {
   // this is the preference.
   locale: text("locale").notNull().default("el"),
 
-  // Colour theme: one of shared/theme.ts ACCENT_THEMES. Navy is what the
-  // platform always looked like, so the default changes nothing.
-  theme: text("theme").notNull().default("navy"),
+  // Colour theme: one of shared/theme.ts ACCENT_THEMES. Accounts made before
+  // migration 0076 started with 'navy' (see LEGACY_DEFAULT_THEME).
+  theme: text("theme").notNull().default("agora"),
 
   // NULL = the address was never proved. Nothing is gated on it: locking
   // out every member who registered before verification existed would be a

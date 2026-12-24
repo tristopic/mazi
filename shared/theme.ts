@@ -24,7 +24,7 @@ export const DEFAULT_THEME: AccentTheme = 'agora';
 
 /**
  * The theme every account was created with before Agora existed: the
- * column default in shared/db/users.ts. An account that says 'navy' may
+ * column default until migration 0076. An account that says 'navy' may
  * never have chosen anything, so ThemeSync does not impose it on a device
  * that holds no choice of its own.
  */

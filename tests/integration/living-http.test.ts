@@ -121,6 +121,17 @@ describe.skipIf(!hasDatabase)('a living text over HTTP', () => {
     expect((await S.proposalRepo.listPastDeadline(new Date('2100-01-01'))).map((p) => p.id)).not.toContain(id);
   });
 
+  it('records a support on the older kind of proposal, one per member', async () => {
+    const { db } = await import('../../server/db');
+    const { proposals } = await import('../../shared/schema');
+    const [p] = await db.insert(proposals).values({ communityId: c.communityId, authorId: c.ids[0], question: 'Παλιού τύπου', solution: 'Κείμενο', status: 'community_signal' } as any).returning();
+    const say = (who: number, type: string) => call(who, 'POST', `/api/proposals/${p.id}/support`, { type });
+    await Promise.all([1, 1, 1, 2, 3].map((who) => say(who, 'support')));
+    expect((await say(3, 'oppose')).body).toMatchObject({ support: 2, oppose: 1, userVote: 'oppose' });
+    expect((await say(99, 'support')).status).toBe(403);
+    expect((await call(1, 'GET', `/api/proposals/${p.id}/support`)).body).toMatchObject({ support: 2, oppose: 1, userVote: 'support' });
+  });
+
   it('carries a discussion', async () => {
     const b = await section('3.3');
     const it = (await improve(1, '3.3', '1/5', '1/10')).body;

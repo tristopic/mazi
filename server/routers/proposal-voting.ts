@@ -45,7 +45,13 @@ export function registerProposalVotingRoutes(app: Express): void {
       if (!type || !['support', 'oppose'].includes(type)) {
         return res.status(400).json({ message: "Type must be 'support' or 'oppose'" });
       }
-      const support = await proposalRepo.getProposalSupport(proposalId);
+      const proposal = await proposalRepo.getProposal(proposalId);
+      if (!proposal) return res.status(404).json({ message: "Proposal not found" });
+      if (!(await communityRepo.isCommunityMember(proposal.communityId, req.user.id))) {
+        return res.status(403).json({ message: "Only community members may support a proposal" });
+      }
+      await proposalRepo.setProposalSupport(proposalId, req.user.id, type);
+      const support = await proposalRepo.getProposalSupport(proposalId, req.user.id);
       res.status(201).json(support);
     } catch (error) {
       reportRouteError(req, error);

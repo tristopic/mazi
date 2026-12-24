@@ -75,7 +75,7 @@ describe('periodic jobs', () => {
   it('are all scheduled through the cross-instance claim', () => {
     const src = read('server/utils/job-handlers.ts');
     const start = src.slice(src.indexOf('export function startJobQueue'));
-    expect(start.match(/everyAcrossInstances\(/g)?.length).toBe(8);
+    expect(start.match(/everyAcrossInstances\(/g)?.length).toBe(9);
     expect(start).not.toMatch(/= setInterval\(/);
   });
 
