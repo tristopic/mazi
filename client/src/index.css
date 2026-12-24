@@ -5,6 +5,10 @@
 @tailwind utilities;
 
 @layer base {
+  /* The living text sets its own rhythm: lists and paragraphs carry no space
+     or marker of their own. */
+  .living :where(p, h2, h3, h4, ul, ol, dl, dd, blockquote, figure) { margin: 0; padding: 0; list-style: none; }
+
   /* ══════════════════════════════════════════════════════════════════
      MAZI DESIGN TOKENS — single source of truth.
      Named tokens (--paper, --ink, --kyanos…) are the design system.

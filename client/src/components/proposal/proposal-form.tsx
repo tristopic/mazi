@@ -37,6 +37,8 @@ import { api, ApiError } from '@/lib/api';
 import {
   uploadProposalFile, readDocumentText, DOCUMENT_ACCEPT, DOCUMENT_MAX_BYTES, READABLE_DOCUMENT,
 } from '@/lib/upload-media';
+import { DEFAULT_OPEN_DAYS } from '@shared/living';
+import { useAuth } from '@/hooks/use-auth';
 import {
   TEXT_MAX_CHARS, enabledKinds, kindAllowsDeliberation, kindCollectsOptions, kindRequiresOptions, kindRequiresText,
   majorityFraction, proposalKindOf, refusalOptionLabel, textMaxChars, voteRulesFor, type ProposalKind,
@@ -94,6 +96,8 @@ const KIND_ICONS: Record<ProposalKind, LucideIcon> = {
 // The lengths people actually ask for. Anything else is one click away.
 const VOTING_PRESETS = [24, 72, 168, 336];
 const DELIBERATION_PRESETS = [48, 72, 168];
+/** A living text stays open for whole days. */
+const LIVING_PRESETS = [72, 168, 504, 720, 1080];
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
@@ -138,6 +142,7 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
   // every one of them; these only keep the form from offering what it would
   // refuse.
   const targetCommunity = memberCommunities.find((c) => c.id === targetCommunityId);
+  const { user } = useAuth();
   const deliberationMin = Number(targetCommunity?.deliberationMinHours ?? 24);
   const deliberationMax = Number(targetCommunity?.deliberationMaxHours ?? 336);
   const [formData, setFormData] = useState({
@@ -183,13 +188,16 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
   // A statute is written as cards (StatuteEditor) or, for pasting and
   // touch-ups, as one text; both edit the same formData.solution.
   const [statuteView, setStatuteView] = useState<'cards' | 'text'>('cards');
-  const [editTrack, setEditTrack] = useState<'deliberation' | 'vote' | null>(null);
+  const [editTrack, setEditTrack] = useState<'deliberation' | 'vote' | 'living' | null>(null);
+  // A text is written together as a living text, or by amendments to the whole.
+  const [asLiving, setAsLiving] = useState(true);
+  const [testPace, setTestPace] = useState(false);
   // Co-drafting means amending a text for a decision or a statute, and
   // collecting candidacies or answers for an election or a poll — the
   // latter only where the community allows it.
   const canCodraft = kindAllowsDeliberation(kind) || (kindCollectsOptions(kind) && rules.codrafting);
-  const track: 'deliberation' | 'vote' = editTrack
-    ?? (deliberate && canCodraft ? 'deliberation' : 'vote');
+  const track: 'deliberation' | 'vote' | 'living' = editTrack
+    ?? (!deliberate || !canCodraft ? 'vote' : asLiving && kindRequiresText(kind) ? 'living' : 'deliberation');
   // An election or a poll that collects its options starts from an optional
   // list of its own; members add the rest before the ballot opens.
   const collecting = track === 'deliberation' && kindCollectsOptions(kind);
@@ -361,7 +369,7 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
       });
       setSelectedCommunityId(resp.data.communityId);
       setKind(proposalKindOf(resp.data.kind));
-      setEditTrack(resp.data.track === 'vote' ? 'vote' : 'deliberation');
+      setEditTrack(resp.data.track === 'vote' || resp.data.track === 'living' ? resp.data.track : 'deliberation');
       if (resp.data.votingDurationHours) setVotingHours(resp.data.votingDurationHours);
     }).catch(() => setError(t('proposal.create_error')));
   }, [editProposalId, t]);
@@ -498,6 +506,7 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
               ? { ballotOptions: optionBallot ? options : [] }
               : {
                   ...(collecting ? { ballotOptions: options } : {}),
+                  ...(track === 'living' && testPace ? { testPace: true } : {}),
                   ...(deliberationHours !== null ? { deliberationDurationHours: deliberationHours } : {}),
                 }),
           });
@@ -604,10 +613,10 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
   const codraftKey = kind === 'election' ? 'nominations' : kind === 'poll' ? 'suggestions' : 'codrafting';
   const phaseLength = hoursLabel(t, deliberationHours
     ?? clamp(Number(targetCommunity?.communitySignalHours ?? 48), deliberationMin, deliberationMax));
-  const startLabel = track === 'deliberation'
+  const startLabel = track === 'living' ? t('living.form.start') : track === 'deliberation'
     ? t(`proposal.form_start_${codraftKey}`)
     : kind === 'poll' ? t('proposal.form_start_poll') : t('proposal.form_start_vote');
-  const startHint = track === 'deliberation'
+  const startHint = track === 'living' ? t('living.form.startHint') : track === 'deliberation'
     ? t(`proposal.form_hint_${codraftKey}`, { duration: phaseLength })
     : t(kind === 'poll' ? 'proposal.form_hint_poll' : 'proposal.form_hint_vote');
 
@@ -726,7 +735,7 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
             <p className="text-sm text-muted-foreground" data-testid="proposal-kind-fixed">
               {t(`proposal.kind_${kind}`)}
               {' · '}
-              {track === 'vote' ? t('proposal.track_vote') : t('proposal.track_deliberation')}
+              {t(track === 'living' ? 'living.track' : track === 'vote' ? 'proposal.track_vote' : 'proposal.track_deliberation')}
             </p>
           ) : (
             <fieldset className="space-y-3">
@@ -994,7 +1003,7 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
                   text={formData.solution}
                   onChange={(solution) => setFormData((prev) => ({ ...prev, solution }))}
                   withOptions={!editProposalId && track === 'vote' && useOptions}
-                  codrafted={track === 'deliberation'}
+                  codrafted={track !== 'vote'}
                 />
               )}
               {!articles && kind === 'statute' && statuteView === 'text' && (
@@ -1102,12 +1111,30 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
                     </div>
                     {deliberate && (
                       <div className="space-y-2">
-                        {kindAllowsDeliberation(kind) && (
+                        {kindRequiresText(kind) && (
+                          <div role="radiogroup" className="grid gap-2 sm:grid-cols-2">
+                            {[true, false].map((x) => (
+                              <button
+                                key={String(x)}
+                                type="button"
+                                role="radio"
+                                aria-checked={asLiving === x}
+                                onClick={() => { setAsLiving(x); setDeliberationHours(null); }}
+                                className={`rounded-lg border p-3 text-left transition-colors ${asLiving === x ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:border-line-strong hover:bg-muted/40'}`}
+                                data-testid={x ? 'proposal-codraft-living' : 'proposal-codraft-amendments'}
+                              >
+                                <span className="block text-sm font-medium">{t(x ? 'living.form.toggle' : 'living.form.legacy')}</span>
+                                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{t(x ? 'living.form.hint' : 'living.form.legacy.hint')}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {kindAllowsDeliberation(kind) && track !== 'living' && (
                           <p className="text-xs text-muted-foreground">{t('proposal.form_deliberation_ballot_note')}</p>
                         )}
-                        <p className="text-sm">{t(`proposal.form_${codraftKey}_duration`)}</p>
+                        <p className="text-sm">{t(track === 'living' ? 'living.form.open' : `proposal.form_${codraftKey}_duration`)}</p>
                         <div className="flex flex-wrap gap-2">
-                          {[null, ...DELIBERATION_PRESETS.filter((h) => h >= deliberationMin && h <= deliberationMax)].map((h) => {
+                          {[null, ...(track === 'living' ? LIVING_PRESETS : DELIBERATION_PRESETS).filter((h) => h >= deliberationMin && h <= deliberationMax)].map((h) => {
                             const selected = deliberationHours === h;
                             return (
                               <button
@@ -1120,7 +1147,9 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
                                 }`}
                                 data-testid={`proposal-deliberation-duration-${h ?? 'default'}`}
                               >
-                                {h === null
+                                {h === null && track === 'living'
+                                  ? t('living.form.default', { n: DEFAULT_OPEN_DAYS })
+                                  : h === null
                                   ? t('proposal.form_deliberation_default', {
                                       duration: durationLabel(clamp(targetCommunity?.communitySignalHours ?? 48, deliberationMin, deliberationMax)),
                                     })
@@ -1129,6 +1158,20 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
                             );
                           })}
                         </div>
+                        {track === 'living' && (
+                          <>
+                            <p className="text-xs text-muted-foreground">{t('living.form.finalVote')}</p>
+                            {user?.isAdmin && (
+                              <div className="flex items-start justify-between gap-4 rounded-lg border border-dashed p-3">
+                                <Label htmlFor="testPace" className="space-y-1 font-normal">
+                                  <span className="block text-sm font-medium">{t('living.form.testPace')}</span>
+                                  <span className="block text-xs text-muted-foreground">{t('living.form.testPace.hint')}</span>
+                                </Label>
+                                <Switch id="testPace" checked={testPace} onCheckedChange={setTestPace} data-testid="proposal-test-pace" />
+                              </div>
+                            )}
+                          </>
+                        )}
                       </div>
                     )}
                   </div>
