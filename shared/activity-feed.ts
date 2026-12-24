@@ -23,6 +23,8 @@ export interface ActivityItem {
   solution?: string | null;
   description?: string | null;
   status?: string;
+  /** The step a living text is in. */
+  livingStep?: number | null;
   kind?: string;
   tier?: string;
   topicTag?: string;

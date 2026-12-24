@@ -42,6 +42,7 @@ import { api } from '@/lib/api';
 import { useTranslation } from '@/hooks/use-translation';
 import { useAuth } from '@/hooks/use-auth';
 import StatusBadge from '@/components/proposal/StatusBadge';
+import { cardActionKey } from '@/lib/proposal-status';
 import { EmptyState, LoadingState } from '@/components/ui/empty-state';
 import { publicHandle } from '@shared/user-identity';
 import { proposalEyebrow } from '@/lib/proposal-kind';
@@ -54,6 +55,7 @@ interface Proposal {
   question: string;
   solution: string;
   status: string;
+  livingStep?: number | null;
   kind?: string;
   authorId: number;
   authorName?: string | null;
@@ -351,10 +353,10 @@ export default function ProposalsPage() {
                   title={proposal.question}
                   excerpt={proposal.solution}
                   href={`/proposals/${proposal.id}`}
-                  ctaLabel={t(proposal.status === 'decided' || proposal.status === 'archived' ? 'activity.results' : proposal.status === 'voting' ? 'activity.vote' : 'activity.open')}
+                  ctaLabel={t(cardActionKey(proposal))}
                   tag={communityName(proposal.communityId, proposal.communityName)}
                   tagHref={`/communities/${proposal.communityId}`}
-                  badge={<StatusBadge status={proposal.status} />}
+                  badge={<StatusBadge status={proposal.status} step={proposal.livingStep} />}
                   bookmarkKind="proposal"
                   actions={communities.some(c => c.id === proposal.communityId && c.viewerIsMember) ? undefined : <CommunityJoinAction communityId={proposal.communityId} />}
                   thumbnailKey={(proposal as { thumbnailKey?: string | null }).thumbnailKey}

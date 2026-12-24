@@ -8,9 +8,18 @@
 import { db, voteDb } from '../db';
 import { proposals, proposalSupport, proposalVotes, proposalOptionSuggestions, communities, users, validationResults, blindSigIssuance, proposalAmendments, debateThreads, debateArguments, type Proposal, type InsertProposal, type ProposalSupport, type ProposalVote } from '../../shared/schema';
 import { createHash } from 'node:crypto';
-import { eq, ne, or, and, asc, desc, ilike, isNull, isNotNull, lt, sql, count, inArray, notInArray } from 'drizzle-orm';
+import { eq, ne, or, and, asc, desc, getTableColumns, ilike, isNull, isNotNull, lt, sql, count, inArray, notInArray } from 'drizzle-orm';
 import { isProposalState } from '../../shared/proposal-lifecycle';
 import { castProposalVoteWithChain, castAnonymousVoteWithChain, type VoteReceipt } from '../voting/vote-chain';
+
+/**
+ * The step a living text is in, for lists: null for every other proposal. The
+ * outer id is written out, because in a query on one table drizzle leaves the
+ * table's name off and `proposal_id = id` would then mean something else.
+ */
+export const livingStep = sql<number | null>`(SELECT d.step FROM deliberations d WHERE d.proposal_id = "proposals"."id")`;
+/** A proposal as lists read it. */
+export type ListedProposal = Proposal & { livingStep: number | null };
 
 export class ProposalRepository {
 
@@ -33,7 +42,7 @@ export class ProposalRepository {
   }
 
   /** Get proposals for a community with optional filters. */
-  async getProposals(communityId: number, filters?: { status?: string; category?: string }): Promise<Proposal[]> {
+  async getProposals(communityId: number, filters?: { status?: string; category?: string }): Promise<ListedProposal[]> {
     const conditions = [eq(proposals.communityId, communityId)];
     if (filters?.status) {
       conditions.push(eq(proposals.status, filters.status));
@@ -42,7 +51,7 @@ export class ProposalRepository {
       conditions.push(eq(proposals.category, filters.category));
     }
     return await db
-      .select()
+      .select({ ...getTableColumns(proposals), livingStep })
       .from(proposals)
       .where(and(...conditions))
       .orderBy(desc(proposals.createdAt));
@@ -79,9 +88,9 @@ export class ProposalRepository {
   }
 
   /** Get all proposals (globally). */
-  async getAllProposals(limit?: number): Promise<Proposal[]> {
+  async getAllProposals(limit?: number): Promise<ListedProposal[]> {
     const query = db
-      .select()
+      .select({ ...getTableColumns(proposals), livingStep })
       .from(proposals)
       .orderBy(desc(proposals.createdAt));
     if (limit) {
@@ -237,6 +246,7 @@ export class ProposalRepository {
       question: proposals.question,
       solution: proposals.solution,
       status: proposals.status,
+      livingStep,
       kind: proposals.kind,
       thumbnailKey: proposals.thumbnailKey,
       createdAt: proposals.createdAt,

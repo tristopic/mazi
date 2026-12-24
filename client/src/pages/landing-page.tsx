@@ -45,6 +45,7 @@ interface LiveProposal {
   question: string;
   solution: string;
   status: string;
+  livingStep?: number | null;
   kind?: string;
   createdAt: string;
   communityId: number;
@@ -218,7 +219,7 @@ export default function LandingPage() {
                     ctaLabel={t('rail.learnMore')}
                     tag={proposal.communityName ?? null}
                     tagHref={`/communities/${proposal.communityId}`}
-                    badge={<StatusBadge status={proposal.status} />}
+                    badge={<StatusBadge status={proposal.status} step={proposal.livingStep} />}
                     thumbnailKey={proposal.thumbnailKey}
                     meta={
                       <time dateTime={proposal.createdAt} className="font-mono text-xs tabular-nums text-ink-faint">

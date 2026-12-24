@@ -6,6 +6,7 @@ import { db } from '../db';
 import { communities, communityMembers, communityMedia, proposalMedia, proposals, surveyPolls, users } from '@shared/schema';
 import { ACTIVE_PROPOSAL_STATES, compareFeedItems, encodeFeedCursor, type ActivityItem, type ActivityPage, type FeedCursor, type FeedKind, type FeedScope, type FeedSource, type FeedStage } from '@shared/activity-feed';
 import { MEDIA_ROOT } from '../utils/media-rules';
+import { livingStep } from './proposals';
 
 export interface ActivityFeedOptions {
   viewerId?: number;
@@ -61,7 +62,7 @@ export async function getActivityFeed(opts: ActivityFeedOptions): Promise<Activi
 
   const [proposalRows, surveyRows, mediaRows, libraryRows] = await Promise.all([
     wantProposals ? db.select({ ...context, id: proposals.id, question: proposals.question,
-      solution: proposals.solution, status: proposals.status, kind: proposals.kind,
+      solution: proposals.solution, status: proposals.status, livingStep, kind: proposals.kind,
       thumbnailKey: proposals.thumbnailKey, createdAt: proposals.createdAt, phaseDeadline: proposals.phaseDeadline })
       .from(proposals).innerJoin(communities, eq(proposals.communityId, communities.id)).leftJoin(users, eq(proposals.authorId, users.id))
       .where(and(...common, stageFor, searchFor(proposals.question), cursorFor(proposals.createdAt, proposals.id, 'proposal')))

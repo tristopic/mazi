@@ -1,5 +1,6 @@
 import type { ProposalState } from '@shared/proposal-lifecycle';
 import { PROPOSAL_STATES } from '@shared/proposal-lifecycle';
+import { STEP } from '@shared/living/rules';
 
 export interface StatusEntry {
   color: string;
@@ -85,4 +86,14 @@ export function getStatusLabelForLocale(status: string, locale: 'el' | 'en'): st
   const entry = STATUS_MAP[status as ProposalState];
   if (!entry) return status;
   return locale === 'el' ? entry.greekLabel : entry.englishLabel;
+}
+
+/** What a card's button says: the thing a member can do there now. */
+export function cardActionKey(p: { status?: string; livingStep?: number | null }): string {
+  if (p.status === 'decided' || p.status === 'archived') return 'activity.results';
+  if (p.status === 'voting') return 'activity.vote';
+  if (p.livingStep != null) {
+    return p.livingStep < STEP.LOCK ? 'activity.improve' : p.livingStep === STEP.NEW_TEXT ? 'activity.newText' : 'activity.open';
+  }
+  return p.status === 'community_signal' ? 'activity.discuss' : 'activity.open';
 }
