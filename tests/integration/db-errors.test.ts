@@ -33,7 +33,8 @@ describe('database error codes', () => {
 
   it('is what the voting routes and the nomination list use, not message matching', () => {
     const proposals = read('server/routers/proposal-voting.ts');
-    expect(proposals.match(/isUniqueViolation\(err\)/g)?.length).toBe(2);
+    // Casting. A repeated signature request is told apart by its hash, not by an error.
+    expect(proposals.match(/isUniqueViolation\(err\)/g)?.length).toBe(1);
     expect(proposals).not.toMatch(/duplicate key\|unique/);
     expect(read('server/utils/option-collection.ts')).toMatch(/isUniqueViolation\(err\)/);
   });

@@ -11,6 +11,8 @@ export interface CommunityProposalSummary {
   id: number;
   question: string;
   status: string;
+  /** The step a living text is in. */
+  livingStep?: number | null;
   authorId: number;
   authorLabel: string;
   createdAt: string;
@@ -75,7 +77,7 @@ export function getCommunityDashboardMetrics(input: {
   };
 }
 
-export function mapProposalToCommunitySummary(proposal: Pick<Proposal, 'id' | 'question' | 'status' | 'authorId' | 'createdAt'> & { kind?: string | null }): CommunityProposalSummary {
+export function mapProposalToCommunitySummary(proposal: Pick<Proposal, 'id' | 'question' | 'status' | 'authorId' | 'createdAt'> & { kind?: string | null; livingStep?: number | null }): CommunityProposalSummary {
   return {
     id: proposal.id,
     question: proposal.question,
@@ -84,12 +86,13 @@ export function mapProposalToCommunitySummary(proposal: Pick<Proposal, 'id' | 'q
     authorLabel: `User #${proposal.authorId}`,
     createdAt: proposal.createdAt instanceof Date ? proposal.createdAt.toISOString() : String(proposal.createdAt),
     kind: proposal.kind ?? 'decision',
+    ...(proposal.livingStep == null ? {} : { livingStep: proposal.livingStep }),
   };
 }
 
 export function buildCommunitySummary(
   community: Community,
-  proposals: Array<Pick<Proposal, 'id' | 'question' | 'status' | 'authorId' | 'createdAt'> & { kind?: string | null }>,
+  proposals: Array<Pick<Proposal, 'id' | 'question' | 'status' | 'authorId' | 'createdAt'> & { kind?: string | null; livingStep?: number | null }>,
   memberCount: number,
   currentUserRole?: string,
   viewerId?: number,

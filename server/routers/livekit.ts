@@ -513,8 +513,8 @@ export function registerLivekitRoutes(app: Express): void {
         // want in the calendar entry — otherwise the generic label.
         description: room.description?.trim()
           || (room.kind === 'sortition'
-            ? 'Σύσκεψη κληρωτού σώματος στο Mazi'
-            : 'Συνάντηση κοινότητας στο Mazi'),
+            ? 'Σύσκεψη κληρωτού σώματος στο Agora X'
+            : 'Συνάντηση κοινότητας στο Agora X'),
         url: landingUrl,
         start: start ? new Date(start) : new Date(),
         durationMinutes: 60,

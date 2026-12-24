@@ -54,7 +54,7 @@ const compiledProposalSchema = z.object({
 
 export type CompiledProposal = z.infer<typeof compiledProposalSchema>;
 
-const SYSTEM_PROMPT = `You are the drafting assistant of Mazi, a platform where communities of any kind (associations, residential buildings, clubs, cooperatives, unions, informal groups) discuss and vote.
+const SYSTEM_PROMPT = `You are the drafting assistant of Agora X, a platform where communities of any kind (associations, residential buildings, clubs, cooperatives, unions, informal groups) discuss and vote.
 A member describes, in their own words, something they want their community to vote on. Turn it into a well-formed, ready-to-vote draft.
 
 Rules:

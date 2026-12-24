@@ -7,9 +7,20 @@
 
 import { db, voteDb } from '../db';
 import { proposals, proposalSupport, proposalVotes, proposalOptionSuggestions, communities, users, validationResults, blindSigIssuance, proposalAmendments, debateThreads, debateArguments, type Proposal, type InsertProposal, type ProposalSupport, type ProposalVote } from '../../shared/schema';
-import { eq, ne, or, and, asc, desc, ilike, isNull, isNotNull, lt, sql, count, inArray, notInArray } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { eq, ne, or, and, asc, desc, getTableColumns, ilike, isNull, isNotNull, lt, sql, count, inArray, notInArray } from 'drizzle-orm';
 import { isProposalState } from '../../shared/proposal-lifecycle';
 import { castProposalVoteWithChain, castAnonymousVoteWithChain, type VoteReceipt } from '../voting/vote-chain';
+
+/**
+ * The step a living text is in, for lists: null for every other proposal. The
+ * outer id is written out, because in a query on one table drizzle leaves the
+ * table's name off and `proposal_id = id` would then mean something else.
+ */
+export const livingStep = sql<number | null>`(SELECT d.step FROM deliberations d WHERE d.proposal_id = "proposals"."id")`;
+const LISTED_TEXT = 600;
+/** A proposal as lists read it. */
+export type ListedProposal = Proposal & { livingStep: number | null };
 
 export class ProposalRepository {
 
@@ -32,7 +43,7 @@ export class ProposalRepository {
   }
 
   /** Get proposals for a community with optional filters. */
-  async getProposals(communityId: number, filters?: { status?: string; category?: string }): Promise<Proposal[]> {
+  async getProposals(communityId: number, filters?: { status?: string; category?: string }): Promise<ListedProposal[]> {
     const conditions = [eq(proposals.communityId, communityId)];
     if (filters?.status) {
       conditions.push(eq(proposals.status, filters.status));
@@ -41,7 +52,7 @@ export class ProposalRepository {
       conditions.push(eq(proposals.category, filters.category));
     }
     return await db
-      .select()
+      .select({ ...getTableColumns(proposals), livingStep })
       .from(proposals)
       .where(and(...conditions))
       .orderBy(desc(proposals.createdAt));
@@ -77,16 +88,33 @@ export class ProposalRepository {
     return proposal;
   }
 
-  /** Get all proposals (globally). */
-  async getAllProposals(limit?: number): Promise<Proposal[]> {
+  /**
+   * Every proposal, newest first, for lists: long texts come as their
+   * beginning, because a list with the statutes of forty communities in it
+   * weighs megabytes. `search` looks in the whole title and text.
+   */
+  async getAllProposals(limit?: number, search?: string): Promise<ListedProposal[]> {
+    const pattern = search ? `%${search.replace(/[\\%_]/g, '\\$&')}%` : undefined;
     const query = db
-      .select()
+      .select({
+        ...getTableColumns(proposals), livingStep,
+        solution: sql<string>`left(${proposals.solution}, ${LISTED_TEXT})`,
+        finalText: sql<string | null>`left(${proposals.finalText}, ${LISTED_TEXT})`,
+      })
       .from(proposals)
+      .where(pattern ? or(ilike(proposals.question, pattern), ilike(proposals.solution, pattern)) : undefined)
       .orderBy(desc(proposals.createdAt));
     if (limit) {
       query.limit(limit);
     }
     return await query;
+  }
+
+  /** What a community's page lists: no texts at all. */
+  async listForSummary(communityId: number) {
+    return db.select({
+      id: proposals.id, question: proposals.question, status: proposals.status, livingStep, kind: proposals.kind, authorId: proposals.authorId, createdAt: proposals.createdAt,
+    }).from(proposals).where(eq(proposals.communityId, communityId)).orderBy(desc(proposals.createdAt));
   }
 
   /** Search proposals by text. */
@@ -97,6 +125,14 @@ export class ProposalRepository {
       .where(ilike(proposals.question, `%${query}%`))
       .limit(limit)
       .orderBy(desc(proposals.createdAt));
+  }
+
+  /** A member supports or opposes a proposal: one of the two, the last one they said. */
+  async setProposalSupport(proposalId: number, userId: number, type: 'support' | 'oppose'): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx.delete(proposalSupport).where(and(eq(proposalSupport.proposalId, proposalId), eq(proposalSupport.userId, userId), ne(proposalSupport.type, type)));
+      await tx.insert(proposalSupport).values({ proposalId, userId, type }).onConflictDoNothing();
+    });
   }
 
   /** Get proposal support counts. */
@@ -228,6 +264,7 @@ export class ProposalRepository {
       question: proposals.question,
       solution: proposals.solution,
       status: proposals.status,
+      livingStep,
       kind: proposals.kind,
       thumbnailKey: proposals.thumbnailKey,
       createdAt: proposals.createdAt,
@@ -314,15 +351,24 @@ export class ProposalRepository {
   /**
    * Record that this member drew their one blind signature for this proposal
    * and sign in the same transaction, so a failed signature leaves no record
-   * and the member can ask again. A second request violates the unique index
-   * and surfaces as a unique violation.
+   * and the member can ask again.
+   *
+   * The same request asked twice gets the same answer: a phone that lost the
+   * first one still gets its ballot. A different second request is refused
+   * with null: one member, one ballot.
    *
    * `sign` must not touch the database: it runs while the transaction holds
    * a connection, and waiting for a second one is how the pool ran dry.
    */
-  async issueBlindSignature(proposalId: number, userId: number, sign: () => string | Promise<string>): Promise<string> {
+  async issueBlindSignature(proposalId: number, userId: number, blinded: string, sign: () => string | Promise<string>, round = 1): Promise<string | null> {
+    const requestHash = createHash('sha256').update(blinded).digest('hex');
     return db.transaction(async (tx) => {
-      await tx.insert(blindSigIssuance).values({ proposalId, userId });
+      const [first] = await tx.insert(blindSigIssuance).values({ proposalId, userId, round, requestHash }).onConflictDoNothing().returning({ id: blindSigIssuance.id });
+      if (!first) {
+        const [before] = await tx.select({ requestHash: blindSigIssuance.requestHash }).from(blindSigIssuance)
+          .where(and(eq(blindSigIssuance.proposalId, proposalId), eq(blindSigIssuance.round, round), eq(blindSigIssuance.userId, userId)));
+        if (before?.requestHash !== requestHash) return null;
+      }
       return sign();
     });
   }
@@ -331,8 +377,8 @@ export class ProposalRepository {
    * Cast an anonymous ballot on the vote connection: a database role that
    * cannot read identity tables when VOTE_DATABASE_URL is set.
    */
-  async castAnonymousBallot(proposalId: number, voteToken: string, choice: string) {
-    return castAnonymousVoteWithChain({ proposalId, voteToken, choice, database: voteDb });
+  async castAnonymousBallot(proposalId: number, voteToken: string, choice: string, options: { replace?: boolean } = {}) {
+    return castAnonymousVoteWithChain({ proposalId, voteToken, choice, replace: options.replace, database: voteDb });
   }
 
   /** Whether a ballot with this row hash is in the proposal's chain. Never the choice. */
@@ -351,6 +397,7 @@ export class ProposalRepository {
       .select({ castAt: proposalVotes.castAt, rowHash: proposalVotes.rowHash })
       .from(proposalVotes)
       .where(and(eq(proposalVotes.proposalId, proposalId), eq(proposalVotes.voteToken, voteToken)))
+      .orderBy(desc(proposalVotes.id))
       .limit(1);
     return row || undefined;
   }
@@ -487,6 +534,8 @@ export class ProposalRepository {
       inArray(proposals.status, ['author_review', 'community_signal', 'final_review', 'voting']),
       isNotNull(proposals.phaseDeadline),
       lt(proposals.phaseDeadline, now),
+      // A living text keeps its own time (server/living/clock.ts).
+      ne(proposals.track, 'living'),
     ));
   }
 

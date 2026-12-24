@@ -5,6 +5,10 @@
 @tailwind utilities;
 
 @layer base {
+  /* The living text sets its own rhythm: lists and paragraphs carry no space
+     or marker of their own. */
+  .living :where(p, h2, h3, h4, ul, ol, dl, dd, blockquote, figure) { margin: 0; padding: 0; list-style: none; }
+
   /* ══════════════════════════════════════════════════════════════════
      MAZI DESIGN TOKENS — single source of truth.
      Named tokens (--paper, --ink, --kyanos…) are the design system.
@@ -618,6 +622,7 @@
     --popover: 0 0% 14.1%;
     --popover-foreground: 0 0% 91%;
     --primary: 0 0% 7.5%;                /* surface/inverse #131313 */
+    --primary-text: var(--ink);          /* …which cannot be read as words on a dark page */
     --primary-foreground: 0 0% 92.2%;    /* text/inverse    #EBEBEB */
     --accent: 0 0% 91%;
     --accent-foreground: 0 0% 9%;
@@ -884,6 +889,9 @@
   @media (min-width: 1280px) {
     body:has(.platform-shell-workspace) .feedback-widget-button { bottom: 6.5rem; }
   }
+  /* The living text fills the screen with its columns: there the same form
+     opens from the footer. */
+  body:has(.living) .feedback-widget-button { display: none; }
   .platform-skip-link {
     position: fixed;
     top: 8px;

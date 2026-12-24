@@ -31,7 +31,7 @@ const MUTED = '#5f6b7a';
 const LINE = '#e3e8ef';
 
 /** The platform's name in each language: Mazi in Greek, Mazi in English. */
-const BRAND_NAME: Record<MailLocale, string> = { el: 'Mazi', en: 'Mazi' };
+const BRAND_NAME: Record<MailLocale, string> = { el: 'Agora X', en: 'Agora X' };
 
 interface ShellParts {
   locale: MailLocale;
@@ -62,16 +62,16 @@ export function esc(value: string): string {
 
 const FOOTER_COPY: Record<MailLocale, { why: string; settings: string; unsubscribe: string; sig: string }> = {
   el: {
-    why: 'Λαμβάνετε αυτό το email επειδή συμμετέχετε στο Mazi και έχετε ενεργές προαιρετικές ειδοποιήσεις.',
+    why: 'Λαμβάνετε αυτό το email επειδή συμμετέχετε στο Agora X και έχετε ενεργές προαιρετικές ειδοποιήσεις.',
     settings: 'Ρυθμίσεις ειδοποιήσεων',
     unsubscribe: 'Διακοπή όλων των προαιρετικών email',
-    sig: 'Mazi — αποφασίζουμε μαζί',
+    sig: 'Agora X — αποφασίζουμε μαζί',
   },
   en: {
-    why: 'You are receiving this because you take part in Mazi and have optional notifications switched on.',
+    why: 'You are receiving this because you take part in Agora X and have optional notifications switched on.',
     settings: 'Notification settings',
     unsubscribe: 'Stop all optional email',
-    sig: 'Mazi — decide together',
+    sig: 'Agora X — decide together',
   },
 };
 
@@ -196,12 +196,12 @@ export function passwordResetEmail(opts: {
   const n = esc(name);
 
   if (locale === 'en') {
-    return render('Reset your Mazi password', {
+    return render('Reset your Agora X password', {
       locale,
       title: 'Reset your password',
       paragraphs: [
         `Hello ${n},`,
-        'Someone asked to reset the password for the Mazi account registered to this address. Use the button below to choose a new one.',
+        'Someone asked to reset the password for the Agora X account registered to this address. Use the button below to choose a new one.',
         'If that was not you, no action is needed — the link expires on its own and your password stays unchanged.',
       ],
       cta: { label: 'Set a new password', url: resetUrl },
@@ -209,12 +209,12 @@ export function passwordResetEmail(opts: {
     });
   }
 
-  return render('Επαναφορά κωδικού στο Mazi', {
+  return render('Επαναφορά κωδικού στο Agora X', {
     locale,
     title: 'Επαναφορά κωδικού',
     paragraphs: [
       `Γεια σας ${n},`,
-      'Ζητήθηκε επαναφορά κωδικού για τον λογαριασμό στο Mazi που είναι δηλωμένος σε αυτή τη διεύθυνση. Χρησιμοποιήστε το κουμπί παρακάτω για να ορίσετε νέο κωδικό.',
+      'Ζητήθηκε επαναφορά κωδικού για τον λογαριασμό στο Agora X που είναι δηλωμένος σε αυτή τη διεύθυνση. Χρησιμοποιήστε το κουμπί παρακάτω για να ορίσετε νέο κωδικό.',
       'Αν δεν το ζητήσατε εσείς, δεν χρειάζεται να κάνετε τίποτα — ο σύνδεσμος λήγει μόνος του και ο κωδικός σας παραμένει ο ίδιος.',
     ],
     cta: { label: 'Ορισμός νέου κωδικού', url: resetUrl },
@@ -232,24 +232,24 @@ export function passwordChangedEmail(opts: {
   const when = changedAt.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
 
   if (locale === 'en') {
-    return render('Your Mazi password was changed', {
+    return render('Your Agora X password was changed', {
       locale,
       title: 'Your password was changed',
       paragraphs: [
         `Hello ${n},`,
-        `The password on your Mazi account was changed on <strong>${esc(when)}</strong>. Every session on every device was signed out, so you will need to sign in again.`,
+        `The password on your Agora X account was changed on <strong>${esc(when)}</strong>. Every session on every device was signed out, so you will need to sign in again.`,
         'If this was you, nothing further is needed. <strong>If it was not, your account may be compromised</strong> — reset the password immediately and contact the platform administrators.',
       ],
       cta: { label: 'Sign in', url: `${publicUrl()}/auth` },
     });
   }
 
-  return render('Ο κωδικός σας στο Mazi άλλαξε', {
+  return render('Ο κωδικός σας στο Agora X άλλαξε', {
     locale,
     title: 'Ο κωδικός σας άλλαξε',
     paragraphs: [
       `Γεια σας ${n},`,
-      `Ο κωδικός του λογαριασμού σας στο Mazi άλλαξε στις <strong>${esc(when)}</strong>. Όλες οι συνεδρίες σε όλες τις συσκευές τερματίστηκαν, οπότε θα χρειαστεί να συνδεθείτε ξανά.`,
+      `Ο κωδικός του λογαριασμού σας στο Agora X άλλαξε στις <strong>${esc(when)}</strong>. Όλες οι συνεδρίες σε όλες τις συσκευές τερματίστηκαν, οπότε θα χρειαστεί να συνδεθείτε ξανά.`,
       'Αν το κάνατε εσείς, δεν χρειάζεται καμία ενέργεια. <strong>Αν όχι, ο λογαριασμός σας ενδέχεται να έχει παραβιαστεί</strong> — κάντε αμέσως επαναφορά κωδικού και ενημερώστε τη διαχείριση της πλατφόρμας.',
     ],
     cta: { label: 'Σύνδεση', url: `${publicUrl()}/auth` },
@@ -267,26 +267,26 @@ export function verifyEmailEmail(opts: {
   const days = Math.round(expiresInHours / 24);
 
   if (locale === 'en') {
-    return render('Confirm your Mazi email address', {
+    return render('Confirm your Agora X email address', {
       locale,
       title: 'Confirm your email address',
       paragraphs: [
         `Hello ${n},`,
-        'Confirming your address is how Mazi can reach you about the proposals and votes in your communities — and how we can get you back into your account if you ever lose your password.',
-        'If you did not create an Mazi account, ignore this message and nothing will happen.',
+        'Confirming your address is how Agora X can reach you about the proposals and votes in your communities — and how we can get you back into your account if you ever lose your password.',
+        'If you did not create an Agora X account, ignore this message and nothing will happen.',
       ],
       cta: { label: 'Confirm my address', url: verifyUrl },
       note: `<strong>This link expires in ${days} days.</strong> You can ask for a new one any time from your account settings.`,
     });
   }
 
-  return render('Επιβεβαιώστε το email σας στο Mazi', {
+  return render('Επιβεβαιώστε το email σας στο Agora X', {
     locale,
     title: 'Επιβεβαίωση διεύθυνσης email',
     paragraphs: [
       `Γεια σας ${n},`,
-      'Η επιβεβαίωση της διεύθυνσής σας είναι ο τρόπος με τον οποίο το Mazi μπορεί να σας ενημερώνει για τις προτάσεις και τις ψηφοφορίες των κοινοτήτων σας — και ο τρόπος να ξαναμπείτε στον λογαριασμό σας αν χάσετε ποτέ τον κωδικό σας.',
-      'Αν δεν δημιουργήσατε εσείς λογαριασμό στο Mazi, αγνοήστε αυτό το μήνυμα και δεν θα συμβεί τίποτα.',
+      'Η επιβεβαίωση της διεύθυνσής σας είναι ο τρόπος με τον οποίο το Agora X μπορεί να σας ενημερώνει για τις προτάσεις και τις ψηφοφορίες των κοινοτήτων σας — και ο τρόπος να ξαναμπείτε στον λογαριασμό σας αν χάσετε ποτέ τον κωδικό σας.',
+      'Αν δεν δημιουργήσατε εσείς λογαριασμό στο Agora X, αγνοήστε αυτό το μήνυμα και δεν θα συμβεί τίποτα.',
     ],
     cta: { label: 'Επιβεβαίωση διεύθυνσης', url: verifyUrl },
     note: `<strong>Ο σύνδεσμος λήγει σε ${days} ημέρες.</strong> Μπορείτε να ζητήσετε νέον όποτε θέλετε από τις ρυθμίσεις του λογαριασμού σας.`,
@@ -313,12 +313,12 @@ export function googleAccountEmail(opts: {
   const n = esc(name);
 
   if (locale === 'en') {
-    return render('Signing in to Mazi', {
+    return render('Signing in to Agora X', {
       locale,
       title: 'This account signs in with Google',
       paragraphs: [
         `Hello ${n},`,
-        'Someone asked to reset the password for the Mazi account on this address. There is no password to reset: this account signs in with Google.',
+        'Someone asked to reset the password for the Agora X account on this address. There is no password to reset: this account signs in with Google.',
         'Use the <strong>Sign in with Google</strong> button on the sign-in page and you are in — no password needed, and nothing about your account has changed.',
         'If that was not you, no action is needed.',
       ],
@@ -326,12 +326,12 @@ export function googleAccountEmail(opts: {
     });
   }
 
-  return render('Σύνδεση στο Mazi', {
+  return render('Σύνδεση στο Agora X', {
     locale,
     title: 'Ο λογαριασμός συνδέεται με Google',
     paragraphs: [
       `Γεια σας ${n},`,
-      'Ζητήθηκε επαναφορά κωδικού για τον λογαριασμό στο Mazi σε αυτή τη διεύθυνση. Δεν υπάρχει κωδικός να επαναφερθεί: ο λογαριασμός συνδέεται μέσω Google.',
+      'Ζητήθηκε επαναφορά κωδικού για τον λογαριασμό στο Agora X σε αυτή τη διεύθυνση. Δεν υπάρχει κωδικός να επαναφερθεί: ο λογαριασμός συνδέεται μέσω Google.',
       'Χρησιμοποιήστε το κουμπί <strong>Σύνδεση με Google</strong> στη σελίδα σύνδεσης και μπαίνετε κατευθείαν — χωρίς κωδικό, και χωρίς καμία αλλαγή στον λογαριασμό σας.',
       'Αν δεν το ζητήσατε εσείς, δεν χρειάζεται καμία ενέργεια.',
     ],
@@ -571,11 +571,11 @@ export function newsletterConfirmEmail(opts: {
   const { locale, confirmUrl } = opts;
 
   if (locale === 'en') {
-    return render('Confirm your Mazi newsletter subscription', {
+    return render('Confirm your Agora X newsletter subscription', {
       locale,
       title: 'Confirm your subscription',
       paragraphs: [
-        'Someone entered this address to receive the Mazi newsletter — what is being proposed, debated and decided across the platform.',
+        'Someone entered this address to receive the Agora X newsletter — what is being proposed, debated and decided across the platform.',
         'Confirm below and you will start receiving it. Every issue carries an unsubscribe link.',
         'If that was not you, ignore this message. Without the confirmation below nothing is ever sent to this address.',
       ],
@@ -583,11 +583,11 @@ export function newsletterConfirmEmail(opts: {
     });
   }
 
-  return render('Επιβεβαίωση εγγραφής στο newsletter του Mazi', {
+  return render('Επιβεβαίωση εγγραφής στο newsletter του Agora X', {
     locale,
     title: 'Επιβεβαίωση εγγραφής',
     paragraphs: [
-      'Κάποιος καταχώρησε αυτή τη διεύθυνση για το newsletter του Mazi — τι προτείνεται, τι συζητιέται και τι αποφασίζεται στην πλατφόρμα.',
+      'Κάποιος καταχώρησε αυτή τη διεύθυνση για το newsletter του Agora X — τι προτείνεται, τι συζητιέται και τι αποφασίζεται στην πλατφόρμα.',
       'Επιβεβαιώστε παρακάτω για να αρχίσετε να το λαμβάνετε. Κάθε αποστολή περιέχει σύνδεσμο διαγραφής.',
       'Αν δεν το κάνατε εσείς, αγνοήστε αυτό το μήνυμα. Χωρίς την παρακάτω επιβεβαίωση δεν στέλνεται ποτέ τίποτα σε αυτή τη διεύθυνση.',
     ],

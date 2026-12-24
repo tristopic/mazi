@@ -14,6 +14,7 @@ import { useCommunityDirectory } from '@/hooks/use-community-membership';
 import { api } from '@/lib/api';
 import { proposalEyebrow } from '@/lib/proposal-kind';
 import StatusBadge from '@/components/proposal/StatusBadge';
+import { cardActionKey } from '@/lib/proposal-status';
 import TierBadge from '@/components/surveys/TierBadge';
 import type { ActivityItem, ActivityPage, FeedKind, FeedScope, FeedStage } from '@shared/activity-feed';
 
@@ -29,7 +30,7 @@ export function ActivityFeedCard({ item }: { item: ActivityItem }) {
   const actor = item.actorName || item.actorUsername || item.uploaderName || item.authorName || t('activity.platform');
   const title = item.question || item.title || item.proposalQuestion || t('activity.platform');
   const date = new Date(item.createdAt);
-  const dateLabel = date.toLocaleString(locale === 'el' ? 'el-GR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const dateLabel = date.toLocaleString(locale === 'el' ? 'el-GR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const player = media && item.filePath ? item.kind === 'video'
     ? <video controls playsInline preload="none" poster={item.thumbPath ? `/media/${item.thumbPath}` : undefined} src={`/media/${item.filePath}`} className="aspect-video max-h-[480px] w-full rounded-sm bg-ink object-contain" aria-label={title} />
     : <audio controls preload="none" src={`/media/${item.filePath}`} className="w-full" aria-label={title} /> : undefined;
@@ -37,14 +38,14 @@ export function ActivityFeedCard({ item }: { item: ActivityItem }) {
     : completed ? t('activity.results')
     : item.feedType === 'survey' ? t('surveys.take')
     : !item.viewerIsMember ? t('activity.open')
-    : t(item.status === 'voting' ? 'activity.vote' : item.status === 'community_signal' ? 'activity.discuss' : 'activity.open');
+    : t(cardActionKey(item));
   return <EntityCard
     subject={media ? item.kind === 'video' ? 'video' : 'podcast' : item.feedType === 'proposal' ? 'proposal' : 'survey'}
     kindLabel={media ? t(item.kind === 'video' ? 'nav.videos' : 'nav.podcasts') : item.feedType === 'proposal' ? proposalEyebrow(t, item.kind) : t('surveys.title')}
     id={item.id} title={title} excerpt={item.solution || item.description || (media && !library ? item.proposalQuestion : item.topicTag)}
     href={href} ctaLabel={cta} tag={item.communityName || (item.feedType === 'survey' ? t('activity.platform') : undefined)}
     tagHref={item.communityId ? communityHref : undefined}
-    badge={item.feedType === 'proposal' ? <StatusBadge status={item.status || 'review'} /> : item.feedType === 'survey' ? <TierBadge tier={item.tier || 'community'} /> : undefined}
+    badge={item.feedType === 'proposal' ? <StatusBadge status={item.status || 'review'} step={item.livingStep} /> : item.feedType === 'survey' ? <TierBadge tier={item.tier || 'community'} /> : undefined}
     bookmarkKind={library ? undefined : media ? 'media' : item.feedType}
     thumbSrc={item.thumbPath} thumbnailKey={item.thumbnailKey} detail={player} inlineDetail={media}
     meta={<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
@@ -52,7 +53,7 @@ export function ActivityFeedCard({ item }: { item: ActivityItem }) {
       {item.actorUsername && item.actorUsername !== actor && <span>@{item.actorUsername}</span>}
       <span aria-hidden="true">·</span><time dateTime={item.createdAt} title={date.toLocaleString()}>{dateLabel}</time>
       {media && <><span aria-hidden="true">·</span><span>{t(library ? 'activity.library' : 'activity.proposalMedia')}</span></>}
-      {item.phaseDeadline && !completed && <span className="w-full pt-1 text-kyanos">{t('activity.until')}: {new Date(item.phaseDeadline).toLocaleString(locale === 'el' ? 'el-GR' : 'en-GB')}</span>}
+      {item.phaseDeadline && !completed && <span className="w-full pt-1 text-kyanos">{t('activity.until')}: {new Date(item.phaseDeadline).toLocaleString(locale === 'el' ? 'el-GR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>}
     </div>}
     actions={item.communityId && !item.viewerIsMember ? <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="max-w-md text-sm leading-relaxed text-ink-soft">{t('activity.joinHint')}</p>

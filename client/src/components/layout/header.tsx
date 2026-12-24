@@ -47,6 +47,7 @@ export default function Header({
   crumbs,
   title,
   code,
+  tools,
   wide = false,
 }: {
   compact?: boolean;
@@ -56,6 +57,8 @@ export default function Header({
   title?: ReactNode;
   /** A code before the title (number/code), e.g. a proposal's number. */
   code?: string;
+  /** The page's own tools; they take the place of the general search. */
+  tools?: ReactNode;
   /** Full-width bar for workspace pages. */
   wide?: boolean;
 } = {}) {
@@ -162,7 +165,7 @@ export default function Header({
               </nav>
             )}
             {title && (
-              <h1 className="m-0 flex min-w-0 items-baseline gap-2 text-ink" data-testid="topbar-title">
+              <h1 className={`m-0 flex min-w-0 items-baseline gap-2 text-ink ${tools ? "max-sm:sr-only" : ""}`} data-testid="topbar-title">
                 {code && <span className="ag-number-code shrink-0 text-ink-soft">{code}</span>}
                 <span className="truncate ag-title-zone-tab sm:ag-title-page">{title}</span>
               </h1>
@@ -184,7 +187,8 @@ export default function Header({
           ))}
         </nav>}
 
-        {compact && user && (
+        {tools}
+        {compact && user && !tools && (
           <div className={`hidden min-w-0 md:block ${title || crumbs?.length ? "w-[230px] shrink-0 lg:w-[280px]" : "flex-1 lg:max-w-[560px]"}`}>
             <SearchBar />
           </div>
@@ -192,7 +196,7 @@ export default function Header({
 
         {/* ── Icon cluster ── */}
         <div className="ml-auto flex flex-shrink-0 items-center gap-0.5 sm:gap-1">
-          {user && (
+          {user && !tools && (
             <Popover open={isSearchOpen} onOpenChange={setIsSearchOpen}>
               <PopoverTrigger asChild>
                 <button type="button" className={`${iconButtonClass} ${compact ? "md:hidden" : ""}`} aria-label={t('search.placeholder')} data-testid="button-open-search">

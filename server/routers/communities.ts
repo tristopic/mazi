@@ -191,7 +191,7 @@ export function registerCommunitiesRoutes(app: Express): void {
       const canViewContent = await canViewCommunityContent(community, req.user?.id);
       const [members, proposals] = await Promise.all([
         communityRepo.getCommunityMembers(communityId),
-        canViewContent ? proposalRepo.getProposals(communityId) : Promise.resolve([]),
+        canViewContent ? proposalRepo.listForSummary(communityId) : Promise.resolve([]),
       ]);
       const currentUserRole = req.user?.id
         ? await communityRepo.getCommunityMemberRole(communityId, req.user.id)

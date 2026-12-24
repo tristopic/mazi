@@ -1,72 +1,75 @@
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Switch, Route, Redirect, Router, useParams } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import NotFound from "@/pages/not-found";
-import HomePage from "@/pages/home-page";
-import LandingPage from "@/pages/landing-page";
-import AuthPage from "@/pages/auth-page";
 import Header from "@/components/layout/header";
 import AppShell from "@/components/layout/AppShell";
 import Footer from "@/components/layout/footer";
-import ProfilePage from "@/pages/profile-page";
-import HowItWorksPage from "@/pages/how-it-works";
-import FAQPage from "@/pages/faq";
-import TermsPage from "@/pages/terms";
-import PrivacyPage from "@/pages/privacy";
-import AnalyticsDashboard from "@/pages/analytics-dashboard";
-import AdminAccountsPage from "@/pages/admin-accounts";
-import AdminContentNoticesPage from "@/pages/admin-content-notices";
-import ReportContentPage from "@/pages/report-content";
-import CommunityDashboardPage from "@/pages/community-dashboard";
-import CommunitiesPage from "@/pages/communities";
-import MediaLibraryPage from "@/pages/media-library";
-import BookmarksPage from "@/pages/bookmarks";
-import AppearancePage from "@/pages/appearance";
-import SupportPage from "@/pages/support";
-import NewsletterConfirmPage from "@/pages/newsletter-confirm";
-import ConferenceRoomPage from "@/pages/conference-room";
-import ResetPasswordPage from "@/pages/reset-password";
-import ForgotPasswordPage from "@/pages/forgot-password";
-import VerifyEmailPage from "@/pages/verify-email";
-import UnsubscribePage from "@/pages/unsubscribe";
 import { LocaleSync } from "@/components/auth/LocaleSync";
 import { ThemeSync } from "@/components/auth/ThemeSync";
 import LegalUpdateNotice from "@/components/legal-update-notice";
-import VerifyBallotPage from "@/pages/verify-ballot";
-import InviteAcceptPage from "@/pages/invite-accept";
-import CommunitySettingsPage from "@/pages/community-settings";
-import { PlatformSettingsPage } from "@/pages/platform-settings";
-import NotificationsPage from "@/pages/notifications";
-import NotificationSettingsPage from "@/pages/notification-settings";
-import ProposalDetailPage from "@/pages/proposal-detail";
-import ProposalsPage from "@/pages/proposals-page";
-import FeedPage from "@/pages/feed-page";
-import SortitionScoringPage from "@/pages/sortition-scoring";
-import SortitionSynthesisPage from "@/pages/sortition-synthesis";
-import SortitionDashboardPage from "@/pages/sortition-dashboard";
-import SortitionBodyDetailPage from "@/pages/sortition-body-detail";
-import SortitionCeremonyPage from "@/pages/sortition-ceremony";
-import AmendmentAuthorReview from "@/pages/amendment-author-review";
-import AmendmentCommunitySignal from "@/pages/amendment-community-signal";
-import DeliberationWalkthrough from "@/pages/deliberation-walkthrough";
-import DemocracyPointsPage from "@/pages/democracy-points";
-import SurveysPage from "@/pages/surveys-page";
-import SurveyCreatePage from "@/pages/survey-create";
-import SurveyDetailPage from "@/pages/survey-detail";
-import SurveyTakePage from "@/pages/survey-take";
-import PanelOnboardingPage from "@/pages/panel-onboarding";
-import SurveyTrendsPage from "@/pages/survey-trends";
-import { CommunityForm } from "@/components/community/community-form";
-import { CommunityList } from "@/components/community/community-list";
-import { ProposalForm } from "@/components/proposal/proposal-form";
 import { AuthProvider, useAuth } from "./hooks/use-auth";
 import { useMobileAuthDeepLink } from "./hooks/use-mobile-auth";
 import { FeedbackWidget } from "@/components/FeedbackWidget";
 import { I18nProvider } from "./hooks/use-translation";
 import { ProtectedRoute } from "./lib/protected-route";
 import BottomNav from "@/components/layout/bottom-nav";
+import { page } from "./lib/lazy-page";
+
+// Each page is loaded when it is opened: a phone that follows a link to a
+// vote does not wait for the administrators' tables.
+const HomePage = page(() => import("@/pages/home-page"));
+const LandingPage = page(() => import("@/pages/landing-page"));
+const AuthPage = page(() => import("@/pages/auth-page"));
+const ProfilePage = page(() => import("@/pages/profile-page"));
+const HowItWorksPage = page(() => import("@/pages/how-it-works"));
+const FAQPage = page(() => import("@/pages/faq"));
+const TermsPage = page(() => import("@/pages/terms"));
+const PrivacyPage = page(() => import("@/pages/privacy"));
+const AnalyticsDashboard = page(() => import("@/pages/analytics-dashboard"));
+const AdminAccountsPage = page(() => import("@/pages/admin-accounts"));
+const AdminContentNoticesPage = page(() => import("@/pages/admin-content-notices"));
+const ReportContentPage = page(() => import("@/pages/report-content"));
+const CommunityDashboardPage = page(() => import("@/pages/community-dashboard"));
+const CommunitiesPage = page(() => import("@/pages/communities"));
+const MediaLibraryPage = page(() => import("@/pages/media-library"));
+const BookmarksPage = page(() => import("@/pages/bookmarks"));
+const AppearancePage = page(() => import("@/pages/appearance"));
+const SupportPage = page(() => import("@/pages/support"));
+const NewsletterConfirmPage = page(() => import("@/pages/newsletter-confirm"));
+const ConferenceRoomPage = page(() => import("@/pages/conference-room"));
+const ResetPasswordPage = page(() => import("@/pages/reset-password"));
+const ForgotPasswordPage = page(() => import("@/pages/forgot-password"));
+const VerifyEmailPage = page(() => import("@/pages/verify-email"));
+const UnsubscribePage = page(() => import("@/pages/unsubscribe"));
+const VerifyBallotPage = page(() => import("@/pages/verify-ballot"));
+const InviteAcceptPage = page(() => import("@/pages/invite-accept"));
+const CommunitySettingsPage = page(() => import("@/pages/community-settings"));
+const NotificationsPage = page(() => import("@/pages/notifications"));
+const NotificationSettingsPage = page(() => import("@/pages/notification-settings"));
+const ProposalDetailPage = page(() => import("@/pages/proposal-detail"));
+const ProposalsPage = page(() => import("@/pages/proposals-page"));
+const FeedPage = page(() => import("@/pages/feed-page"));
+const SortitionScoringPage = page(() => import("@/pages/sortition-scoring"));
+const SortitionSynthesisPage = page(() => import("@/pages/sortition-synthesis"));
+const SortitionDashboardPage = page(() => import("@/pages/sortition-dashboard"));
+const SortitionBodyDetailPage = page(() => import("@/pages/sortition-body-detail"));
+const SortitionCeremonyPage = page(() => import("@/pages/sortition-ceremony"));
+const AmendmentAuthorReview = page(() => import("@/pages/amendment-author-review"));
+const AmendmentCommunitySignal = page(() => import("@/pages/amendment-community-signal"));
+const DeliberationWalkthrough = page(() => import("@/pages/deliberation-walkthrough"));
+const DemocracyPointsPage = page(() => import("@/pages/democracy-points"));
+const SurveysPage = page(() => import("@/pages/surveys-page"));
+const SurveyCreatePage = page(() => import("@/pages/survey-create"));
+const SurveyDetailPage = page(() => import("@/pages/survey-detail"));
+const SurveyTakePage = page(() => import("@/pages/survey-take"));
+const PanelOnboardingPage = page(() => import("@/pages/panel-onboarding"));
+const SurveyTrendsPage = page(() => import("@/pages/survey-trends"));
+const PlatformSettingsPage = page(() => import("@/pages/platform-settings").then((m) => ({ default: m.PlatformSettingsPage })));
+const CommunityForm = page(() => import("@/components/community/community-form").then((m) => ({ default: m.CommunityForm })));
+const ProposalForm = page(() => import("@/components/proposal/proposal-form").then((m) => ({ default: m.ProposalForm })));
 
 function EditProposalFormPage() {
   const params = useParams();
@@ -128,6 +131,7 @@ function AppRouter() {
 
   return (
     <Router>
+      <Suspense fallback={<div className="min-h-dvh bg-paper" aria-busy="true" />}>
       <Switch>
         <Route path="/" component={LandingPage} />
         <Route path="/auth" component={AuthPage} />
@@ -219,6 +223,7 @@ function AppRouter() {
         <Route path="/privacy" component={PrivacyPage} />
         <Route component={NotFound} />
       </Switch>
+      </Suspense>
       {user && <BottomNav user={user} />}
     </Router>
   );

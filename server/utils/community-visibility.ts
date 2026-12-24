@@ -59,7 +59,7 @@ export function requireProposalContentAccess(param = 'id') {
   return async (req: any, res: any, next: any) => {
     try {
       const proposalId = parseInt(req.params[param], 10);
-      if (!Number.isFinite(proposalId)) {
+      if (!Number.isFinite(proposalId) || proposalId > 2_147_483_647) {
         return res.status(400).json({ message: 'invalid proposal id' });
       }
       const row = await proposalRepo.getVisibilityScope(proposalId);

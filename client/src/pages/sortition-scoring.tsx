@@ -216,7 +216,7 @@ export default function SortitionScoringPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CheckCircle className="w-5 h-5 text-green-500" />
+              <CheckCircle className="w-5 h-5 text-yper" />
               {t('sortition.scoring.scoreSubmitted')}
             </CardTitle>
           </CardHeader>
@@ -325,7 +325,7 @@ export default function SortitionScoringPage() {
             </div>
           )}
           {attendanceError && (
-            <div className="mt-3 flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700">
+            <div className="mt-3 flex items-center gap-2 p-3 bg-kata-wash border border-line rounded text-sm text-kata">
               <XCircle className="w-4 h-4 shrink-0" />
               <span>{attendanceError}</span>
             </div>
@@ -358,7 +358,7 @@ export default function SortitionScoringPage() {
         <CardContent>
           <div className="space-y-6">
             {assignment.responded && (
-              <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded text-sm text-amber-800">
+              <div className="flex items-center gap-2 p-3 bg-warn-wash border border-line rounded text-sm text-ink">
                 <CheckCircle className="w-4 h-4 shrink-0" />
                 <span>{t('sortition.scoring.alreadyScored')}</span>
               </div>
@@ -401,7 +401,7 @@ export default function SortitionScoringPage() {
             </div>
 
             {scoreError && (
-              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700">
+              <div className="flex items-center gap-2 p-3 bg-kata-wash border border-line rounded text-sm text-kata">
                 <XCircle className="w-4 h-4 shrink-0" />
                 <span>{scoreError}</span>
               </div>

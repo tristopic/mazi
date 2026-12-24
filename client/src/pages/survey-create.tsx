@@ -150,7 +150,7 @@ export default function SurveyCreatePage() {
                   <Label htmlFor="survey-intent">{t('surveys.create.promptTitle')}</Label>
                   <Textarea id="survey-intent" value={intent} onChange={(e) => setIntent(e.target.value)} rows={5} maxLength={2000} placeholder={t('surveys.create.promptHint')} className="text-base" disabled={busy} aria-describedby="survey-intent-hint" />
                   <p id="survey-intent-hint" className="text-sm text-muted-foreground">{t('redesign.surveys.intentHint')}</p>
-                  {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                  {error && <p role="alert" className="text-sm text-kata">{error}</p>}
                   <Button onClick={compile} disabled={intent.trim().length < 10 || busy} size="lg">
                     <Sparkles className="mr-2 h-4 w-4" />{busy ? t('surveys.create.compiling') : t('surveys.create.compile')}
                   </Button>
@@ -169,7 +169,7 @@ export default function SurveyCreatePage() {
                       <Input id="survey-title" value={title} onChange={(e) => { setTitle(e.target.value); setSaved(false); }} maxLength={200} className="h-11 text-base" />
                     </div>
                     {verdict && verdict.flags.length > 0 && (
-                      <details className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                      <details className="rounded-lg border border-line bg-warn-wash p-4 text-sm text-ink">
                         <summary className="cursor-pointer font-medium">{t('surveys.detail.gkWarn')}</summary>
                         <div className="mt-3 space-y-2">
                           {!verdict.approved && <p>{t('surveys.create.flagsBlocked')}</p>}
@@ -182,7 +182,7 @@ export default function SurveyCreatePage() {
                         <li key={item.id} className="space-y-3 rounded-lg border p-4 sm:p-5">
                           <div className="flex items-center justify-between gap-3">
                             <Label htmlFor={`survey-question-${item.id}`} className="text-base font-semibold">{t('redesign.surveys.question', { n: i + 1 })}</Label>
-                            <Button variant="ghost" size="icon" className="text-red-700" aria-label={t('redesign.surveys.removeQuestion', { n: i + 1 })} disabled={editableItems.length <= 1} onClick={() => patchItem(item.id, { deleted: true })}>
+                            <Button variant="ghost" size="icon" className="text-kata" aria-label={t('redesign.surveys.removeQuestion', { n: i + 1 })} disabled={editableItems.length <= 1} onClick={() => patchItem(item.id, { deleted: true })}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
@@ -212,7 +212,7 @@ export default function SurveyCreatePage() {
                       <p>{t('surveys.create.moduleNote')}</p>
                     </div>
                   </details>
-                  {error && <p role="alert" className="flex items-start gap-2 text-sm text-red-700"><AlertTriangle className="h-4 w-4 shrink-0" />{error}</p>}
+                  {error && <p role="alert" className="flex items-start gap-2 text-sm text-kata"><AlertTriangle className="h-4 w-4 shrink-0" />{error}</p>}
                   {saved && <p role="status" className="text-sm text-primary">{t('redesign.surveys.saved')}</p>}
                   {!editedValid && <p className="text-sm text-muted-foreground">{t('redesign.surveys.validation')}</p>}
                   <div className="border-t pt-5 space-y-4">

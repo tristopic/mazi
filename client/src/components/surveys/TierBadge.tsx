@@ -11,7 +11,7 @@ export default function TierBadge({ tier }: { tier: string }) {
   return tier === 'certified' ? (
     <Badge className="bg-primary"><ShieldCheck className="w-3 h-3 mr-1" />{t('surveys.tier.certified')}</Badge>
   ) : (
-    <Badge variant="outline" className="border-amber-400 text-amber-700 bg-amber-50">
+    <Badge variant="outline" className="border-warn text-warn bg-warn-wash">
       {t('surveys.tier.community')}
     </Badge>
   );

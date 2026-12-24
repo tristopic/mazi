@@ -164,6 +164,7 @@ export async function transitionProposal(
   // draft → voting is the direct-vote track only; final_review belongs to
   // the deliberation track only.
   const track = (proposal as any).track ?? 'deliberation';
+  if (track === 'living') throw new Error('A living text moves only by its own steps (server/living)');
   if (currentState === 'draft' && newState === 'voting' && track !== 'vote') {
     throw new Error('Only direct-vote proposals can go straight from draft to voting');
   }

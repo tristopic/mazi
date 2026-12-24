@@ -344,7 +344,7 @@ export default function ProfilePage() {
                         {t('panel.copy')}
                       </Button>
                     </div>
-                    <p className="text-sm text-amber-700">{t('anon.exportWarning')}</p>
+                    <p className="text-sm text-warn">{t('anon.exportWarning')}</p>
                   </div>
                 )}
 

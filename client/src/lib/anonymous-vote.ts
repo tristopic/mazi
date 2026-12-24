@@ -20,9 +20,11 @@ import {
   blind,
   unblind,
   bytesToBase64,
+  base64ToBytes,
   type PublicKey,
 } from '@shared/blind-sig';
 import { api } from './api';
+import { ballotOwner, isMine, ownedBy } from './ballot-owner';
 
 // Classic ballots use 'yes' | 'no' | 'abstain'; option ballots use ids like
 // 'final', 'counter_12', 'status_quo'. The blind-signature crypto is
@@ -32,6 +34,10 @@ export type AnonymousChoice = string;
 
 export interface AnonymousReceipt {
   proposalId: number;
+  /** Which election of a living text; absent for a proposal that votes once. */
+  election?: number;
+  /** Whose it is, on a device that more than one member uses. Never sent. */
+  member?: number;
   token: string;       // base64 of the 40-byte token
   preparedMsg: string; // base64 of the prepared message (RFC 9474 Randomized)
   signature: string;   // base64 RSA-PSS signature
@@ -45,6 +51,15 @@ export interface AnonymousReceipt {
 }
 
 const STORAGE_KEY = 'mazi_anon_receipts_v1';
+
+/** A living text holds several elections, each with its own key, ballot and receipt. */
+interface OfVote { proposalId: number; election?: number; member?: number }
+const sameVote = (x: OfVote, proposalId: number, election?: number) => x.proposalId === proposalId && x.election === election;
+/** …of the member who is signed in. */
+const mine = (x: OfVote, proposalId: number, election?: number) => sameVote(x, proposalId, election) && isMine(x);
+/** What `next` takes the place of: the same vote of the same member. */
+const replacedBy = (next: OfVote) => (x: OfVote) => sameVote(x, next.proposalId, next.election) && ownedBy(x, next.member);
+const place = (proposalId: number, election?: number) => (election === undefined ? `/api/proposals/${proposalId}` : `/api/deliberations/${proposalId}/elections/${election}`);
 
 /** Load every receipt stored locally. */
 export function loadReceipts(): AnonymousReceipt[] {
@@ -66,12 +81,13 @@ export function loadReceipts(): AnonymousReceipt[] {
 }
 
 /** Receipt for a specific proposal, if any. */
-export function getReceipt(proposalId: number): AnonymousReceipt | undefined {
-  return loadReceipts().find(r => r.proposalId === proposalId);
+export function getReceipt(proposalId: number, election?: number): AnonymousReceipt | undefined {
+  return loadReceipts().find(r => mine(r, proposalId, election));
 }
 
 function saveReceipt(r: AnonymousReceipt): void {
-  const list = loadReceipts().filter(x => x.proposalId !== r.proposalId);
+  const replaced = replacedBy(r);
+  const list = loadReceipts().filter(x => !replaced(x));
   list.push(r);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
 }
@@ -109,6 +125,10 @@ function drawJitterMs(): number {
  */
 export interface PendingBallot {
   proposalId: number;
+  /** Which election of a living text; absent for a proposal that votes once. */
+  election?: number;
+  /** Whose it is, on a device that more than one member uses. Never sent. */
+  member?: number;
   token: string;       // base64 of the 40-byte token
   preparedMsg: string; // base64 of the prepared message
   signature: string;   // base64 unblinded RSA-PSS signature
@@ -131,19 +151,44 @@ function loadPendingBallots(): PendingBallot[] {
   }
 }
 
-export function getPendingBallot(proposalId: number): PendingBallot | undefined {
-  return loadPendingBallots().find(b => b.proposalId === proposalId);
+export function getPendingBallot(proposalId: number, election?: number): PendingBallot | undefined {
+  return loadPendingBallots().find(b => mine(b, proposalId, election));
 }
 
 function savePendingBallot(b: PendingBallot): void {
-  const list = loadPendingBallots().filter(x => x.proposalId !== b.proposalId);
+  const replaced = replacedBy(b);
+  const list = loadPendingBallots().filter(x => !replaced(x));
   list.push(b);
   localStorage.setItem(PENDING_KEY, JSON.stringify(list));
 }
 
-export function clearPendingBallot(proposalId: number): void {
-  const list = loadPendingBallots().filter(x => x.proposalId !== proposalId);
+export function clearPendingBallot(proposalId: number, election?: number, owner: { member?: number } = ballotOwner()): void {
+  const cleared = replacedBy({ proposalId, election, ...owner });
+  const list = loadPendingBallots().filter(x => !cleared(x));
   localStorage.setItem(PENDING_KEY, JSON.stringify(list));
+}
+
+/**
+ * A signature that was asked for and not answered yet. Kept until the answer
+ * is safely stored: if the connection drops in between, the next try repeats
+ * the same request and gets the same signature, instead of finding out that
+ * this member's one signature was already given to nobody.
+ */
+interface SignRequest {
+  proposalId: number;
+  election?: number;
+  member?: number;
+  token: string; preparedMsg: string; blindingFactor: string; blinded: string;
+  publicKey: PublicKey;
+}
+const ASKED_KEY = 'mazi_sign_requests_v1';
+function loadRequests(): SignRequest[] {
+  try { const x = JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]'); return Array.isArray(x) ? x : []; } catch { return []; }
+}
+function keepRequest(proposalId: number, election: number | undefined, r: SignRequest | null): void {
+  const list = loadRequests().filter((x) => !mine(x, proposalId, election));
+  if (r) list.push(r);
+  localStorage.setItem(ASKED_KEY, JSON.stringify(list));
 }
 
 /**
@@ -154,19 +199,32 @@ export function clearPendingBallot(proposalId: number): void {
 export async function requestAnonymousBallot(
   proposalId: number,
   choice: AnonymousChoice,
+  /** For a living text: its election, and how long that stays open. */
+  of?: { election: number; opensFor: number },
 ): Promise<PendingBallot> {
   // 1. Fetch the public key.
-  const keyResp = await api.get<PublicKey>(`/api/proposals/${proposalId}/blind-key`);
+  const keyResp = await api.get<PublicKey>(`${place(proposalId, of?.election)}/blind-key`);
   const publicKey = keyResp.data;
 
   // 2. Generate token + blinding factor + blinded value.
-  const minCastTime = Date.now() + MIN_CAST_DELAY_MS + drawJitterMs();
-  const req = await blind(publicKey, minCastTime);
+  // Close to the end of a vote the delay shrinks: a ballot that matures after
+  // the count would not be a vote at all.
+  const wait = Math.min(MIN_CAST_DELAY_MS + drawJitterMs(), of ? Math.max(0, of.opensFor) / 3 : Infinity);
+  const minCastTime = Math.ceil(Date.now() + wait);
+  let asked = loadRequests().find((x) => mine(x, proposalId, of?.election) && x.publicKey.n === publicKey.n);
+  if (!asked) {
+    const req = await blind(publicKey, minCastTime);
+    asked = {
+      proposalId, ...(of ? { election: of.election } : {}), ...ballotOwner(), publicKey, blinded: req.blinded,
+      token: bytesToBase64(req.token), preparedMsg: bytesToBase64(req.preparedMsg), blindingFactor: bytesToBase64(req.blindingFactor),
+    };
+    keepRequest(proposalId, of?.election, asked);
+  }
 
   // 3. Get the server's blind signature.
   const bsResp = await api.post<{ signature: string; publicKey: PublicKey }>(
-    `/api/proposals/${proposalId}/blind-sign`,
-    { blindedToken: req.blinded },
+    `${place(proposalId, of?.election)}/blind-sign`,
+    { blindedToken: asked.blinded },
   );
 
   // 4. Unblind to recover a valid RSA-PSS signature on the prepared message.
@@ -174,9 +232,9 @@ export async function requestAnonymousBallot(
   // prepared message must be stored and reused for finalize + verification.
   const sig = await unblind(
     bsResp.data.signature,
-    req.token,
-    req.preparedMsg,
-    req.blindingFactor,
+    base64ToBytes(asked.token),
+    base64ToBytes(asked.preparedMsg),
+    base64ToBytes(asked.blindingFactor),
     bsResp.data.publicKey,
   );
 
@@ -184,8 +242,10 @@ export async function requestAnonymousBallot(
   // castPendingBallot) once the anonymity delay elapses.
   const pending: PendingBallot = {
     proposalId,
-    token: bytesToBase64(req.token),
-    preparedMsg: bytesToBase64(req.preparedMsg),
+    ...(of ? { election: of.election } : {}),
+    ...(asked.member === undefined ? {} : { member: asked.member }),
+    token: asked.token,
+    preparedMsg: asked.preparedMsg,
     signature: sig,
     publicKey: bsResp.data.publicKey,
     choice,
@@ -193,6 +253,7 @@ export async function requestAnonymousBallot(
     requestedAt: new Date().toISOString(),
   };
   savePendingBallot(pending);
+  keepRequest(proposalId, of?.election, null);
   return pending;
 }
 
@@ -208,8 +269,8 @@ export async function requestAnonymousBallot(
  * See docs/compliance/AUDIT_IDENTITY_VOTE_ANONYMITY.md §G5
  */
 export async function castPendingBallot(pending: PendingBallot): Promise<AnonymousReceipt> {
-  const { proposalId, choice } = pending;
-  const voteResp = await fetch(`/api/proposals/${proposalId}/anonymous-vote`, {
+  const { proposalId, election, choice } = pending;
+  const voteResp = await fetch(`${place(proposalId, election)}/anonymous-vote`, {
     method: 'POST',
     // ngrok-skip-browser-warning: a cookieless request through an ngrok
     // tunnel otherwise gets the HTML warning interstitial (the bypass
@@ -239,6 +300,8 @@ export async function castPendingBallot(pending: PendingBallot): Promise<Anonymo
   // the choice (see AnonymousReceipt).
   const receipt: AnonymousReceipt = {
     proposalId,
+    ...(election === undefined ? {} : { election }),
+    ...(pending.member === undefined ? {} : { member: pending.member }),
     token: pending.token,
     preparedMsg: pending.preparedMsg,
     signature: pending.signature,
@@ -248,8 +311,27 @@ export async function castPendingBallot(pending: PendingBallot): Promise<Anonymo
     storedAt: new Date().toISOString(),
   };
   saveReceipt(receipt);
-  clearPendingBallot(proposalId);
+  // Unless the voter has changed it while it was on its way.
+  const now = loadPendingBallots().find(replacedBy(pending));
+  if (now?.choice === choice) clearPendingBallot(proposalId, election, pending);
   return receipt;
+}
+
+/**
+ * A new choice on the ballot this device already holds, for elections where
+ * the last ballot counts. Nothing is asked of the server that knows who the
+ * voter is: the same token is cast again. False when there is none here.
+ */
+export function changeBallot(proposalId: number, election: number, choice: AnonymousChoice): PendingBallot | null {
+  const waiting = getPendingBallot(proposalId, election);
+  const cast = getReceipt(proposalId, election);
+  if (!waiting && !cast) return null;
+  const next: PendingBallot = waiting ? { ...waiting, choice } : {
+    proposalId, election, ...ballotOwner(), token: cast!.token, preparedMsg: cast!.preparedMsg, signature: cast!.signature, publicKey: cast!.publicKey,
+    choice, minCastTime: Date.now(), requestedAt: new Date().toISOString(),
+  };
+  savePendingBallot(next);
+  return next;
 }
 
 /**
@@ -273,8 +355,8 @@ export async function castMaturedPendingBallots(): Promise<number> {
       const message = e instanceof Error ? e.message : '';
       // Counted elsewhere (double-spend) or the vote closed — drop it so it
       // doesn't retry forever; anything else stays pending for retry.
-      if (/already|duplicate|closed|410/i.test(message)) {
-        clearPendingBallot(pending.proposalId);
+      if (/already|duplicate|closed|410|not open|δεν είναι ανοιχτή/i.test(message)) {
+        clearPendingBallot(pending.proposalId, pending.election, pending);
       }
     }
   }

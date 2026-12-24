@@ -35,7 +35,7 @@ const SETTINGS_GROUPS: SettingGroupDef[] = [
   {
     title: "platformSettings.general",
     settings: [
-      { key: "platform_name", label: "platformSettings.platformName", type: "text", default: "Mazi" },
+      { key: "platform_name", label: "platformSettings.platformName", type: "text", default: "Agora X" },
       { key: "platform_description", label: "platformSettings.platformDescription", type: "textarea", default: "" },
       { key: "default_community_type", label: "platformSettings.defaultCommunityType", type: "select", options: ["autonomous", "managed"], default: "autonomous" },
       { key: "default_language", label: "platformSettings.defaultLanguage", type: "select", options: ["en", "el"], default: "el" },
@@ -163,12 +163,12 @@ export function PlatformSettingsPage() {
           <Button variant="outline" onClick={loadSettings}>{t('redesign.personal.tryAgain')}</Button>
         </div>}
         {error && (
-          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+          <div role="alert" className="bg-kata-wash border border-line text-kata px-4 py-3 rounded-lg">
             {error}
           </div>
         )}
         {saved && (
-          <div role="status" className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
+          <div role="status" className="bg-yper-wash border border-line text-yper px-4 py-3 rounded-lg">
             {t("platformSettings.saved")}
           </div>
         )}

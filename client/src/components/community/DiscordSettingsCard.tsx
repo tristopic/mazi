@@ -64,7 +64,7 @@ export function DiscordSettingsCard({ communityId }: { communityId: string | num
   });
 
   const privacyBox = !state.contentPublic && (
-    <label className="flex items-start gap-3 rounded-lg border border-amber-300/60 bg-amber-50/60 p-3 text-sm dark:border-amber-500/30 dark:bg-amber-500/5">
+    <label className="flex items-start gap-3 rounded-lg border border-line bg-warn-wash p-3 text-sm">
       <Checkbox
         checked={allowPrivate}
         onCheckedChange={(v) => {

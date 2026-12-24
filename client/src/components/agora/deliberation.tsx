@@ -164,17 +164,20 @@ export function ConsoleGroup({
   hint,
   children,
   className,
+  caption,
 }: {
   zone: ConsoleZone;
   title: string;
   hint?: string;
   children: ReactNode;
   className?: string;
+  /** Keep the caption on narrow screens too. */
+  caption?: boolean;
 }) {
   const g = GROUP[zone];
   return (
     <div role="group" aria-label={title} className={cn('flex min-w-0 flex-col gap-1 rounded-md border-2 px-2 pb-1.5 pt-1', g.box, className)}>
-      <p className="m-0 flex items-baseline gap-1.5 max-lg:sr-only">
+      <p className={cn('m-0 flex items-baseline gap-1.5', !caption && 'max-lg:sr-only')}>
         <span className={cn('ag-label-caption', g.caption)}>{title}</span>
         {hint && <span className="ag-label-meta text-ink-soft max-xl:hidden">{hint}</span>}
       </p>
@@ -194,9 +197,9 @@ export function ConsoleBar({ target, children }: { target?: ReactNode; children:
     >
       <div className="flex flex-wrap items-stretch gap-2 lg:flex-nowrap">
         {target && (
-          <div className="flex min-w-0 items-center gap-2 max-lg:w-full lg:w-[220px] lg:shrink-0 lg:flex-col lg:items-start lg:justify-center lg:gap-1">
+          <div className="flex min-w-0 items-center gap-2 max-lg:w-full lg:w-[168px] lg:shrink-0 lg:flex-col lg:items-start lg:justify-center lg:gap-1">
             <span className="ag-label-caption uppercase text-ink-soft">{t('v4.console.for')}</span>
-            <span className="flex min-w-0 items-center gap-1.5">{target}</span>
+            <span className="flex w-full min-w-0 items-center gap-1.5">{target}</span>
           </div>
         )}
         {children}

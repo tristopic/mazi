@@ -453,6 +453,12 @@ export function startJobQueue(): () => Promise<void> {
     enqueueJob({ type: 'phase_auto_advance', data: {} }).catch(() => {});
   });
 
+  // Living texts: periods and steps that ended. Opening one brings it up to
+  // date anyway; this is for those nobody opens, and for the notices.
+  const livingSweepId = everyAcrossInstances('living_sweep', 30_000, () => {
+    import('../living').then(({ sweep }) => sweep()).catch((err) => console.error('[living] sweep failed:', err));
+  });
+
   // Sortition timeout sweep: replaces non-responders and completes timed-out
   // bodies (advancing their proposal out of sortition_synthesis). Deadlines
   // are hours-scale, so a 5-minute sweep is ample. Without this the
@@ -517,6 +523,7 @@ export function startJobQueue(): () => Promise<void> {
     clearInterval(anchorSweepId);
     clearTimeout(firstAnchorId);
     clearInterval(autoAdvanceId);
+    clearInterval(livingSweepId);
     clearInterval(sortitionSweepId);
     clearInterval(reminderSweepId);
     clearInterval(conferenceReminderId);

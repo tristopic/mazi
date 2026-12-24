@@ -4,6 +4,7 @@
 import type { TranslationDictionary } from '../lib/i18n-types';
 import { redesignShellEn } from './redesign-shell';
 import { agoraV4En } from './agora-v4';
+import { livingEn } from './living';
 import { redesignCommunityEn } from './redesign-community';
 import { redesignSurveysEn } from './redesign-surveys';
 import { redesignFeedEn } from './redesign-feed';
@@ -24,12 +25,12 @@ const en: TranslationDictionary = {
 
   // Participation Points
   'points.title': 'Participation Points',
-  'points.subtitle': 'Your record of contribution to Mazi.',
+  'points.subtitle': 'Your record of contribution to Agora X.',
   'points.balance': 'Current balance',
   'points.lifetime': 'Lifetime earned',
   'points.honestTitle': 'What Participation Points are',
   'points.honestBody': 'Participation Points record the work you put into collective decisions: proposing, amending, voting, serving on a jury. They are not a token or a cryptocurrency, and they cannot be bought or traded.',
-  'points.honestRedemption': 'Points have no monetary value yet. Redemption opens only once Mazi has real revenue to back it; until then your balance is a transparent, permanent record of your contribution.',
+  'points.honestRedemption': 'Points have no monetary value yet. Redemption opens only once Agora X has real revenue to back it; until then your balance is a transparent, permanent record of your contribution.',
   'points.scheduleTitle': 'How points are earned',
   'points.scheduleHint': 'A fixed, public schedule. Points reward the act of well-formed participation, never the outcome of a vote.',
   'points.cap': 'Up to {max} per {days} days',
@@ -41,7 +42,7 @@ const en: TranslationDictionary = {
   'points.historyTitle': 'Your contribution history',
   'points.historyEmpty': 'You have not earned any Participation Points yet. Take part in a proposal, a vote or a sortition jury to start.',
   'points.redeemTitle': 'Redeem points',
-  'points.redeemClosed': 'Redemption is not open yet. It opens once Mazi has real revenue to back a payout — until then your points remain a transparent record of contribution.',
+  'points.redeemClosed': 'Redemption is not open yet. It opens once Agora X has real revenue to back a payout — until then your points remain a transparent record of contribution.',
   'points.redeemVerify': 'Redeeming points requires an identity-verified account.',
   'points.redeemAmount': 'Points to redeem',
   'points.redeemSubmit': 'Request redemption',
@@ -91,7 +92,7 @@ const en: TranslationDictionary = {
   "auth.discord_unavailable": "Discord sign-in is not available right now.",
   "discord.card_help": "Post the community's news into a Discord channel: new proposals, votes opening and closing, results and meetings. Each post links back here. Voting always happens on the platform.",
   "discord.step1": "In Discord, open the channel settings → Integrations → Webhooks.",
-  "discord.step2": "Create a webhook (name it e.g. Mazi) and click \"Copy Webhook URL\".",
+  "discord.step2": "Create a webhook (name it e.g. Agora X) and click \"Copy Webhook URL\".",
   "discord.step3": "Paste it below and connect. A welcome message will appear in the channel.",
   "discord.url_label": "Discord webhook URL",
   "discord.connect": "Connect",
@@ -153,7 +154,7 @@ const en: TranslationDictionary = {
 
   // ─── Email notification settings ──────────────────────────────────────────
   'emailPrefs.title': 'Notification settings',
-  'emailPrefs.intro': 'Choose which optional emails Mazi may send you. In-app notifications are unaffected.',
+  'emailPrefs.intro': 'Choose which optional emails Agora X may send you. In-app notifications are unaffected.',
   'emailPrefs.masterTitle': 'Optional email',
   'emailPrefs.masterHint': 'The master switch. While it is off no optional email is sent at all, whatever the individual categories say.',
   'emailPrefs.masterLabel': 'Send me optional email',
@@ -179,7 +180,7 @@ const en: TranslationDictionary = {
   'unsubscribe.title': 'Stop optional email',
   'unsubscribe.checking': 'Checking the link…',
   'unsubscribe.invalid': 'This link is not valid or has been replaced. You can change your preferences in notification settings.',
-  'unsubscribe.confirmBody': 'This stops all optional email from Mazi. In-app notifications carry on as normal.',
+  'unsubscribe.confirmBody': 'This stops all optional email from Agora X. In-app notifications carry on as normal.',
   'unsubscribe.securityNote': 'Security email (password reset, password-changed confirmation) will still be sent.',
   'unsubscribe.confirm': 'Stop all optional email',
   'unsubscribe.done': 'Done — you will not receive any more optional email.',
@@ -190,7 +191,7 @@ const en: TranslationDictionary = {
   'verifyEmail.checking': 'Confirming…',
   'verifyEmail.done': 'Your address is confirmed. Thank you.',
   'verifyEmail.invalid': 'This link is not valid, has expired, or the address on the account changed after it was sent. Request a new one.',
-  'verifyEmail.continue': 'Continue to Mazi',
+  'verifyEmail.continue': 'Continue to Agora X',
   'verifyEmail.requestNew': 'Request a new link',
   'verifyEmail.statusTitle': 'Email address',
   'verifyEmail.statusVerified': 'Your address is confirmed.',
@@ -225,7 +226,7 @@ const en: TranslationDictionary = {
   'auth.loginSuccess': 'Login successful',
   'auth.registerSuccess': 'Registration successful',
   'auth.heroTitle': 'Welcome to the co-drafting and participatory governance platform',
-  'auth.heroSubtitle': 'Mazi is a platform where you create communities and decide together: take an issue through co-drafting or straight to a vote, and measure what members think through anonymous polls.',
+  'auth.heroSubtitle': 'Agora X is a platform where you create communities and decide together: take an issue through co-drafting or straight to a vote, and measure what members think through anonymous polls.',
   'auth.heroFeature1Title': 'Submit proposals',
   'auth.heroFeature1Desc': 'Propose ideas and solutions — the community evaluates and improves them',
   'auth.heroFeature2Title': 'Co-draft with the community',
@@ -403,7 +404,7 @@ const en: TranslationDictionary = {
   // Ballot
 
   // App
-  'app.title': 'Mazi — decide together',
+  'app.title': 'Agora X — decide together',
   'app.description': 'Where an association, a neighbourhood or a group discusses, votes and decides.',
 
   // Not Found
@@ -414,7 +415,7 @@ const en: TranslationDictionary = {
   'common.cancel': 'Cancel',
   'common.back': 'Back',
   'common.close': 'Close',
-  'brand.name': 'Mazi',
+  'brand.name': 'Agora X',
   'common.loading': 'Loading...',
   'common.from': 'From',
   'common.by': 'by',
@@ -707,9 +708,9 @@ const en: TranslationDictionary = {
   'walkthrough.summary_ratify': 'Community approves or rejects',
   'walkthrough.step7_name': 'Decided',
 'walkthrough.hiw_hero_title': 'The Co-drafting Process',
-  'walkthrough.hiw_hero_subtitle': 'On Mazi you create communities and decide together. Each community sets its own rules and takes its issues either through co-drafting — where the proposal is improved before it is voted on — or straight to a vote. The aim: turn spontaneous participation into a documented, transparent decision.',
+  'walkthrough.hiw_hero_subtitle': 'On Agora X you create communities and decide together. Each community sets its own rules and takes its issues either through co-drafting — where the proposal is improved before it is voted on — or straight to a vote. The aim: turn spontaneous participation into a documented, transparent decision.',
   'walkthrough.hiw_phase_label': 'PHASE',
-  'walkthrough.hiw_different_title': 'What Makes Mazi Different',
+  'walkthrough.hiw_different_title': 'What Makes Agora X Different',
   'walkthrough.hiw_innovation1_title': 'Co-drafting, Not Just Voting',
   'walkthrough.hiw_innovation1_desc': 'A vote can go through co-drafting first: members suggest improvements and counter-proposals, so the final text ends up better than the original idea. When that is not needed, it goes straight to a vote.',
   'walkthrough.hiw_innovation2_title': 'Counter-Proposals Are Not Buried',
@@ -793,7 +794,7 @@ const en: TranslationDictionary = {
   'walkthrough.verified_ballot': 'Verified Ballot',
   'walkthrough.identity_flow': 'Identity Verification Flow',
   'walkthrough.pdf_upload': 'Upload Signed PDF',
-  'walkthrough.pdf_upload_desc': 'The signed PDF is uploaded to Mazi for verification',
+  'walkthrough.pdf_upload_desc': 'The signed PDF is uploaded to Agora X for verification',
   'walkthrough.four_gate_validation': '4-Gate PDF Validation',
   'walkthrough.four_gate_desc': 'Signature → Signer → Token → Content — all must pass',
   'walkthrough.security_afm': 'AFM-based identity binding',
@@ -934,10 +935,10 @@ const en: TranslationDictionary = {
 
   // Landing page
   'landing.heroTitle': 'Decisions made together — by co-drafting, not noise.',
-  'landing.heroSubtitle': 'Mazi is a platform where you create communities and decide together: each community brings its issues to co-drafting or straight to a vote, and measures what its members think through anonymous polls.',
+  'landing.heroSubtitle': 'Agora X is a platform where you create communities and decide together: each community brings its issues to co-drafting or straight to a vote, and measures what its members think through anonymous polls.',
   'landing.getStarted': 'Get started',
   'landing.signIn': 'Sign in',
-  'landing.featuresTitle': 'How Mazi works',
+  'landing.featuresTitle': 'How Agora X works',
   'landing.liveNow': 'Live now',
   'landing.liveNowMore': 'All proposals',
   'landing.stamp': 'Shape the future',
@@ -985,7 +986,7 @@ const en: TranslationDictionary = {
   'vote.quorumShort': 'Quorum',
   'vote.panelTitle': 'Final Ratification Vote',
   'vote.ballotPendingTitle': 'Your ballot is sealed — casting in a moment',
-  'vote.ballotPendingBody': 'Your vote is cast automatically within the next 2–3 minutes, at a random moment, so it cannot be tied to your session. Stay on Mazi until the receipt appears. If you leave earlier, the ballot stays on this device and is cast the next time you open the app, as long as the vote is still open.',
+  'vote.ballotPendingBody': 'Your vote is cast automatically within the next 2–3 minutes, at a random moment, so it cannot be tied to your session. Stay on Agora X until the receipt appears. If you leave earlier, the ballot stays on this device and is cast the next time you open the app, as long as the vote is still open.',
   'vote.ballotCasting': 'Casting your ballot…',
   'vote.castYourVote': 'Cast your vote on this proposal:',
   'vote.changeYourVote': 'Update your vote:',
@@ -1244,13 +1245,13 @@ const en: TranslationDictionary = {
   'hiw.communities_settings_note': 'In an autonomous community most of these are open questions put to the members: you see them, you see how everyone else voted, and you vote, on the community settings page.',
 
   'hiw.engagement_title': 'Engagement tools',
-  'hiw.engagement_subtitle': 'Beyond the proposal lifecycle, Mazi offers four surfaces that make co-drafting feel alive — all built on the same community and sortition-body data.',
+  'hiw.engagement_subtitle': 'Beyond the proposal lifecycle, Agora X offers four surfaces that make co-drafting feel alive — all built on the same community and sortition-body data.',
   'hiw.engagement_conferences_title': 'Real-time meetings',
   'hiw.engagement_conferences_desc': 'Community conferences (admin-scheduled) and private co-drafting rooms for sortition bodies. Self-hosted LiveKit, automatic notification to all members, one-click calendar link (.ics), host-only End-call, and a recent-calls history with duration and participants.',
   'hiw.engagement_media_title': 'Media production',
   'hiw.engagement_media_desc': "Every proposal page ships a Media Studio that writes Greek scripts for a podcast and a short video automatically from the community's data. You produce the audio/video externally and upload it back. The author picks one as 'Featured' — that's the one that lands in the Feed with a shareable social-card preview.",
   'hiw.engagement_feed_title': 'Platform feed',
-  'hiw.engagement_feed_desc': "A single page with the most recent featured podcasts and videos from every proposal in co-drafting. Discover what Mazi is debating right now, play inline, jump to the full proposal to participate.",
+  'hiw.engagement_feed_desc': "A single page with the most recent featured podcasts and videos from every proposal in co-drafting. Discover what Agora X is debating right now, play inline, jump to the full proposal to participate.",
   'hiw.engagement_notifications_title': 'On-device notifications',
   'hiw.engagement_notifications_desc': 'In-app bell plus optional Web Push to phone or laptop for: sortition room opens, community conferences scheduled, and proposal-lifecycle milestones. Push payloads are end-to-end encrypted.',
 
@@ -1622,7 +1623,7 @@ const en: TranslationDictionary = {
   'nav.feed': 'Feed',
   'media.tabLabel': 'Media',
   'media.studio': 'Media Studio',
-  'media.studioDescription': 'Produce a podcast and a short video for the proposal. Mazi writes the script; you generate the media with NotebookLM (or any tool of your choice) and upload it back here. The featured podcast/video appears in the platform feed and is shareable to social.',
+  'media.studioDescription': 'Produce a podcast and a short video for the proposal. Agora X writes the script; you generate the media with NotebookLM (or any tool of your choice) and upload it back here. The featured podcast/video appears in the platform feed and is shareable to social.',
   'media.podcastTitle': 'Podcast (MP3)',
   'media.podcastDescription': 'Produce a 3–5 minute podcast for this proposal.',
   'media.podcastScriptHint': 'Paste this script into NotebookLM (Audio Overview) or another TTS tool to generate the audio. Then upload the MP3 here.',
@@ -1693,7 +1694,7 @@ const en: TranslationDictionary = {
   'media.fileMissingHint': 'The file could not be found on the server (likely lost after a server restart). Delete this entry and re-upload the file.',
   'media.overviewHeading': 'Podcast & video',
 
-  'feed.title': 'Mazi Feed',
+  'feed.title': 'Agora X Feed',
   'feed.subtitle': 'Short podcasts and videos from proposals in co-drafting. Pick one to read, discuss, and vote.',
   'feed.filterAll': 'All',
   'feed.filterProposals': 'Votes',
@@ -1834,7 +1835,7 @@ const en: TranslationDictionary = {
   'walkthrough.hiw_featureF_3': 'Changes only via AI, amendments protected',
   'walkthrough.demo_final_merged': 'Creation of a low-emission zone (LEZ) in the historic centre, with free public transport inside the zone, promotion of electric vehicles and a strengthened bike-lane network on the main axes.',
   'walkthrough.demo_final_alternative': 'Construction of underground parking on the edges of the historic centre, with free public transport from the car parks into the centre.',
-  'hiw.tracks_title': 'Two tracks',
+  'hiw.tracks_title': 'Three tracks',
   'hiw.tracks_subtitle': 'Every proposal picks its track at creation.',
   'hiw.tracks_ballot_note': 'When counter-proposals exist, the final vote is single-choice: the final text, each alternative, or “No change”.',
   'proposal.final_review_accept_live': 'Accept the final text',
@@ -1871,7 +1872,7 @@ const en: TranslationDictionary = {
   'conference.device_error': 'Camera/microphone problem',
 
   'push.title': 'Device notifications',
-  'push.description': "Get notified when a conference is scheduled or a sortition co-drafting room opens — even when Mazi isn't open.",
+  'push.description': "Get notified when a conference is scheduled or a sortition co-drafting room opens — even when Agora X isn't open.",
   'push.enable': 'Enable notifications',
   'push.disable': 'Disable notifications',
   'push.deniedHint': "You've blocked notifications in your browser. Open the site permissions to re-enable.",
@@ -1903,7 +1904,7 @@ const en: TranslationDictionary = {
   'support.disclosure': 'Mazi does not process payments. The link above goes to GitHub, which has its own terms and privacy policy.',
 
   'newsletter.confirmedTitle': 'Subscription confirmed',
-  'newsletter.confirmedBody': 'You will receive the Mazi newsletter. Every issue carries an unsubscribe link.',
+  'newsletter.confirmedBody': 'You will receive the Agora X newsletter. Every issue carries an unsubscribe link.',
   'newsletter.failedTitle': 'That link is not valid',
   'newsletter.failedBody': 'The confirmation link has already been used or is not valid. Try subscribing again from the footer.',
 
@@ -2010,12 +2011,13 @@ const en: TranslationDictionary = {
   'footer.reportProblem': 'Report a problem',
   'footer.improvements': 'Suggest improvements',
   'footer.newsletterTitle': "DON'T MISS WHAT'S HAPPENING",
-  'footer.newsletterBody': 'Subscribe to the Mazi newsletter',
+  'footer.newsletterBody': 'Subscribe to the Agora X newsletter',
   'footer.newsletterPlaceholder': 'email@example.com',
   'footer.newsletterSubmit': 'Subscribe',
   'footer.newsletterThanks': 'Check your email to confirm the subscription.',
   'footer.newsletterInvalid': 'Enter a valid email address.',
   'footer.newsletterFailed': 'Subscription failed. Please try again.',
+  'footer.basedOn': 'Built on',
   'footer.supportTitle': 'Support Mazi',
   'footer.supportBody': 'A decision is ours when everyone takes part.',
   'footer.donate': 'Make a donation',
@@ -2027,7 +2029,7 @@ const en: TranslationDictionary = {
   'rail.popularProposals': 'Popular Proposals',
   'rail.achievements': 'Achievements',
   'rail.meetings': 'Community Meetings',
-  'rail.maziFeed': 'Mazi Feed',
+  'rail.maziFeed': 'Agora X Feed',
   'rail.activityFeed': 'Activity feed',
   'rail.documents': 'Documents & resources',
   'rail.tags': 'Tags',
@@ -2389,6 +2391,7 @@ const en: TranslationDictionary = {
   ...(redesignMediaEn as TranslationDictionary),
   ...(redesignPersonalEn as TranslationDictionary),
   ...(agoraV4En as TranslationDictionary),
+  ...(livingEn as TranslationDictionary),
 };
 
 export default en;

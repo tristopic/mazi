@@ -37,6 +37,7 @@ const EXEMPT_PATHS = new Set<string>([
 // which a cross-site attacker can neither read nor forge.
 const EXEMPT_PATH_PATTERNS: RegExp[] = [
   /^\/api\/proposals\/\d+\/anonymous-vote$/,
+  /^\/api\/deliberations\/\d+\/elections\/\d+\/anonymous-vote$/,
   /^\/api\/panel\/register$/,
   /^\/api\/panel\/profile$/,
   /^\/api\/surveys\/\d+\/respond$/,

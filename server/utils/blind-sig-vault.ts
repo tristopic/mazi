@@ -13,6 +13,10 @@
  * or IV produces a decrypt failure rather than silent garbage. The auth
  * tag is stored separately so the columns are well-typed.
  *
+ * A proposal may hold more than one anonymous election (a living text votes
+ * on its changes, then on the whole). Each `round` has a key of its own, so
+ * a signature given for one is worth nothing in the other.
+ *
  * See docs/compliance/04_ANONYMOUS_VOTING_DESIGN.md.
  */
 import {
@@ -41,16 +45,17 @@ function loadMasterKey(): Buffer {
   return buf;
 }
 
-function deriveProposalKey(proposalId: number): Buffer {
+function deriveProposalKey(proposalId: number, round: number): Buffer {
   const master = loadMasterKey();
-  const info = Buffer.from(`agorax-blind-sig:proposal:${proposalId}`, 'utf8');
+  // Round 1 keeps the name it always had: keys stored before rounds existed still open.
+  const info = Buffer.from(`agorax-blind-sig:proposal:${proposalId}${round === 1 ? '' : `:round:${round}`}`, 'utf8');
   const salt = Buffer.from('agorax-blind-sig-v1', 'utf8');
   const out = hkdfSync('sha256', master, salt, info, 32);
   return Buffer.from(out as ArrayBuffer);
 }
 
-function encryptD(d: string, proposalId: number): { ciphertext: string; iv: string; tag: string } {
-  const key = deriveProposalKey(proposalId);
+function encryptD(d: string, proposalId: number, round: number): { ciphertext: string; iv: string; tag: string } {
+  const key = deriveProposalKey(proposalId, round);
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   const ct = Buffer.concat([cipher.update(d, 'utf8'), cipher.final()]);
@@ -63,7 +68,7 @@ function encryptD(d: string, proposalId: number): { ciphertext: string; iv: stri
 }
 
 function decryptD(row: BlindSigKey): string {
-  const key = deriveProposalKey(row.proposalId);
+  const key = deriveProposalKey(row.proposalId, row.round);
   const iv = Buffer.from(row.secretDIv, 'base64');
   const ct = Buffer.from(row.secretDCiphertext, 'base64');
   const tag = Buffer.from(row.secretDTag, 'base64');
@@ -90,20 +95,20 @@ function isLegacyKeyFormat(d: string): boolean {
 }
 
 /** Return the public part of a proposal's blind-sig key, generating one on demand. */
-export async function ensureKey(proposalId: number): Promise<PublicKey> {
-  const existing = await loadRow(proposalId);
+export async function ensureKey(proposalId: number, round = 1): Promise<PublicKey> {
+  const existing = await loadRow(proposalId, round);
   if (existing) {
     // Check if the stored key is in legacy format — if so, regenerate.
     const decryptedD = decryptD(existing);
     if (isLegacyKeyFormat(decryptedD)) {
       // Legacy key (PKCS#1 v1.5) — regenerate with RFC 9474 format.
       // This is safe because the old key can't be used with the new library.
-      return await regenerateKey(proposalId);
+      return await regenerateKey(proposalId, round);
     }
     return { n: existing.publicN, e: existing.publicE };
   }
   const kp = await generateKey();
-  const enc = encryptD(kp.d, proposalId);
+  const enc = encryptD(kp.d, proposalId, round);
   // If another request stored a key a moment ago, that one is returned and
   // this pair is discarded: every voter must be handed the same public key.
   const stored = await keyRepo.putProposalKeyIfAbsent(proposalId, {
@@ -112,39 +117,39 @@ export async function ensureKey(proposalId: number): Promise<PublicKey> {
     secretDCiphertext: enc.ciphertext,
     secretDIv: enc.iv,
     secretDTag: enc.tag,
-  });
+  }, round);
   return { n: stored.publicN, e: stored.publicE };
 }
 
 /** Regenerate a key for a proposal (replaces legacy format). */
-async function regenerateKey(proposalId: number): Promise<PublicKey> {
+async function regenerateKey(proposalId: number, round: number): Promise<PublicKey> {
   const kp = await generateKey();
-  const enc = encryptD(kp.d, proposalId);
+  const enc = encryptD(kp.d, proposalId, round);
   const stored = await keyRepo.replaceProposalKey(proposalId, {
     publicN: kp.n,
     publicE: kp.e,
     secretDCiphertext: enc.ciphertext,
     secretDIv: enc.iv,
     secretDTag: enc.tag,
-  });
+  }, round);
   return { n: stored.publicN, e: stored.publicE };
 }
 
 /** Load the full private keypair for server-side signing. Server-only. */
-export async function loadPrivateKey(proposalId: number): Promise<PrivateKey> {
-  const row = await loadRow(proposalId);
+export async function loadPrivateKey(proposalId: number, round = 1): Promise<PrivateKey> {
+  const row = await loadRow(proposalId, round);
   if (!row) throw new Error(`blind-sig vault: no key for proposal ${proposalId}`);
   const d = decryptD(row);
   // If somehow a legacy key slipped through, regenerate.
   if (isLegacyKeyFormat(d)) {
-    await regenerateKey(proposalId);
-    const newRow = await loadRow(proposalId);
+    await regenerateKey(proposalId, round);
+    const newRow = await loadRow(proposalId, round);
     if (!newRow) throw new Error('blind-sig vault: failed after regeneration');
     return { n: newRow.publicN, e: newRow.publicE, d: decryptD(newRow) };
   }
   return { n: row.publicN, e: row.publicE, d };
 }
 
-async function loadRow(proposalId: number): Promise<BlindSigKey | undefined> {
-  return keyRepo.getProposalKey(proposalId);
+async function loadRow(proposalId: number, round: number): Promise<BlindSigKey | undefined> {
+  return keyRepo.getProposalKey(proposalId, round);
 }

@@ -1,0 +1,81 @@
+/**
+ * One visit to a deliberation under its lock.
+ *
+ * `visit` locks it, brings it up to date (`advance` in clock.ts: periods
+ * that ended, steps that are due) and only then runs the act. So an act
+ * never works on a picture the clock has already changed, however late the
+ * background sweep is.
+ *
+ * What people should hear about is collected here and sent after the
+ * transaction has been committed: nobody is told of something that did not
+ * happen.
+ */
+import { deliberationRepo } from '../storage';
+import type { DeliberationTx } from '../storage/deliberations';
+import type { DeliberationItem } from '@shared/schema';
+import { improvementState, onVotePath, phaseOf, type Clock, type ImprovementFacts, type ImprovementState, type Phase, type Refusal } from '@shared/living';
+import { advance } from './clock';
+import { deliver, type LivingNotice } from './notices';
+
+export type RefusalCode =
+  | Exclude<Refusal, ''>
+  | 'notFound' | 'notDraft' | 'noText' | 'textTooLong' | 'tooManyParagraphs' | 'noChange' | 'sameAsOther' | 'wordsTaken'
+  | 'badBallot' | 'packageSections' | 'packageBroken' | 'badTarget' | 'noIssues' | 'noParagraph' | 'notDrawn' | 'badVersion' | 'engaged' | 'notVoting' | 'joinedLate';
+
+/** An act the rules do not allow. The router turns it into words and a 4xx. */
+export class Refused extends Error {
+  constructor(public readonly code: RefusalCode, public readonly info: Record<string, unknown> = {}) {
+    super(`living: ${code}`);
+  }
+}
+
+export class Session {
+  readonly notices: LivingNotice[] = [];
+  constructor(readonly t: DeliberationTx) {}
+
+  get d() { return this.t.d; }
+  get rules() { return this.t.d.rules; }
+  get clock(): Clock {
+    const { step, quietAt, freezeAt, lockAt } = this.t.d;
+    return { step, quietAt, freezeAt, lockAt, now: this.t.now };
+  }
+  get phase(): Phase { return phaseOf(this.clock); }
+  days(n: number): Date { return new Date(this.t.now.getTime() + n * this.rules.dayMs); }
+
+  async facts(it: DeliberationItem): Promise<ImprovementFacts> {
+    return { ...it, windowObjection: it.windowEndsAt ? await this.t.windowObjection(it) : false };
+  }
+
+  async stateOf(it: DeliberationItem): Promise<ImprovementState> {
+    return improvementState(await this.facts(it), this.rules.limits, this.phase);
+  }
+
+  async onVotePath(it: DeliberationItem): Promise<boolean> {
+    return onVotePath(await this.facts(it), this.phase);
+  }
+
+  tell(notice: LivingNotice): void { this.notices.push(notice); }
+}
+
+let testClock: (() => Date) | undefined;
+/** Tests move time by hand; everywhere else the database's clock is used. */
+export function setLivingClock(clock: (() => Date) | undefined): void { testClock = clock; }
+/** The time for reading; acts read theirs from the database, under the lock. */
+export const livingNow = (): Date => testClock?.() ?? new Date();
+
+const underWay = new Set<Promise<void>>();
+/** When every notice handed over so far has been sent or given up on. */
+export async function deliveriesDone(): Promise<void> { await Promise.all([...underWay]); }
+
+export async function visit<T>(proposalId: number, act: (s: Session) => Promise<T>): Promise<T> {
+  const done = await deliberationRepo.withLock(proposalId, async (t) => {
+    const s = new Session(t);
+    await advance(s);
+    const result = await act(s);
+    return { result, notices: s.notices, d: t.d };
+  }, testClock);
+  if (!done) throw new Refused('notFound');
+  const sending = deliver(done.d, done.notices).finally(() => underWay.delete(sending));
+  underWay.add(sending);
+  return done.result;
+}

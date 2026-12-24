@@ -180,7 +180,7 @@ export default function AnalyticsDashboard() {
                       <XAxis dataKey="label" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} interval={4} />
                       <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
                       <Tooltip />
-                      <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} />
+                      <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} formatter={(name) => <span className="text-ink-soft">{name}</span>} />
                       <Line type="monotone" dataKey="proposals" name={s.sProposals} stroke={SERIES.proposals} strokeWidth={2} dot={false} />
                       <Line type="monotone" dataKey="amendments" name={s.sAmendments} stroke={SERIES.amendments} strokeWidth={2} dot={false} />
                       <Line type="monotone" dataKey="votes" name={s.sVotes} stroke={SERIES.votes} strokeWidth={2} dot={false} />
@@ -236,7 +236,7 @@ export default function AnalyticsDashboard() {
                           {(communities ?? []).map((c) => (
                             <tr key={c.id}>
                               <td className="px-4 py-2">
-                                <Link href={`/communities/${c.id}`} className="hover:underline">{c.name}</Link>
+                                <Link href={`/communities/${c.id}`} className="inline-flex items-center hover:underline [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11">{c.name}</Link>
                               </td>
                               <td className="px-2 py-2 text-right tabular-nums">{nf(c.members)}</td>
                               <td className="px-2 py-2 text-right tabular-nums">{nf(c.proposals)}</td>

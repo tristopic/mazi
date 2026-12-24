@@ -126,6 +126,8 @@ export default {
           ring: "hsl(var(--sidebar-ring))",
         },
       },
+      /* As the colour of words, the strong action must be readable on the page. */
+      textColor: { primary: { DEFAULT: "var(--primary-text, hsl(var(--primary)))", foreground: "hsl(var(--primary-foreground))" } },
       keyframes: {
         "accordion-down": {
           from: {

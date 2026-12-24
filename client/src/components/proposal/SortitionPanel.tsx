@@ -49,10 +49,10 @@ interface SortitionPanelProps {
 }
 
 const STATUS_CONFIG: Record<string, { color: string; labelKey: string }> = {
-  selecting: { color: 'bg-blue-100 text-blue-800', labelKey: 'workspace.sortition.status.selecting' },
-  active: { color: 'bg-green-100 text-green-800', labelKey: 'workspace.sortition.status.active' },
-  completed: { color: 'bg-emerald-100 text-emerald-800', labelKey: 'workspace.sortition.status.completed' },
-  timeout: { color: 'bg-red-100 text-red-700', labelKey: 'workspace.sortition.status.timeout' },
+  selecting: { color: 'bg-kyanos-wash text-ink', labelKey: 'workspace.sortition.status.selecting' },
+  active: { color: 'bg-yper-wash text-ink', labelKey: 'workspace.sortition.status.active' },
+  completed: { color: 'bg-yper-wash text-ink', labelKey: 'workspace.sortition.status.completed' },
+  timeout: { color: 'bg-kata-wash text-kata', labelKey: 'workspace.sortition.status.timeout' },
 };
 
 function formatRemaining(iso: string | null): string {
@@ -107,7 +107,7 @@ export function SortitionPanel({ proposalId, proposalStatus }: SortitionPanelPro
         </CardHeader>
         <CardContent>
           {expectedNow && (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded text-sm">
+            <div className="p-4 bg-warn-wash border border-line rounded text-sm">
               {t('workspace.sortition.expected_but_missing') || 'Η πρόταση είναι στη φάση σύνθεσης κληρωτού σώματος, αλλά κανένα σώμα δεν έχει σχηματιστεί ακόμη. Ενδέχεται να σχηματίζεται.'}
             </div>
           )}
@@ -201,7 +201,7 @@ export function SortitionPanel({ proposalId, proposalStatus }: SortitionPanelPro
         </div>
 
         {body.completedAt && (
-          <div className="flex items-center gap-2 text-sm text-green-600">
+          <div className="flex items-center gap-2 text-sm text-yper">
             <CheckCircle2 className="w-4 h-4" />
             <span>{t('workspace.sortition.completed_on') || 'Ολοκληρώθηκε'} {new Date(body.completedAt).toLocaleDateString()}</span>
           </div>

@@ -1,6 +1,8 @@
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, Users, FileText, CalendarDays, Clock, UserCheck, Timer } from "lucide-react";
+import { cardActionKey } from '@/lib/proposal-status';
+import { stepName } from '@/lib/living-steps';
 import { useTranslation } from "@/hooks/use-translation";
 import { PagedRailSection, RailCard, Chip } from "@/components/rails/rail-section";
 import { Thumbnail } from "@/components/thumbnails/Thumbnail";
@@ -13,6 +15,7 @@ interface ProposalRow {
   question: string;
   solution?: string | null;
   status: string;
+  livingStep?: number | null;
   communityId: number;
   communityName?: string | null;
   authorName?: string | null;
@@ -100,16 +103,14 @@ function CommunityRailCard({ community }: { community: CommunityCardData }) {
 }
 
 function ProposalRailCard({ proposal }: { proposal: ProposalRow }) {
-  const { t } = useTranslation();
-  // The comps label the primary action by phase: a proposal in deliberation
-  // invites you to catch up, one at the ballot invites you to vote.
-  const cta = proposal.status === "voting" ? t('proposal.vote') : t('rail.learnMore');
+  const { t, locale } = useTranslation();
+  const cta = t(cardActionKey(proposal));
 
   return (
     <RailCard>
       <div className="mb-2 flex items-center justify-between gap-2">
         {proposal.communityName ? <Chip tone="accent">{proposal.communityName}</Chip> : <span />}
-        <span className="truncate text-[10px] uppercase tracking-[0.1em] text-ink-faint">{t(`stage.${proposalStageOf(proposal.status)}`)}</span>
+        <span className="truncate text-[10px] uppercase tracking-[0.1em] text-ink-faint">{proposal.livingStep != null ? stepName(proposal.livingStep, locale) : t(`stage.${proposalStageOf(proposal.status)}`)}</span>
       </div>
 
       <div className="flex gap-3">

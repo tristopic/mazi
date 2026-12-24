@@ -479,7 +479,7 @@ function MediaGalleryItem(props: {
           <Icon className="w-4 h-4" />
           <span className="font-medium">{kindLabel}</span>
           {media.isFeatured && (
-            <Badge variant="default" className="bg-amber-500">
+            <Badge variant="default" className="bg-warn-wash text-warn hover:bg-warn-wash">
               <Star className="w-3 h-3 mr-1" />
               {t('media.featured')}
             </Badge>

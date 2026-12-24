@@ -14,9 +14,10 @@
  *      browser storage loses panel membership permanently (the enrollment
  *      ledger blocks a second blind signature by design).
  */
-import { blind, unblind, bytesToBase64, type PublicKey } from '@shared/blind-sig';
+import { base64ToBytes, blind, unblind, bytesToBase64, type PublicKey } from '@shared/blind-sig';
 import type { PanelProfileInput } from '@shared/polling';
 import { api } from './api';
+import { ballotOwner } from './ballot-owner';
 
 const TOKEN_KEY = 'mazi_panel_token_v1';
 
@@ -72,6 +73,22 @@ export async function fetchEnrollKey(): Promise<EnrollKeyInfo> {
   return resp.data;
 }
 
+/**
+ * An enrolment that has begun and not ended. A member enrols once, so what
+ * was sent is kept until the panel has answered: after a dropped connection
+ * the next try repeats it, instead of finding the one enrolment spent.
+ */
+interface EnrollRequest { member?: number; token: string; preparedMsg: string; blindingFactor: string; blinded: string; n: string }
+const REQUEST_KEY = 'mazi_panel_request_v1';
+function begun(): EnrollRequest | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(REQUEST_KEY) ?? 'null') as EnrollRequest | null;
+    return kept && kept.member === ballotOwner().member ? kept : null;
+  } catch { return null; }
+}
+/** Whether this device holds an enrolment to finish. */
+export const enrollmentBegun = (): boolean => !!begun();
+
 /** Run the full blind-signature enrollment and register the panelist. */
 export async function enrollInPanel(
   profile: PanelProfileInput,
@@ -80,7 +97,16 @@ export async function enrollInPanel(
 ): Promise<{ panelistId: number }> {
   const info = await fetchEnrollKey();
 
-  const req = await blind(info.publicKey, Date.now());
+  let kept = begun();
+  if (!kept || kept.n !== info.publicKey.n) {
+    const made = await blind(info.publicKey, Date.now());
+    kept = {
+      ...ballotOwner(), n: info.publicKey.n, blinded: made.blinded,
+      token: bytesToBase64(made.token), preparedMsg: bytesToBase64(made.preparedMsg), blindingFactor: bytesToBase64(made.blindingFactor),
+    };
+    localStorage.setItem(REQUEST_KEY, JSON.stringify(kept));
+  }
+  const req = { blinded: kept.blinded, token: base64ToBytes(kept.token), preparedMsg: base64ToBytes(kept.preparedMsg), blindingFactor: base64ToBytes(kept.blindingFactor) };
 
   const signResp = await api.post<{ signature: string; publicKey: PublicKey; sourceChannel: string }>(
     '/api/panel/enroll/sign',
@@ -118,7 +144,7 @@ export async function enrollInPanel(
     throw new Error(body?.message ?? `Registration failed (${res.status})`);
   }
   const json = await res.json();
-  try { localStorage.setItem(TOKEN_KEY, tokenB64); } catch { /* noop */ }
+  try { localStorage.setItem(TOKEN_KEY, tokenB64); localStorage.removeItem(REQUEST_KEY); } catch { /* noop */ }
   return { panelistId: json.panelistId };
 }
 

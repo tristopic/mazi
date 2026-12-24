@@ -25,7 +25,7 @@ import {
   AGE_BANDS, GENDERS, NUTS2_REGIONS, EDUCATION_LEVELS, URBANITY_LEVELS, PAST_VOTE_2023,
   type PanelProfileInput,
 } from '@shared/polling';
-import { enrollInPanel, fetchEnrollKey, fetchPanelMe, getPanelToken, importPanelToken } from '@/lib/panel-client';
+import { enrollInPanel, enrollmentBegun, fetchEnrollKey, fetchPanelMe, getPanelToken, importPanelToken } from '@/lib/panel-client';
 
 export default function PanelOnboardingPage() {
   const [, navigate] = useLocation();
@@ -53,7 +53,8 @@ export default function PanelOnboardingPage() {
       .then((info) => {
         setConsentText(info.consentText);
         setConsentVersion(info.consentVersion);
-        setAlreadyEnrolled(info.alreadyEnrolled);
+        // Signed but never registered from here: the form finishes it.
+        setAlreadyEnrolled(info.alreadyEnrolled && !enrollmentBegun());
       })
       .catch((e) => setError(e?.message ?? t('panel.loadError')));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -151,7 +152,7 @@ export default function PanelOnboardingPage() {
         <div className="grid gap-4">
           <Card>
             <CardContent className="py-8 text-center space-y-3">
-              <ShieldCheck className="w-10 h-10 mx-auto text-green-600" />
+              <ShieldCheck className="w-10 h-10 mx-auto text-yper" />
               <p className="font-medium">{t('panel.alreadyMember')}</p>
               <Button onClick={() => navigate('/surveys')}>{t('panel.goToSurveys')}</Button>
             </CardContent>
@@ -189,7 +190,7 @@ export default function PanelOnboardingPage() {
                       {t('panel.copy')}
                     </Button>
                   </div>
-                  <p className="text-xs text-amber-700">{t('panel.tokenWarning')}</p>
+                  <p className="text-xs text-warn">{t('panel.tokenWarning')}</p>
                 </div>
               )}
             </CardContent>
@@ -204,13 +205,13 @@ export default function PanelOnboardingPage() {
       <p className="text-sm text-muted-foreground -mt-4 mb-6">{t('panel.intro')}</p>
 
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700 mb-4 flex items-center gap-2">
+        <div className="p-3 bg-kata-wash border border-line rounded text-sm text-kata mb-4 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" /> {error}
         </div>
       )}
 
       {alreadyEnrolled && (
-        <div className="p-3 bg-amber-50 border border-amber-200 rounded text-sm text-amber-800 mb-4">
+        <div className="p-3 bg-warn-wash border border-line rounded text-sm text-ink mb-4">
           {t('panel.alreadyEnrolled')}
         </div>
       )}

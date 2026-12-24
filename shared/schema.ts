@@ -14,6 +14,7 @@ export * from "./db/amendments";
 export * from "./db/sortition";
 export * from "./db/debate";
 export * from "./db/voting";
+export * from "./db/deliberation";
 export * from "./db/economy";
 export * from "./db/platform";
 export * from "./db/media";

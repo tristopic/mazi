@@ -81,7 +81,7 @@ export default function NotificationsPage() {
           {t('emailPrefs.title')}
         </Link>
         <details className="rounded-lg border bg-muted/30 p-4">
-          <summary className="cursor-pointer text-sm font-medium">{t('redesign.personal.notificationChannels')}</summary>
+          <summary className="cursor-pointer text-sm font-medium [@media(pointer:coarse)]:py-3">{t('redesign.personal.notificationChannels')}</summary>
           <div className="mt-4"><PushOptIn /></div>
         </details>
       </div>

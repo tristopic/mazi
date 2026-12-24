@@ -533,6 +533,55 @@
       "when": 1795952093482,
       "tag": "0073_jobs_run_after",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798067828279,
+      "tag": "0074_living_text_deliberation",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798071915306,
+      "tag": "0075_repeatable_blind_signature",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798072355715,
+      "tag": "0076_default_theme_agora",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798073035306,
+      "tag": "0077_session_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798073353786,
+      "tag": "0078_deliberation_stamp",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798074587613,
+      "tag": "0079_panel_enrollment_request",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798103111834,
+      "tag": "0080_vote_lock",
+      "breakpoints": true
     }
   ]
 }

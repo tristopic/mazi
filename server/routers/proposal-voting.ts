@@ -19,6 +19,7 @@ import { requireProposalContentAccess } from '../utils/community-visibility';
 import { computeVoteResults } from '../utils/vote-results';
 import { reportRouteError } from '../utils/route-error';
 import { errorText, isUniqueViolation } from '../utils/db-errors';
+import { VotingClosedError } from '../voting/vote-chain';
 
 /**
  * Whether a proposal's ballot takes this choice, or why not. A statute voted
@@ -44,7 +45,13 @@ export function registerProposalVotingRoutes(app: Express): void {
       if (!type || !['support', 'oppose'].includes(type)) {
         return res.status(400).json({ message: "Type must be 'support' or 'oppose'" });
       }
-      const support = await proposalRepo.getProposalSupport(proposalId);
+      const proposal = await proposalRepo.getProposal(proposalId);
+      if (!proposal) return res.status(404).json({ message: "Proposal not found" });
+      if (!(await communityRepo.isCommunityMember(proposal.communityId, req.user.id))) {
+        return res.status(403).json({ message: "Only community members may support a proposal" });
+      }
+      await proposalRepo.setProposalSupport(proposalId, req.user.id, type);
+      const support = await proposalRepo.getProposalSupport(proposalId, req.user.id);
       res.status(201).json(support);
     } catch (error) {
       reportRouteError(req, error);
@@ -197,26 +204,24 @@ export function registerProposalVotingRoutes(app: Express): void {
       // claim issuance + sign. If signing throws, the tx rolls back and
       // the user keeps their one-shot.
       const { ensureKey, loadPrivateKey } = await import('../utils/blind-sig-vault');
-      const { signBlinded } = await import('@shared/blind-sig');
+      const { signBlinded } = await import('../utils/blind-sign');
       const pub = await ensureKey(proposalId);
 
-      let signature: string;
+      let signature: string | null;
       try {
         // The key is read before the transaction opens. Reading it inside
         // meant every request held one connection (the transaction) while
         // waiting for a second one (the read): with as many voters at once as
         // the pool has connections, each held one and none could get another.
         const priv = await loadPrivateKey(proposalId);
-        signature = await proposalRepo.issueBlindSignature(proposalId, req.user.id, () => signBlinded(blinded, priv));
+        signature = await proposalRepo.issueBlindSignature(proposalId, req.user.id, blinded, () => signBlinded(blinded, priv));
       } catch (err: any) {
-        if (isUniqueViolation(err)) {
-          return res.status(409).json({ message: "You have already requested a signature for this proposal" });
-        }
         if (/out of range/i.test(errorText(err))) {
           return res.status(400).json({ message: "blindedToken is out of valid RSA range for this key" });
         }
         throw err;
       }
+      if (!signature) return res.status(409).json({ message: "You have already requested a signature for this proposal" });
       res.json({ signature, publicKey: pub });
     } catch (error) {
       reportRouteError(req, error);
@@ -290,6 +295,10 @@ export function registerProposalVotingRoutes(app: Express): void {
           mode: 'anonymous',
         });
       } catch (err: any) {
+        // The vote ended while this ballot was on its way.
+        if (err instanceof VotingClosedError) {
+          return res.status(409).json({ message: "Proposal is not in the voting phase" });
+        }
         // Postgres unique-violation on (proposal_id, vote_token) → double-spend.
         if (isUniqueViolation(err)) {
           return res.status(409).json({ message: "This token has already been used" });

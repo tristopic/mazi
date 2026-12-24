@@ -108,7 +108,7 @@ export default function SurveyDetailPage() {
     return (
       <AppShell title={t('surveys.detail.title')}>
         {error
-          ? <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700">{error}</div>
+          ? <div className="p-3 bg-kata-wash border border-line rounded text-sm text-kata">{error}</div>
           : <div className="py-12 text-center text-sm text-muted-foreground">{t('surveys.loading')}</div>}
       </AppShell>
     );
@@ -134,13 +134,13 @@ export default function SurveyDetailPage() {
       </div>
 
       {poll.tier === 'community' && (
-        <div className="p-3 bg-amber-50 border border-amber-200 rounded text-xs text-amber-800 mb-4">
+        <div className="p-3 bg-warn-wash border border-line rounded text-xs text-ink mb-4">
           {t('surveys.detail.unofficialNote')}
         </div>
       )}
 
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700 mb-4 flex items-center gap-2">
+        <div className="p-3 bg-kata-wash border border-line rounded text-sm text-kata mb-4 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4" /> {error}
         </div>
       )}
@@ -282,7 +282,7 @@ export default function SurveyDetailPage() {
                     <p className="text-muted-foreground">{t('surveys.detail.marginsSource', { src: poll.methodology.weighting.marginsSource })}</p>
                   )}
                   {poll.methodology.gatekeeper?.flags?.length > 0 && (
-                    <div className={poll.methodology.gatekeeper.approved ? 'text-muted-foreground' : 'text-red-700'}>
+                    <div className={poll.methodology.gatekeeper.approved ? 'text-muted-foreground' : 'text-kata'}>
                       <p className="font-medium">
                         {poll.methodology.gatekeeper.approved
                           ? t('surveys.detail.gkWarn')

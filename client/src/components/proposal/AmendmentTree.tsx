@@ -50,27 +50,27 @@ function statusBadge(status: string) {
   const config: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
     proposed: {
       label: 'Proposed',
-      color: 'bg-blue-50 text-blue-700 border-blue-200',
+      color: 'bg-kyanos-wash text-kyanos border-line',
       icon: <FileText className="w-3 h-3" />,
     },
     under_review: {
       label: 'Under Review',
-      color: 'bg-amber-50 text-amber-700 border-amber-200',
+      color: 'bg-warn-wash text-warn border-line',
       icon: <Clock className="w-3 h-3" />,
     },
     accepted: {
       label: 'Accepted',
-      color: 'bg-green-50 text-green-700 border-green-200',
+      color: 'bg-yper-wash text-yper border-line',
       icon: <CheckCircle2 className="w-3 h-3" />,
     },
     rejected: {
       label: 'Rejected',
-      color: 'bg-red-50 text-red-700 border-red-200',
+      color: 'bg-kata-wash text-kata border-line',
       icon: <XCircle className="w-3 h-3" />,
     },
     overridden: {
       label: 'Community Override',
-      color: 'bg-purple-50 text-purple-700 border-purple-200',
+      color: 'bg-kyanos-wash text-kyanos border-line',
       icon: <GitBranch className="w-3 h-3" />,
     },
   };
@@ -103,9 +103,9 @@ function AmendmentNodeItem({
       <div
         className={cn(
           'flex items-start gap-3 p-3 rounded-lg border',
-          node.status === 'accepted' && 'border-green-200 bg-green-50/30',
-          node.status === 'rejected' && 'border-red-200 bg-red-50/30',
-          node.status === 'overridden' && 'border-purple-200 bg-purple-50/30',
+          node.status === 'accepted' && 'border-line bg-yper-wash',
+          node.status === 'rejected' && 'border-line bg-kata-wash',
+          node.status === 'overridden' && 'border-line bg-kyanos-wash',
           'border-muted'
         )}
       >
@@ -146,7 +146,7 @@ function AmendmentNodeItem({
               <Button
                 variant="outline"
                 size="sm"
-                className="text-green-700 hover:bg-green-50"
+                className="text-yper hover:bg-yper-wash"
                 onClick={() => onAction(node.id, 'accept')}
               >
                 <CheckCircle2 className="w-4 h-4 mr-1" />
@@ -155,7 +155,7 @@ function AmendmentNodeItem({
               <Button
                 variant="outline"
                 size="sm"
-                className="text-red-700 hover:bg-red-50"
+                className="text-kata hover:bg-kata-wash"
                 onClick={() => onAction(node.id, 'reject')}
               >
                 <XCircle className="w-4 h-4 mr-1" />
@@ -210,9 +210,9 @@ export function AmendmentTree({
       </CardHeader>
       <CardContent className="space-y-2">
         {/* Root proposal */}
-        <div className="p-3 rounded-lg border border-blue-200 bg-blue-50/30">
+        <div className="p-3 rounded-lg border border-line bg-kyanos-wash">
           <div className="flex items-center gap-2 mb-2">
-            <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+            <Badge variant="outline" className="bg-kyanos-wash text-kyanos border-line">
               <FileText className="w-3 h-3 mr-1" />
               {t('amendment.originalProposal') || 'Original Proposal'}
             </Badge>

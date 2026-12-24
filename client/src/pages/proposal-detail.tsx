@@ -9,6 +9,7 @@
 import { ReadableText } from '@/components/proposal/ReadableText';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
+import { LivingWorkspace } from '@/components/living/LivingWorkspace';
 import { useCommunityMembership } from '@/hooks/use-community-membership';
 import { CommunityJoinAction } from '@/components/community/CommunityJoinAction';
 import { type ProposalActionTarget } from '@/components/proposal/NextActionPanel';
@@ -458,6 +459,35 @@ export default function ProposalDetailPage() {
       )}
     </>
   );
+
+  // A text open to everyone's improvements has a page of its own; until it is
+  // published it is still a draft like any other.
+  if (proposal.track === 'living' && proposal.status !== 'draft') {
+    const written = new Date(proposal.createdAt);
+    return (
+      <LivingWorkspace
+        key={proposal.id}
+        id={proposal.id}
+        title={proposal.question}
+        breadcrumb={[
+          { label: t('home.proposals'), href: '/proposals' },
+          { label: communityName, href: `/communities/${proposal.communityId}` },
+        ]}
+        community={{ name: communityName, href: `/communities/${proposal.communityId}` }}
+        meta={(
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 ag-label-meta text-ink-soft">
+            <span>
+              {t(`proposal.kind_${kind}`)} · {t('proposal.by')} <span className="text-ink">{proposal.authorName || proposal.authorUsername || t('proposal.userWithId', { id: proposal.authorId })}</span> · <time dateTime={written.toISOString()}>{written.toLocaleDateString(locale === 'el' ? 'el-GR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time>
+            </span>
+            <span className="flex items-center gap-1">
+              <ShareButton url={`/proposals/${proposal.id}`} title={proposal.question} text={proposal.solution ?? undefined} iconOnly size="sm" variant="ghost" />
+              {authorActions}
+            </span>
+          </div>
+        )}
+      />
+    );
+  }
 
   // Sticky columns stop under the top bar and above the console.
   const stickyColumn = 'xl:sticky xl:top-[68px] xl:max-h-[calc(100dvh-68px-96px)] xl:overflow-y-auto';

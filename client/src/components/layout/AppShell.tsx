@@ -24,7 +24,7 @@ interface AppShellProps {
    * in the top bar, and the content takes the full width, without the left
    * navigation, so its own columns can.
    */
-  workspace?: { title: ReactNode; code?: string };
+  workspace?: { title: ReactNode; code?: string; /** Its own tools, in place of the general search. */ tools?: ReactNode };
   children: ReactNode;
 }
 
@@ -48,7 +48,7 @@ export default function AppShell({ title, breadcrumb, actions, leftRail, rightRa
   return (
     <div className={`platform-shell flex min-h-screen flex-col ${workspace ? 'platform-shell-workspace' : ''}`}>
       <a href="#main-content" className="platform-skip-link">{t('shell.skipContent')}</a>
-      <Header compact crumbs={breadcrumb} title={workspace?.title} code={workspace?.code} wide={!!workspace} />
+      <Header compact crumbs={breadcrumb} title={workspace?.title} code={workspace?.code} tools={workspace?.tools} wide={!!workspace} />
       {workspace ? (
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">{children}</main>
       ) : (

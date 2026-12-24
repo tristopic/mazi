@@ -163,10 +163,10 @@ export default function AmendmentAuthorReview() {
         </CardHeader>
         <CardContent>
           <div className="flex gap-4 text-sm">
-            <Badge variant="secondary" className="bg-green-100 text-green-700">
+            <Badge variant="secondary" className="bg-yper-wash text-yper">
               ✓ {t('amendment.authorReview.acceptedCount', { count: acceptedCount })}
             </Badge>
-            <Badge variant="secondary" className="bg-red-100 text-red-700">
+            <Badge variant="secondary" className="bg-kata-wash text-kata">
               ✗ {t('amendment.authorReview.rejectedCount', { count: rejectedCount })}
             </Badge>
             <Badge variant="secondary">
@@ -177,7 +177,7 @@ export default function AmendmentAuthorReview() {
       </Card>
 
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 mb-4 flex items-center gap-2">
+        <div className="p-3 bg-kata-wash border border-line rounded-lg text-sm text-kata mb-4 flex items-center gap-2">
           <AlertCircle className="w-4 h-4" />
           {error}
         </div>
@@ -193,8 +193,8 @@ export default function AmendmentAuthorReview() {
         <div className="space-y-4">
           {amendments.map(amendment => (
             <Card key={amendment.id} className={
-              amendment.authorDecision === 'accepted' ? 'border-green-200 bg-green-50' :
-              amendment.authorDecision === 'rejected' ? 'border-red-200 bg-red-50' :
+              amendment.authorDecision === 'accepted' ? 'border-line bg-yper-wash' :
+              amendment.authorDecision === 'rejected' ? 'border-line bg-kata-wash' :
               'border-muted'
             }>
               <CardHeader className="pb-2">
@@ -208,9 +208,9 @@ export default function AmendmentAuthorReview() {
                   {amendment.authorDecision && (
                     <div className="flex items-center gap-1">
                       {amendment.authorDecision === 'accepted' ? (
-                        <CheckCircle className="w-4 h-4 text-green-600" />
+                        <CheckCircle className="w-4 h-4 text-yper" />
                       ) : (
-                        <XCircle className="w-4 h-4 text-red-600" />
+                        <XCircle className="w-4 h-4 text-kata" />
                       )}
                       <span className="text-sm font-medium">
                         {amendment.authorDecision === 'accepted' ? t('amendment.accepted') : t('amendment.rejected')}
@@ -239,7 +239,7 @@ export default function AmendmentAuthorReview() {
                     <div className="flex gap-2">
                       <Button 
                         size="sm" 
-                        className="bg-green-600 hover:bg-green-700 flex-1"
+                        className="bg-yper text-ag-vote-on-solid hover:bg-yper hover:opacity-90 flex-1"
                         onClick={() => reviewAmendment(amendment.id, 'accepted')}
                         disabled={reviewing[amendment.id]}
                       >
@@ -262,12 +262,12 @@ export default function AmendmentAuthorReview() {
           ))}
 
           {allReviewed && (
-            <div className="p-4 bg-green-50 border border-green-200 rounded-lg text-center space-y-3">
-              <CheckCircle className="w-6 h-6 text-green-600 mx-auto" />
-              <p className="font-medium text-green-700">{t('amendment.authorReview.reviewComplete')}</p>
+            <div className="p-4 bg-yper-wash border border-line rounded-lg text-center space-y-3">
+              <CheckCircle className="w-6 h-6 text-yper mx-auto" />
+              <p className="font-medium text-yper">{t('amendment.authorReview.reviewComplete')}</p>
               {needsManualAdvance ? (
                 <>
-                  <p className="text-sm text-green-600">
+                  <p className="text-sm text-yper">
                     {t('amendment.authorReview.rejectedGoToCommunity')}
                   </p>
                   <Button onClick={advanceToCommunitySignal} disabled={advancing}>
@@ -275,11 +275,11 @@ export default function AmendmentAuthorReview() {
                       ? t('amendment.authorReview.advancing')
                       : t('amendment.authorReview.advanceButton')}
                   </Button>
-                  {advanceError && <p className="text-sm text-red-600">{advanceError}</p>}
+                  {advanceError && <p className="text-sm text-kata">{advanceError}</p>}
                 </>
               ) : (
                 <>
-                  <p className="text-sm text-green-600">
+                  <p className="text-sm text-yper">
                     {t('amendment.authorReview.mergeLiveNote')}
                   </p>
                   <Button variant="outline" asChild>

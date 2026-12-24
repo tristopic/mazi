@@ -44,8 +44,12 @@ CI does this on every push. A database made with `drizzle-kit push` fails `migra
 | AI prompts describe any community and never block criticism | `neutral-ai-prompts` |
 | Vote kinds, majorities, quorum, article ballots | `proposal-kinds`, `article-ballot`, `community-settings` and others |
 | Vote chain, anchoring, anonymous voting | `chain-anchor`, `electionguard-backend` and others |
+| Living text: rules and states, both ballots, the clock, a whole course through the engine and over HTTP | `living-rules`, `living-ballot`, `living-engine`, `living-scenario`, `living-http` |
+| Ballots and panel answers cast as the restricted database user, as on a server | `vote-role` |
+| A ballot or a panel enrolment whose answer was lost; two members on one device | `anonymous-vote-client`, `panel-enrollment` |
+| Whose requests are counted together | `rate-limiter` |
 | Each feature's route, schema and client contract | one `*-contract` file per feature |
 
 ## Not covered
 
-The end-to-end suite needs a running server and browser and is not part of CI. Nothing is load-tested. The notification bridge is tested against a stand-in database client, not two real connections.
+The end-to-end suite needs a running server and browser and is not part of CI. Load is tested by hand, not in CI: `scripts/stress-living.ts` puts 2,000 members on two servers and one living text, kills a server while ballots come in, and counts the vote again on its own ([LIVING_TEXT.md](LIVING_TEXT.md#trying-it-under-load)). The notification bridge is tested against a stand-in database client, not two real connections.

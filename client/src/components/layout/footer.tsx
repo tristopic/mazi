@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { Heart, Smartphone, Loader2, ChevronDown } from "lucide-react";
 import { useTranslation } from "@/hooks/use-translation";
 import { useToast } from "@/hooks/use-toast";
-import { MaziLogo } from "@/components/brand/MaziLogo";
+import { Wordmark } from "@/components/brand/Wordmark";
 import { apiRequest } from "@/lib/queryClient";
 import { downloadApk } from "@/lib/download-apk";
 import { LOCALE_NAMES, SUPPORTED_LOCALES } from "@/lib/i18n-types";
@@ -122,8 +122,8 @@ export default function Footer() {
       <div className="mx-auto max-w-[1480px] px-4 py-6 lg:px-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <Link href="/" aria-label={t('brand.name')}><MaziLogo className="h-7 w-auto" /></Link>
-            <p className="m-0 text-xs text-ink-faint">© {new Date().getFullYear()} {t('brand.name')}</p>
+            <Link href="/" className="inline-flex min-h-11 items-center text-ink"><Wordmark /></Link>
+            <p className="m-0 text-xs text-ink-faint">{t('footer.basedOn')} <a href="https://github.com/miltosdoc/mazi" className="underline underline-offset-2 hover:text-ink" rel="noreferrer" target="_blank">Mazi</a>, <a href="https://creativecommons.org/licenses/by-nc/4.0/" className="underline underline-offset-2 hover:text-ink" rel="noreferrer license" target="_blank">CC BY-NC 4.0</a></p>
           </div>
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm" aria-label={t('footer.useful')}>
             <Link href="/walkthrough" className="inline-flex min-h-11 items-center text-ink-soft hover:text-kyanos">{t('footer.userGuide')}</Link>

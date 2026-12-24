@@ -37,8 +37,8 @@ export function LocalNotifTestButton() {
     try {
       await (plugin as any).createChannel?.({
         id: CHANNEL_ID,
-        name: 'Mazi',
-        description: 'Mazi notifications',
+        name: 'Agora X',
+        description: 'Agora X notifications',
         importance: 5,
         visibility: 1,
         vibration: true,
@@ -54,7 +54,7 @@ export function LocalNotifTestButton() {
       const res = await plugin.schedule({
         notifications: [{
           id: Math.floor(Math.random() * 2_000_000_000),
-          title: 'Mazi hardware test',
+          title: 'Agora X hardware test',
           body: `direct plugin call @ ${new Date().toLocaleTimeString()}`,
           channelId: CHANNEL_ID,
         }],

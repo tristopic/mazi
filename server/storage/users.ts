@@ -12,6 +12,8 @@ import {
   accountActivity,
   userConsents,
   erasureRequests,
+  deliberationMarks,
+  deliberationOpinions,
   proposalVotes,
   egBallots,
   proposals,
@@ -405,6 +407,11 @@ export class UserRepository {
         accountStatus: 'erased',
         requiresConsent: true,
       }).where(eq(users.id, targetUserId));
+
+      // What they kept for themselves in living texts: opinions and private
+      // marks. What they wrote or supported stays, under the row above.
+      await tx.delete(deliberationOpinions).where(eq(deliberationOpinions.userId, targetUserId));
+      await tx.delete(deliberationMarks).where(and(eq(deliberationMarks.userId, targetUserId), inArray(deliberationMarks.kind, ['follow', 'save'])));
 
       // 6. Withdraw any still-active consent rows (Art. 7(3)).
       await tx

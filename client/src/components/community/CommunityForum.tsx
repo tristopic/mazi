@@ -416,7 +416,7 @@ export function CommunityForum({ communityId, isMember, canManage }: Props) {
 
             {topic.promotedProposalId ? (
               <div className="rounded border bg-muted/30 p-3 text-sm flex flex-wrap items-center gap-2">
-                <Lightbulb className="w-4 h-4 text-amber-500" />
+                <Lightbulb className="w-4 h-4 text-warn" />
                 <span>{t('forum.became_proposal')}</span>
                 <Button variant="link" size="sm" className="px-1"
                   onClick={() => navigate(`/proposals/${topic.promotedProposalId}`)}>

@@ -10,7 +10,8 @@
  */
 import type { Express } from 'express';
 import express from 'express';
-import { communityRepo, proposalRepo, userRepo } from '../storage';
+import { communityRepo, deliberationRepo, proposalRepo, userRepo } from '../storage';
+import { MIN_OPEN_DAYS, reasonWords } from '@shared/living';
 import { requireAuth, requireConsent } from '../auth';
 import { isThumbnailKey } from '../../shared/thumbnails';
 import { canSubmitProposal, effectiveProposalPolicy } from '../../shared/community-settings';
@@ -74,8 +75,8 @@ export function registerProposalsRoutes(app: Express): void {
 
   app.get("/api/proposals", async (req: any, res) => {
     try {
-      const { limit } = req.query;
-      const all = await proposalRepo.getAllProposals(limit ? parseInt(limit as string) : undefined);
+      const { limit, q } = req.query;
+      const all = await proposalRepo.getAllProposals(limit ? parseInt(limit as string) : undefined, typeof q === 'string' ? q.trim().slice(0, 200) : undefined);
       // Global list respects per-community content visibility (public
       // communities plus the viewer's own memberships) and draft privacy.
       const visible = await visibleCommunityIdSet(all.map((p) => p.communityId), req.user?.id);
@@ -151,12 +152,16 @@ export function registerProposalsRoutes(app: Express): void {
         return res.status(400).json({ message: "Question and solution are required" });
       }
       if (track !== undefined && !PROPOSAL_TRACKS.includes(track)) {
-        return res.status(400).json({ message: "track must be 'deliberation' or 'vote'" });
+        return res.status(400).json({ message: "track must be 'deliberation', 'vote' or 'living'" });
       }
       // The community owns the range an author may choose within. Rejecting
       // out-of-range values here rather than clamping silently is what makes
       // the bound visible: the author learns the community's rule instead of
       // watching their number change without explanation.
+      const living = track === 'living';
+      if (living && !kindRequiresText(kind)) {
+        return res.status(400).json({ message: 'A living text is a decision or a statute' });
+      }
       const community = await communityRepo.getCommunity(communityId);
       const inRange = (value: number, min: number | null | undefined, max: number | null | undefined) =>
         value >= (min ?? 1) && value <= (max ?? 8760);
@@ -172,6 +177,9 @@ export function registerProposalsRoutes(app: Express): void {
           return res.status(400).json({
             message: `deliberationDurationHours must be ${min ?? 1}–${max ?? 8760} in this community`,
           });
+        }
+        if (living && (deliberationHours % 24 !== 0 || deliberationHours < MIN_OPEN_DAYS * 24)) {
+          return res.status(400).json({ message: `A living text stays open for whole days, at least ${MIN_OPEN_DAYS}` });
         }
       }
       // The community's terms for this kind: whether members may start it
@@ -270,6 +278,15 @@ export function registerProposalsRoutes(app: Express): void {
         // be filed.
         thumbnailKey: isThumbnailKey(thumbnailKey) ? thumbnailKey : null,
       });
+      if (living) {
+        const { daysOf, start } = await import('../living');
+        await start({
+          proposalId: proposal.id, communityId, members: await communityRepo.countMembers(communityId),
+          openDays: daysOf(deliberationHours), finalVoteDays: daysOf(durationHours), majority: rules.majority, quorumPct: rules.quorumPct,
+          // A day that lasts a minute, to try a whole deliberation in one sitting.
+          testPace: req.body.testPace === true && !!req.user.isAdmin,
+        });
+      }
       if (seedOptions.length > 0) {
         const { addOption } = await import('../utils/option-collection');
         for (const label of seedOptions) {
@@ -450,7 +467,8 @@ export function registerProposalsRoutes(app: Express): void {
       }
       // Authors may hard-delete only engagement-free proposals; platform
       // admins may also delete engaged-but-unvoted ones (moderation).
-      const engaged = eng.amendments + eng.support + eng.debate > 0;
+      const living = proposal.track === 'living' ? await deliberationRepo.othersInvolved(proposalId, proposal.authorId) : 0;
+      const engaged = eng.amendments + eng.support + eng.debate + living > 0;
       if (engaged && !isAdmin) {
         return res.status(409).json({
           message: "Άλλα μέλη έχουν συνεισφέρει (τροπολογίες/συζήτηση/στήριξη). Μπορείτε να την αποσύρετε — θα αρχειοθετηθεί χωρίς να χαθεί η συνεισφορά τους.",
@@ -480,6 +498,16 @@ export function registerProposalsRoutes(app: Express): void {
       if (['decided', 'archived'].includes(proposal.status)
         || (proposal.status === 'voting' && await votingHasBegun(proposalId))) {
         return res.status(409).json({ message: "Η πρόταση δεν μπορεί να αποσυρθεί σε αυτή τη φάση." });
+      }
+      if (proposal.track === 'living') {
+        const { stop, Refused } = await import('../living');
+        try {
+          await stop(proposal, { id: req.user.id, isAdmin: !!req.user.isAdmin });
+        } catch (error) {
+          if (error instanceof Refused) return res.status(409).json({ message: reasonWords(error.code), code: error.code });
+          throw error;
+        }
+        return res.json(await proposalRepo.getProposal(proposalId));
       }
       const { transitionProposal, triggerSideEffects } = await import('../utils/proposal-state-machine');
       const updated = await transitionProposal(proposal, 'archived');

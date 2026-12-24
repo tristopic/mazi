@@ -1,3 +1,4 @@
+import { setBallotOwner } from '@/lib/ballot-owner';
 import { createContext, ReactNode, useContext } from "react";
 import {
   useQuery,
@@ -31,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryKey: ["/api/user"],
     queryFn: getQueryFn({ on401: "returnNull" }),
   });
+  setBallotOwner(user?.id);
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: LoginUser) => {
