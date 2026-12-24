@@ -14,13 +14,15 @@ FROM=${MAZI_REPO:-https://github.com/tristopic/mazi.git}
 cd "$DIR"
 
 if [ "${1:-}" != run ]; then
-  if pgrep -f "update-site.sh run" > /dev/null; then echo "Τρέχει ήδη. Δες πώς πάει:  tail -n 15 $DIR/update.log"; exit 0; fi
+  if ! flock -n .update.lock true; then echo "Τρέχει ήδη. Δες πώς πάει:  tail -n 15 $DIR/update.log"; exit 0; fi
   nohup bash "$(realpath "$0")" run > update.log 2>&1 < /dev/null &
   echo "Ξεκίνησε. Θέλει 10-20 λεπτά και συνεχίζει ακόμα κι αν κλείσεις το iPad."
   echo "Δες πώς πάει με:  tail -n 15 $DIR/update.log"
   exit 0
 fi
 
+exec 9> .update.lock
+flock -n 9 || exit 0
 DETAILS="$DIR/update-details.log"
 : > "$DETAILS"
 STEP=
