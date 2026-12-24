@@ -45,6 +45,7 @@ CI does this on every push. A database made with `drizzle-kit push` fails `migra
 | Vote kinds, majorities, quorum, article ballots | `proposal-kinds`, `article-ballot`, `community-settings` and others |
 | Vote chain, anchoring, anonymous voting | `chain-anchor`, `electionguard-backend` and others |
 | Living text: rules and states, both ballots, the clock, a whole course through the engine and over HTTP | `living-rules`, `living-ballot`, `living-engine`, `living-scenario`, `living-http` |
+| Ballots and panel answers cast as the restricted database user, as on a server | `vote-role` |
 | A ballot or a panel enrolment whose answer was lost; two members on one device | `anonymous-vote-client`, `panel-enrollment` |
 | Whose requests are counted together | `rate-limiter` |
 | Each feature's route, schema and client contract | one `*-contract` file per feature |

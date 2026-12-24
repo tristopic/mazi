@@ -40,6 +40,18 @@ relies on, and pushing onto a migrated database offers to drop them. The
 server checks for those rules at start-up and refuses to run in production
 without them.
 
+Anonymous ballots can be cast by a database user that cannot read who the
+members are. Set `VOTE_DATABASE_URL` to a user name and password of your choice,
+then, after every `db:migrate`:
+
+```bash
+npm run db:vote-role   # makes the user, gives it exactly the rights it needs, and tries it
+```
+
+`DATABASE_URL` must be a user that may create roles. `docker compose` does all
+this by itself at every start, and does not start the server if a ballot would
+be refused. Without `VOTE_DATABASE_URL`, ballots go through `DATABASE_URL`.
+
 Optional demo content:
 
 ```bash
@@ -54,6 +66,8 @@ Copy `.env.example` to `.env`. Key variables:
 |---|---|---|
 | `DATABASE_URL` | yes | `postgresql://USER@localhost:5432/mazi` |
 | `SESSION_SECRET` | yes | any long random string |
+| `SIGNING_MASTER_KEY` | yes | seals the keys of anonymous votes: `openssl rand -hex 32`. Keep it: votes that are open when it changes cannot continue |
+| `VOTE_DATABASE_URL` | no | the user that casts anonymous ballots, see §3 |
 | `PORT` | no | Node app port (default 3000; dev commonly 3001) |
 | `VOTING_BACKEND` | no | `hash-chain` (default) or `electionguard` |
 | `EG_GUARDIANS` / `EG_THRESHOLD` | no | ElectionGuard trustee quorum (dev: 1-of-1) |

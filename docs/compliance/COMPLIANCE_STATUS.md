@@ -61,7 +61,8 @@
 **What was done:**
 - Created dedicated DB role `mazi_vote` for the anonymous vote path
 - REVOKE all access on identity tables (users, blind_sig_issuance, account_activity, etc.)
-- GRANT only vote-side tables (proposal_votes, proposals read-only, blind_sig_keys read-only)
+- GRANT only what the vote and panel tables need (the list: `VOTE_GRANTS` in `server/voting/vote-role.ts`)
+- Corrected 2026-12-24: until then the user was created by hand and its rights were too few to cast a ballot. The server now prepares and tries it at every start
 - Vote path uses separate connection (`VOTE_DATABASE_URL`) under `mazi_vote` role
 - Verified: `SELECT * FROM blind_sig_issuance` as mazi_vote → **permission denied**
 

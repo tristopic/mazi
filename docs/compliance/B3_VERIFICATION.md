@@ -3,6 +3,17 @@
 **Date:** 2026-05-31
 **Committer:** Hermes agent (on behalf of the maintainer)
 
+> **Correction, 2026-12-24.** The rights below were not enough to cast a ballot:
+> locking the proposal needs a right on `proposals`, the ids need their
+> sequences, and the tables of the anonymous panel were missing. Nothing in the
+> repository created the user either, so with `VOTE_DATABASE_URL` set every
+> anonymous ballot was refused. The only list that counts now is `VOTE_GRANTS` in
+> `server/voting/vote-role.ts`. It is applied and tried at every start, and
+> `tests/integration/vote-role.test.ts` runs every query of the voting
+> connection as that user. The user no longer reads `proposals` or
+> `blind_sig_keys` (the sealed signing keys): it never needed to. What follows is
+> the record of the first check.
+
 ## What was done
 
 Created a dedicated PostgreSQL role (`mazi_vote`) for the anonymous vote path
