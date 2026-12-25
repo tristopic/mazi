@@ -307,7 +307,7 @@ function LeftOut({ q, ballot }: { q: AnyQuestion; ballot: ChangeBallot }) {
   const { t } = useWords();
   if (q.kind !== 'section') return null;
   const block = l.sections.find((b) => b.code === q.paragraph);
-  const missed = l.itemsOf(block?.id ?? null).filter((i) => i.type === 'improvement' && (i.state === 'missed' || (!l.lockedAt && i.state === 'collect' && i.path === 'vote')));
+  const missed = l.itemsOf(block?.id ?? null).filter((i) => i.type === 'improvement' && ((i.state === 'missed' && !ballot.leftOut.some((x) => x.code.split('+').includes(i.code))) || (!l.lockedAt && i.state === 'collect' && i.path === 'vote')));
   const broken = ballot.leftOut.filter((x) => block && x.code.split('+').some((c) => l.itemByCode.get(c)?.blockId === block.id));
   if (!missed.length && !broken.length) return null;
   return <p className="ag-reading-help text-ink-soft">{t('living.ballot.leftOut', { list: [...missed.map((i) => `${i.code} (${i.supportCount}/${i.limit})`), ...broken.map((x) => `${x.code} (${t(`living.ballot.leftOut.${x.reason}`)})`)].join(', ') })}</p>;

@@ -106,7 +106,9 @@ describe.skipIf(!hasDatabase)('a living text from start to end', () => {
     const drawn = (await S.deliberationRepo.checksAndFlags(id, 1)).checks;
     expect(drawn).toHaveLength(2);
     expect(drawn.every((k) => c.ids.indexOf(k.userId) > 6)).toBe(true);
-    const flag = await L.visit(id, (s) => L.acts.flagConflict(s, c.actor(30), '3.4', '3.1', 'Δεν στέκουν μαζί'));
+    // The two parts of the package stand together by its nature; what the vote changed apart from it may not fit.
+    await expect(L.visit(id, (s) => L.acts.flagConflict(s, c.actor(0), '3.4', '3.1', 'x'))).rejects.toMatchObject({ code: 'samePackage' });
+    const flag = await L.visit(id, (s) => L.acts.flagConflict(s, c.actor(0), '3.4', '3.2', 'Δεν στέκουν μαζί'));
     await L.visit(id, (s) => L.acts.answerFlag(s, { id: drawn[0].userId, member: true }, flag, true, 'Σωστά'));
     await L.visit(id, (s) => L.acts.verdict(s, { id: drawn[0].userId, member: true }, 'ok', ''));
 

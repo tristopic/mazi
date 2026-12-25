@@ -24,6 +24,7 @@ import { VotingClosedError, isTokenSpelling } from '../voting/vote-chain';
 import { awardPoints } from '../economy/points';
 import { Refused, acts, livingNow, settled, testTime, visit } from '../living';
 import type { Session } from '../living/session';
+import { hashText } from '../living/clock';
 import * as read from '../living/read';
 
 const id = z.number().int().positive().max(MAX_ID);
@@ -48,7 +49,7 @@ const body = {
   source: z.object({ ...place, title: words(200), url: z.string().trim().max(1000).regex(/^https?:\/\//i).nullish().or(z.literal('')), note: atMost(2000).nullish() }),
   opinion: z.object({ stance: z.enum(['pos', 'neu', 'neg']), reason: atMost(500).default('') }),
   mark: z.object({ kind: z.enum(['metoo', 'useful', 'follow', 'save']), target: z.enum(['item', 'comment', 'argument']), targetId: id, on: z.boolean() }),
-  on: z.object({ on: z.boolean() }),
+  support: z.object({ on: z.boolean(), rev: z.number().int().positive().nullish() }),
   reason: z.object({ reason: words(2000) }),
   conflict: z.object({ a: z.string().max(40), b: z.string().max(40), reason: words(2000) }),
   flag: z.object({ confirm: z.boolean(), answer: atMost(2000).default('') }),
@@ -179,8 +180,11 @@ export function registerDeliberationRoutes(app: Express): void {
     if (at.length === 0) throw new Refused('badVersion');
     const from = typeof req.query.from === 'string' ? await deliberationRepo.textAt(proposalId, ...parse(req.query.from)) : null;
     const before = new Map(from?.map((b) => [b.id, b.text]) ?? []);
+    const version = (await deliberationRepo.versions(proposalId)).find((v) => `${v.major}.${v.minor}` === req.params.version);
+    const older = composeText(at as any, false);
     return {
-      text: composeText(at as any),
+      // A version keeps the exact text its hash was taken from.
+      text: version?.textHash === hashText(older) ? older : composeText(at as any),
       blocks: at.map((b) => ({ ...b, diff: from && before.has(b.id) && before.get(b.id) !== b.text ? diffWords(before.get(b.id)!, b.text) : null })),
     };
   }));
@@ -190,7 +194,7 @@ export function registerDeliberationRoutes(app: Express): void {
   app.post('/api/deliberations/:id/objections', requireAuth, requireConsent, readable, act(body.objection, (s, actor, input) => acts.object(s, actor, input as Parameters<typeof acts.object>[2])));
   app.post('/api/deliberations/:id/questions', requireAuth, requireConsent, readable, act(body.question, (s, actor, input) => acts.ask(s, actor, input as Parameters<typeof acts.ask>[2])));
   app.patch('/api/deliberations/:id/items/:item', requireAuth, requireConsent, readable, act(body.edit, (s, actor, input, req) => acts.edit(s, actor, param(req, 'item'), input)));
-  app.post('/api/deliberations/:id/items/:item/support', requireAuth, requireConsent, readable, act(body.on, (s, actor, input, req) => acts.support(s, actor, param(req, 'item'), input.on)));
+  app.post('/api/deliberations/:id/items/:item/support', requireAuth, requireConsent, readable, act(body.support, (s, actor, input, req) => acts.support(s, actor, param(req, 'item'), input.on, input.rev)));
   app.post('/api/deliberations/:id/items/:item/withdraw', requireAuth, requireConsent, readable, act(null, (s, actor, _, req) => acts.withdraw(s, actor, param(req, 'item'))));
   app.post('/api/deliberations/:id/items/:item/adopt', requireAuth, requireConsent, readable, act(null, (s, actor, _, req) => acts.adopt(s, actor, param(req, 'item'))));
   app.post('/api/deliberations/:id/items/:item/confirm', requireAuth, requireConsent, readable, act(null, (s, actor, _, req) => acts.confirmObjection(s, actor, param(req, 'item'))));

@@ -6,8 +6,8 @@
  * same picture. Names travel once, in `people`.
  */
 import {
-  improvementState, issueState, mustAnswer, objectionState, phaseOf, questionState, supportLimit,
-  type Clock, type ItemState, type Phase, type Solver,
+  improvementState, issueState, mustAnswer, offeredCodes, objectionState, phaseOf, questionState, supportLimit,
+  type ChangeBallot, type Clock, type ItemState, type Phase, type Solver,
 } from '@shared/living';
 import type { Deliberation, DeliberationComment, DeliberationItem } from '@shared/schema';
 import { deliberationRepo } from '../storage';
@@ -27,12 +27,16 @@ export interface ItemCard extends Facts {
 export const clockOf = (d: Deliberation, now = livingNow()): Clock => ({ step: d.step, now, quietAt: d.quietAt, freezeAt: d.freezeAt, lockAt: d.lockAt });
 
 export async function cards(d: Deliberation, now = livingNow()): Promise<ItemCard[]> {
-  const [facts, solutions] = await Promise.all([deliberationRepo.itemFacts(d), deliberationRepo.solutions(d.proposalId)]);
+  const [facts, solutions, absent, elections] = await Promise.all([
+    deliberationRepo.itemFacts(d), deliberationRepo.solutions(d.proposalId), deliberationRepo.absentObjections(d), d.lockedAt ? deliberationRepo.elections(d.proposalId) : [],
+  ]);
+  const changeVote = elections.find((e) => e.kind === 'change' && e.cycle === d.cycle);
+  const offered = changeVote ? offeredCodes(changeVote.ballot as ChangeBallot) : new Set<string>();
   const phase = phaseOf(clockOf(d, now));
   const { limits } = d.rules;
   const byId = new Map(facts.map((f) => [f.id, f]));
   const objectionsOn = new Map<number, Facts[]>();
-  for (const f of facts) if (f.type === 'objection' && f.targetId && !f.withdrawnAt) objectionsOn.set(f.targetId, [...(objectionsOn.get(f.targetId) ?? []), f]);
+  for (const f of facts) if (f.type === 'objection' && f.targetId && !f.withdrawnAt && !absent.has(f.id)) objectionsOn.set(f.targetId, [...(objectionsOn.get(f.targetId) ?? []), f]);
   const solversOf = new Map<string, Solver[]>();
   for (const s of solutions) {
     const by = byId.get(s.improvementId);
@@ -40,17 +44,18 @@ export async function cards(d: Deliberation, now = livingNow()): Promise<ItemCar
     const key = `${s.objectionId}#${s.issueNo}`;
     solversOf.set(key, [...(solversOf.get(key) ?? []), { withdrawn: !!by.withdrawnAt, inText: !!by.mergedAt || by.outcome === 'won' }]);
   }
+  const issuesOf = (f: Facts) => f.issues.map((_, i) => issueState(solversOf.get(`${f.id}#${i}`) ?? []));
   return facts.map((f): ItemCard => {
     const against = objectionsOn.get(f.id) ?? [];
     const common = { ...f, issueStates: [] as ItemCard['issueStates'], strong: false, objections: against.length };
     if (f.type === 'improvement') {
-      const windowObjection = !!f.windowEndsAt && against.some((o) => o.inWindowNo === f.windowNo && o.authorId !== f.authorId && o.authorId !== f.ownerId);
-      const it = { ...f, windowObjection };
+      const windowObjection = !!f.windowEndsAt && against.some((o) => o.inWindowNo === f.windowNo && o.ownerId !== f.ownerId && issuesOf(o).some((x) => x !== 'ok'));
+      const it = { ...f, windowObjection, leftOut: !!d.lockedAt && !offered.has(f.code) };
       return { ...common, state: improvementState(it, limits, phase), limit: supportLimit(it, limits, phase) };
     }
     if (f.type === 'question') return { ...common, state: questionState({ ...f, answers: f.answerCount }), limit: limits.metoo, strong: mustAnswer({ ...f, answers: f.answerCount }, limits) };
     const target = f.targetId ? byId.get(f.targetId) : undefined;
-    const issueStates = f.issues.map((_, i) => issueState(solversOf.get(`${f.id}#${i}`) ?? []));
+    const issueStates = issuesOf(f);
     return {
       ...common, issueStates, limit: limits.objection, strong: f.supportCount >= limits.objection,
       state: objectionState({ withdrawnAt: f.withdrawnAt, targetWithdrawn: !!target?.withdrawnAt || target?.outcome === 'lost', issues: issueStates }),

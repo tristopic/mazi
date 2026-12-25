@@ -181,8 +181,8 @@ function ObjectionBody({ item, data }: { item: Item; data: ItemDetail }) {
   const solved = item.issueStates.filter((s) => s === 'ok').length;
   const target = item.targetId ? l.itemById.get(item.targetId) : undefined;
   const open = item.state === 'oOpen' || item.state === 'oPart';
-  // Made before the 3 days began: it counts in them once its maker says it still stands.
-  const confirmable = target?.state === '3d' && item.ownerId === l.me && item.inWindowNo !== target.windowNo && open;
+  // Made before the 3 days began, or to another wording: it counts in them once its maker says it still stands.
+  const confirmable = !!target?.windowEndsAt && item.ownerId === l.me && item.inWindowNo !== target.windowNo && open;
   return (
     <>
       {data.item.body && <p className="whitespace-pre-wrap break-words ag-reading-notice text-ink">{data.item.body}</p>}

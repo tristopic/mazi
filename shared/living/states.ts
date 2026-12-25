@@ -47,8 +47,10 @@ export interface ImprovementFacts {
   windowEndsAt: Date | null;
   /** Set for good when the 3 days ended with an objection standing. */
   divertedAt: Date | null;
-  /** An open objection made inside the 3 days that run, by someone other than the maker. */
+  /** An open objection that counts in the 3 days that run, by someone other than the maker. */
   windowObjection: boolean;
+  /** Had the supports at the lock and still is not on the ballot: its package was not complete, or there was no room. */
+  leftOut?: boolean;
   needsRebaseSince: Date | null;
   withdrawnAt: Date | null;
   mergedAt: Date | null;
@@ -71,7 +73,7 @@ export function improvementState(it: ImprovementFacts, limits: Limits, phase: Ph
   if (it.needsRebaseSince) return phase === 'open' || phase === 'quiet' || phase === 'frozen' ? 'needsRebase' : 'missed';
   if (onVotePath(it, phase)) {
     // Σ1: an objection never carries an item to the ballot by itself; it needs the ballot limit like every other.
-    if (it.supportCount >= limits.ballot) return 'onballot';
+    if (it.supportCount >= limits.ballot) return it.leftOut ? 'missed' : 'onballot';
     if (phase === 'locked' || phase === 'vote' || phase === 'after') return 'missed';
     return it.path === 'fast' && (it.divertedAt || it.windowEndsAt) ? 'tovote' : 'collect';
   }
@@ -117,7 +119,7 @@ export const mustAnswer = (q: { withdrawnAt: Date | null; solvedAt: Date | null;
 // ─── What may be done ────────────────────────────────────────────────────
 
 export type Act =
-  | 'support' | 'unsupport' | 'improve' | 'object' | 'adopt' | 'withdraw' | 'edit' | 'adapt'
+  | 'support' | 'unsupport' | 'improve' | 'object' | 'confirm' | 'adopt' | 'withdraw' | 'edit' | 'adapt'
   | 'comment' | 'question' | 'answer' | 'argue' | 'source' | 'opinion' | 'metoo' | 'solve' | 'flag' | 'dispute';
 
 /** Why not. '' means yes. The words for each are in shared/living/words.ts. */
@@ -127,7 +129,7 @@ export type Refusal =
   | 'supporting' | 'objecting' | 'objectedAlready' | 'objectionCap' | 'adoptWindow' | 'answered';
 
 /** Acts that change or judge the text. Everything else is «Συζήτηση» and stays open in every step (Κ15). */
-const TEXT_ACTS: readonly Act[] = ['support', 'unsupport', 'improve', 'object', 'adopt', 'withdraw', 'edit', 'adapt'];
+export const TEXT_ACTS: readonly Act[] = ['support', 'unsupport', 'improve', 'object', 'confirm', 'adopt', 'withdraw', 'edit', 'adapt'];
 
 export function stepRefusal(act: Act, phase: Phase, step: number): Refusal {
   if (act === 'flag') return step === STEP.NEW_TEXT ? '' : 'notNewText';
@@ -138,7 +140,7 @@ export function stepRefusal(act: Act, phase: Phase, step: number): Refusal {
   if (phase === 'vote' || phase === 'after') return 'byVote';
   // Between Λ−48h and the lock nothing new can reach a limit, but a 3-day
   // period that still runs can be objected to, and one's own work taken back.
-  if (phase === 'frozen' && act !== 'object' && act !== 'withdraw' && act !== 'adapt') return 'frozen';
+  if (phase === 'frozen' && act !== 'object' && act !== 'confirm' && act !== 'withdraw' && act !== 'adapt') return 'frozen';
   return '';
 }
 
@@ -193,6 +195,9 @@ export function why(
       if (viewer.isMaker) return 'own';
       if (viewer.supports) return 'supporting';
       return viewer.objects ? 'objectedAlready' : '';
+    case 'confirm':
+      if (!viewer.isMaker) return 'notOwn';
+      return s === 'withdrawn' ? 'gone' : settled ? 'settled' : '';
     case 'withdraw':
     case 'edit':
       if (!viewer.isMaker) return 'notOwn';

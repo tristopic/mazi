@@ -25,7 +25,7 @@ The author can take the text back or delete it only while nobody else has taken 
 
 ## How a change enters
 
-**In three days.** An improvement that reaches the lower limit starts a 3-day period, one at a time for each paragraph. If nobody objects, it enters the text and the version number grows (v1.3 → v1.4). An objection that still stands when the period ends sends it to the vote.
+**In three days.** An improvement that reaches the lower limit starts a 3-day period, one at a time for each paragraph. If nobody objects, it enters the text and the version number grows (v1.3 → v1.4). An objection that still stands when the period ends sends it to the vote. It keeps counting if the 3 days stop and start again, until its maker takes it back or its points are solved; if the wording has changed meaning since, its maker is asked whether it still stands.
 
 **By vote.** An improvement needs the higher limit to be on the ballot. An objection alone never puts it there.
 
@@ -38,9 +38,11 @@ The author can take the text back or delete it only while nobody else has taken 
 
 In a small community a limit never asks for more than a quarter of the members (40% for the ballot), and never for fewer than two.
 
-When a paragraph changes, the other improvements on it are carried over if they touch different words. One that touches the same words goes back to its maker, who has 5 days to adapt it. A correction that does not change the meaning keeps its supports; after any other edit the supporters are asked again.
+When a paragraph changes, the other improvements on it are carried over if they touch different words. One that touches the same words goes back to its maker, who has 5 days to adapt it. A correction that cannot change the meaning (spaces, capitals, the shape of the quotation marks, the last full stop) keeps its supports; after any other edit, also of an accent, a comma or a sign, the supporters are asked again.
 
-**Packages.** Up to three paragraphs whose changes only stand together are one option on the ballot and enter whole or not at all.
+Supports and objections count while the one who gave them is a member. This is checked when a limit decides something: when the 3 days start, when they end, and at the lock.
+
+**Packages.** Up to three paragraphs whose changes only stand together are one option on the ballot and enter whole or not at all. The two sides of a conflict question are never parts of the same package, and at least one of them was changed by the vote.
 
 ## Counting
 

@@ -178,5 +178,8 @@ app.get('/health', (_req, res) => {
     if (votePoolConn !== pool) await votePoolConn.end().catch(() => {});
     await pool.end().catch(() => {});
   });
+  // Runs before the pool closes: a step is taken once, so a notice not
+  // written now would never be written.
+  lifecycle.onShutdown('living notices', async () => (await import('./living')).deliveriesDone());
   lifecycle.install(server);
 })();
