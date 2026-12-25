@@ -32,7 +32,7 @@ export function Course() {
   const nearest = Math.min(...soon.map((i) => new Date(i.windowEndsAt!).getTime()));
   // In the locking step the day that matters is the lock, then the opening of the vote.
   const due = l.step === STEP.LOCK && l.phase !== 'locked' ? l.lockAt : l.stepDueAt;
-  const dueWords = l.step === STEP.LOCK ? (l.phase === 'locked' ? 'living.due.voteOpens' : 'living.due.locks') : l.step === STEP.CHANGE_VOTE || l.step === STEP.FINAL_VOTE ? 'living.due.vote' : l.step === STEP.NEW_TEXT || l.step === STEP.CERTIFY ? 'living.due.check' : 'living.due.closes';
+  const dueWords = l.step === STEP.LOCK ? (l.phase === 'locked' ? 'living.due.voteOpens' : 'living.due.locks') : l.step === STEP.CHANGE_VOTE || l.step === STEP.FINAL_VOTE ? 'living.due.vote' : l.step === STEP.NEW_TEXT || l.step === STEP.CERTIFY ? 'living.due.check' : l.step === STEP.OPEN ? 'living.due.tidy' : 'living.due.closes';
   const left = due ? new Date(due).getTime() - now : 0;
 
   const dot = (n: number) => {
