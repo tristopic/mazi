@@ -29,7 +29,7 @@ Nothing about individual votes. A published line contains only:
 |---|---|
 | `v` | record format version (currently `1`) |
 | `proposalId` | the proposal |
-| `phase` | `open` while voting, `final` once the proposal is decided |
+| `phase` | `open` while voting, `final` once the proposal is decided (or a living text ends without one) |
 | `headHash` | `row_hash` of the last row in the chain (64 zeros when empty) |
 | `total` | number of rows in the chain, superseded rows included |
 | `verifyOk` | whether a full recomputation of the chain succeeded at capture time |
@@ -61,6 +61,10 @@ A sweep runs two minutes after boot and every ten minutes after that
 
 - it is in `voting` and its head hash differs from the last anchored one, or
 - it is `decided` and has no `final` anchor yet.
+
+A living text is also anchored while its count is being certified
+(`final_review`, phase `open`), and with a `final` anchor when it ends without
+an approved text (`archived`), if anyone voted in it.
 
 At most ten proposals are anchored per sweep, so a large backlog spreads
 over a few sweeps rather than hammering the GitHub API. The finalize route
