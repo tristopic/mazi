@@ -50,7 +50,7 @@ describe.skipIf(!hasDatabase)('a living text under pressure', () => {
     const e = (await S.deliberationRepo.election(id, (await get()).electionNo))!;
     const questions = e.ballot.questions as any[];
     const choice = encodeBallot(e.no, ballotSizes(questions), questions.map((q) => { const w = pick(q); return w ? q.options.map((o: string) => w.indexOf(o) + 1) : null; }));
-    for (let i = 0; i < n; i++) await S.proposalRepo.castAnonymousBallot(id, `stands-${id}-${token++}`, choice, { replace: true });
+    for (let i = 0; i < n; i++) await S.proposalRepo.castAnonymousBallot(id, Buffer.from(`stands-${id}-${token++}`).toString('base64'), choice, { replace: true });
   };
 
   beforeAll(async () => {

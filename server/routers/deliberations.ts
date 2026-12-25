@@ -46,7 +46,7 @@ const body = {
   question: z.object({ targetId: id.nullish(), blockId: id.nullish(), body: words(2000), quote: atMost(1000).nullish() }),
   comment: z.object({ ...place, parentId: id.nullish(), body: words(4000), answer: z.boolean().optional() }),
   argument: z.object({ side: z.enum(['pro', 'con']), body: words(1000) }),
-  source: z.object({ ...place, title: words(200), url: z.string().trim().max(1000).regex(/^https?:\/\//i).nullish().or(z.literal('')), note: atMost(2000).nullish() }),
+  source: z.object({ ...place, title: words(200), url: atMost(1000).pipe(z.string().regex(/^https?:\/\//i)).nullish().or(z.literal('')), note: atMost(2000).nullish() }),
   opinion: z.object({ stance: z.enum(['pos', 'neu', 'neg']), reason: atMost(500).default('') }),
   mark: z.object({ kind: z.enum(['metoo', 'useful', 'follow', 'save']), target: z.enum(['item', 'comment', 'argument']), targetId: id, on: z.boolean() }),
   support: z.object({ on: z.boolean(), rev: z.number().int().positive().nullish() }),
