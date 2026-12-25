@@ -18,9 +18,9 @@ import { STEP, ballotSizes, composeText, decodeBallot, diffWords, normalizeCode,
 import { requireProposalContentAccess } from '../utils/community-visibility';
 import { reportRouteError } from '../utils/route-error';
 import { errorText } from '../utils/db-errors';
-import { VotingClosedError } from '../voting/vote-chain';
+import { VotingClosedError, isTokenSpelling } from '../voting/vote-chain';
 import { awardPoints } from '../economy/points';
-import { Refused, acts, livingNow, settled, visit } from '../living';
+import { Refused, acts, livingNow, settled, testTime, visit } from '../living';
 import type { Session } from '../living/session';
 import * as read from '../living/read';
 
@@ -47,7 +47,8 @@ const body = {
   conflict: z.object({ a: z.string().max(40), b: z.string().max(40), reason: words(2000) }),
   flag: z.object({ confirm: z.boolean(), answer: z.string().trim().max(2000).default('') }),
   verdict: z.object({ verdict: z.enum(['ok', 'problem']), note: z.string().trim().max(2000).default('') }),
-  ballot: z.object({ token: z.string().max(200), preparedMsg: z.string().max(1000), signature: z.string().max(2000), choice: z.string().max(20_000).regex(/^[a-z0-9_]+$/) }),
+  // `first`: this device has not changed this ballot, so one the token already cast is newer and stays.
+  ballot: z.object({ first: z.boolean().optional(), token: z.string().max(200), preparedMsg: z.string().max(1000), signature: z.string().max(2000), choice: z.string().max(20_000).regex(/^[a-z0-9_]+$/) }),
 };
 
 const langOf = (req: any) => (req.user?.locale === 'en' || (!req.user && /^en/i.test(req.headers['accept-language'] ?? '')) ? 'en' : 'el');
@@ -190,19 +191,21 @@ export function registerDeliberationRoutes(app: Express): void {
   app.post('/api/deliberations/:id/verdict', requireAuth, requireConsent, readable, act(body.verdict, (s, actor, input) => acts.verdict(s, actor, input.verdict, input.note ?? '')));
 
   // ── voting ─────────────────────────────────────────────────────────────
-  const openElection = async (req: any) => {
+  /** `byClock` false leaves the hours to the box, which goes by the database's clock. */
+  const openElection = async (req: any, byClock = true) => {
     const d = await load(req);
     const no = param(req, 'no');
     const e = no === d.electionNo ? await deliberationRepo.election(d.proposalId, no) : undefined;
     const now = livingNow();
-    if (!e || e.closedAt || e.opensAt > now || e.closesAt <= now) throw new Refused('notVoting');
+    if (!e || e.closedAt || (byClock && (e.opensAt > now || e.closesAt <= now))) throw new Refused('notVoting');
     return { d, e };
   };
 
   app.get('/api/deliberations/:id/elections/:no/blind-key', readable, answer(async (req) => {
     const { d, e } = await openElection(req);
     const { ensureKey } = await import('../utils/blind-sig-vault');
-    return ensureKey(d.proposalId, e.no);
+    // With the time here: a phone whose clock is wrong would write a wrong one in its ballot.
+    return { ...(await ensureKey(d.proposalId, e.no)), now: Date.now() };
   }));
 
   app.post('/api/deliberations/:id/elections/:no/blind-sign', requireAuth, requireConsent, readable, answer(async (req, res) => {
@@ -222,7 +225,7 @@ export function registerDeliberationRoutes(app: Express): void {
     try {
       const signature = await proposalRepo.issueBlindSignature(d.proposalId, req.user.id, blinded, () => signBlinded(blinded, key), e.no);
       if (!signature) return res.status(409).json({ message: 'You have already requested a signature for this vote', code: 'signed' });
-      await awardPoints({ userId: req.user.id, actionKey: 'ratification_vote', refType: 'proposal', refId: d.proposalId }).catch(() => {});
+      await awardPoints({ userId: req.user.id, actionKey: 'ratification_vote', refType: 'proposal', refId: d.proposalId, dayOnly: true }).catch(() => {});
       return { signature, publicKey };
     } catch (error) {
       if (/out of range/i.test(errorText(error))) return res.status(400).json({ message: 'blindedToken is malformed' });
@@ -232,14 +235,15 @@ export function registerDeliberationRoutes(app: Express): void {
 
   // No sign-in here: this request must not say who is voting.
   app.post('/api/deliberations/:id/elections/:no/anonymous-vote', answer(async (req, res) => {
-    const { d, e } = await openElection(req);
-    const { token, preparedMsg, signature, choice } = body.ballot.parse(req.body);
+    const { d, e } = await openElection(req, false);
+    const { token, preparedMsg, signature, choice, first } = body.ballot.parse(req.body);
     const { questions } = e.ballot as { questions: { options: string[] }[] };
     if (!decodeBallot(e.no, ballotSizes(questions), choice)) throw new Refused('badBallot');
     const { ensureKey } = await import('../utils/blind-sig-vault');
     const { verify, base64ToBytes } = await import('@shared/blind-sig');
     let tokenBytes: Uint8Array;
     let valid = false;
+    if (!isTokenSpelling(token)) return res.status(400).json({ message: 'Invalid signature on token' });
     try {
       tokenBytes = base64ToBytes(token);
       valid = await verify(tokenBytes, base64ToBytes(preparedMsg), signature, await ensureKey(d.proposalId, e.no));
@@ -249,7 +253,7 @@ export function registerDeliberationRoutes(app: Express): void {
     if (Date.now() < minCastTime) return res.status(409).json({ message: 'Token not yet valid', code: 'early', minCastTime });
     try {
       // The same token casts again until voting ends: the last ballot counts.
-      const cast = await proposalRepo.castAnonymousBallot(d.proposalId, token, choice, { replace: true });
+      const cast = await proposalRepo.castAnonymousBallot(d.proposalId, token, choice, { election: e.no, replace: true, keep: first, now: testTime() });
       read.ballotCounted(d.proposalId);
       return res.status(201).json({ rowHash: cast.receipt.rowHash, castAt: cast.receipt.castAt });
     } catch (error) {

@@ -62,6 +62,8 @@ let testClock: (() => Date) | undefined;
 export function setLivingClock(clock: (() => Date) | undefined): void { testClock = clock; }
 /** The time for reading; acts read theirs from the database, under the lock. */
 export const livingNow = (): Date => testClock?.() ?? new Date();
+/** The time a test has set, if any; a ballot is otherwise judged by the database's clock. */
+export const testTime = (): Date | undefined => testClock?.();
 
 const underWay = new Set<Promise<void>>();
 /** When every notice handed over so far has been sent or given up on. */

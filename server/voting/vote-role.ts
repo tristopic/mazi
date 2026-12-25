@@ -68,7 +68,7 @@ async function grant(main: pg.Client, user: string, password: string | null | un
     await main.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${role}`);
     await main.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${role}`);
     await main.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
-    await main.query(`GRANT EXECUTE ON FUNCTION public.lock_proposal_for_vote(integer) TO ${role}`);
+    await main.query(`GRANT EXECUTE ON FUNCTION public.lock_proposal_for_vote(integer), public.lock_proposal_for_vote(integer, integer) TO ${role}`);
     for (const [table, rights] of Object.entries(VOTE_GRANTS)) await main.query(`GRANT ${rights} ON public.${table} TO ${role}`);
     const { rows } = await main.query(
       `SELECT DISTINCT pg_get_serial_sequence(format('public.%I', table_name), column_name) AS name
@@ -99,7 +99,7 @@ async function check(url: string): Promise<void> {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
-    await client.query('SELECT public.lock_proposal_for_vote(0)');
+    await client.query('SELECT public.lock_proposal_for_vote(0), public.lock_proposal_for_vote(0, 0)');
     const { rows: [may] } = await client.query(
       `SELECT has_table_privilege('public.proposal_votes', 'INSERT') AS cast,
               ARRAY(SELECT t FROM unnest($1::text[]) t WHERE to_regclass('public.' || t) IS NOT NULL AND has_any_column_privilege('public.' || t, 'SELECT')) AS identity`, [IDENTITY_TABLES]);
