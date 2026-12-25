@@ -72,7 +72,7 @@ If public verifiability becomes a hard requirement at scale-up, the correct upgr
 
 ### R1: Participation inference from issuance ledger
 
-The `blind_sig_issuance` table records `(user_id, proposal_id, issued_at)`. The operator knows who participated, even if they don't know the choice. In small electorates (100–1,000), participation + tally can enable probabilistic inference: if user X issued a token and the tally shows exactly N yes votes, removing user X changes the ratio.
+The `blind_sig_issuance` table records `(user_id, proposal_id, issued_at)`, with the day only as `issued_at`. The operator knows who participated, even if they don't know the choice. In small electorates (100–1,000), participation + tally can enable probabilistic inference: if user X issued a token and the tally shows exactly N yes votes, removing user X changes the ratio.
 
 **Mitigation:** Accepted trade-off. The issuance ledger is necessary for one-token-per-user enforcement. At bench scale, the social context (known cohort) makes participation inference less actionable. At scale-up, consider a mixnet or threshold issuance.
 
@@ -111,11 +111,11 @@ Blind signatures protect against server-side linkage but not against a coerced v
 - **Database-only:** NO — `proposal_votes` stores `vote_token` (40 bytes: 32 random + 8 expiry) with `user_id = NULL`. The token is a random value with no derivable relationship to AFM.
 - **Database + application logs:** NO — vote endpoints (`/blind-sign`, `/anonymous-vote`, `/verify-receipt`, `/blind-key`) are excluded from application logging (§G7 fix).
 - **Database + logs + session cookies:** NO — anonymous-vote request uses `credentials: 'omit'` (§G5 fix), so no session cookies are sent.
-- **Database + logs + timing:** NO — token embeds a minimum cast time (90 s after issuance plus up to 90 s random jitter). Server rejects votes cast before this time (§G2 fix). Timestamps in the row hash are coarsened to minute precision for anonymous votes (§G12 fix).
+- **Database + timing:** OFTEN YES, by inference — `issued_at` and the points row hold only the day and `cast_at` only the minute, but row ids keep the order in which signatures and ballots came, and the token carries its minimum cast time in clear, 90–180 s after issuance. When few vote at the same time this points to one member. Rows written before the times were made coarse also have exact ones. What is in place: the token embeds a minimum cast time (90 s after issuance plus up to 90 s random jitter). Server rejects votes cast before this time (§G2 fix). Timestamps in the row hash are coarsened to minute precision for anonymous votes (§G12 fix).
 - **Database + logs + device fingerprint:** NO — device fingerprint is captured on the authenticated path (login/signup) but not on the anonymous-vote path.
 - **Database + logs + IP:** NO — no IP logging on vote endpoints. `account_activity` table logs IP for login/registration only, not voting.
 
-**The system is constructively incapable of answering the question.** The linkage does not exist in any store, log, or derivable join.
+**No store or log holds the linkage, but timing can suggest it** (see «Database + timing»). Closing that needs random row ids and a coarser time in the token.
 
 ---
 

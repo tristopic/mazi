@@ -37,12 +37,13 @@ export class PointsRepository {
   /**
    * Credit one award. False when this (member, action, target) was already
    * credited: a unique index decides, so a hook that fires twice credits once.
+   * `day` keeps no more than the day, for an award whose moment must stay unsaid.
    */
-  async credit(award: { userId: number; points: number; actionKey: string; refType: string; refId: number; note: string | null }): Promise<boolean> {
+  async credit(award: { userId: number; points: number; actionKey: string; refType: string; refId: number; note: string | null }, day?: Date): Promise<boolean> {
     return db.transaction(async (tx) => {
       const inserted = await tx
         .insert(pointTransactions)
-        .values({ ...award, kind: 'participation' })
+        .values({ ...award, kind: 'participation', ...(day ? { createdAt: day } : {}) })
         .onConflictDoNothing({
           target: [pointTransactions.userId, pointTransactions.actionKey, pointTransactions.refType, pointTransactions.refId],
         })
@@ -51,13 +52,13 @@ export class PointsRepository {
 
       await tx
         .insert(pointBalances)
-        .values({ userId: award.userId, balance: award.points, lifetimeEarned: award.points })
+        .values({ userId: award.userId, balance: award.points, lifetimeEarned: award.points, ...(day ? { updatedAt: day } : {}) })
         .onConflictDoUpdate({
           target: pointBalances.userId,
           set: {
             balance: sql`${pointBalances.balance} + ${award.points}`,
             lifetimeEarned: sql`${pointBalances.lifetimeEarned} + ${award.points}`,
-            updatedAt: new Date(),
+            ...(day ? {} : { updatedAt: new Date() }),
           },
         });
       return true;

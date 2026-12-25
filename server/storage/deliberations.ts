@@ -13,7 +13,7 @@
 import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
-  communityMembers, deliberationArguments, deliberationBlockRevisions, deliberationBlocks, deliberationChecks, deliberationComments,
+  blindSigIssuance, communityMembers, deliberationArguments, deliberationBlockRevisions, deliberationBlocks, deliberationChecks, deliberationComments,
   deliberationElections, deliberationEvents, deliberationFlags, deliberationItemRevisions, deliberationItems, deliberationMarks,
   deliberationOpinions, deliberationSolutions, deliberationSourceChallenges, deliberationSources, deliberationSupports, deliberationVersions,
   deliberations, proposalVotes, proposals, users,
@@ -358,6 +358,12 @@ export class DeliberationTx {
       .where(and(eq(proposalVotes.proposalId, this.id), isNull(proposalVotes.supersededById), sql`starts_with(${proposalVotes.choice}, ${`e${electionNo}_`})`))
       .groupBy(proposalVotes.choice);
     return Object.fromEntries(rows.map((r) => [r.choice, Number(r.n)]));
+  }
+
+  /** Signatures given for one election: there can be no more ballots than these. */
+  async signaturesIssued(electionNo: number): Promise<number> {
+    const [row] = await this.tx.select({ n: count() }).from(blindSigIssuance).where(and(eq(blindSigIssuance.proposalId, this.id), eq(blindSigIssuance.round, electionNo)));
+    return Number(row?.n ?? 0);
   }
 
   async memberCount(until: Date): Promise<number> {

@@ -33,7 +33,7 @@ describe.skipIf(!hasDatabase)('a living text from start to end', () => {
     const e = (await S.deliberationRepo.election(id, (await get()).electionNo))!;
     const { questions } = e.ballot as ChangeBallot | FinalBallot;
     const choice = encodeBallot(e.no, ballotSizes(questions as any), (questions as any[]).map((q) => { const w = pick(q); return w ? q.options.map((o: string) => w.indexOf(o) + 1) : null; }));
-    const tokens = replace ? [replace] : Array.from({ length: n }, () => `test-token-${id}-${token++}`);
+    const tokens = replace ? [replace] : Array.from({ length: n }, () => Buffer.from(`test-token-${id}-${token++}`).toString('base64'));
     await Promise.all(tokens.map((t) => S.proposalRepo.castAnonymousBallot(id, t, choice, { replace: true })));
     return tokens;
   };
@@ -214,7 +214,7 @@ describe.skipIf(!hasDatabase)('a living text from start to end', () => {
       const e = (await S.deliberationRepo.election(id, 1))!;
       const choice = encodeBallot(1, ballotSizes(e.ballot.questions as any), [[1, 0]]);
       clock.pass(7);
-      const casts = Array.from({ length: 30 }, (_, i) => S.proposalRepo.castAnonymousBallot(id, `race-${id}-${i}`, choice).then(() => 1, (err) => { expect(err.message).toMatch(/voting phase/); return 0; }));
+      const casts = Array.from({ length: 30 }, (_, i) => S.proposalRepo.castAnonymousBallot(id, Buffer.from(`race-${id}-${i}`).toString('base64'), choice).then(() => 1, (err) => { expect(err.message).toMatch(/voting phase/); return 0; }));
       const [accepted] = await Promise.all([Promise.all(casts), L.visit(id, async () => {})]);
       const counted = (await S.deliberationRepo.election(id, 1))!.result!.ballots;
       expect(counted).toBe(accepted.reduce<number>((a, b) => a + b, 0));

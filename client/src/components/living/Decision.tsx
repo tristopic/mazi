@@ -9,6 +9,7 @@ import { EmptyState, Notice } from '@/components/agora/primitives';
 import { CURRENT, STEP, type ChangeBallot, type FinalBallot, type FinalOption, type QuestionCount } from '@shared/living';
 import type { Election, Flag } from './api';
 import { useActs } from './acts';
+import { Unsent } from './Ballot';
 import { LinkButton, Section, titleOf, useL, useWords } from './parts';
 
 function Panel({ title, icon, children, className, testid }: { title: string; icon: ReactNode; children: ReactNode; className?: string; testid: string }) {
@@ -45,6 +46,8 @@ function Result({ e }: { e: Election }) {
         <h3 className="ag-title-card text-ink">{t(e.kind === 'change' ? 'living.result.change' : 'living.result.final')}</h3>
         <p className="ag-label-meta text-ink-soft">{dateTime(e.closedAt!)} · {t('living.result.turnout', { n: num(r.ballots), of: num(e.eligible), pct })}{r.invalid > 0 && ` · ${t('living.result.invalid', { n: r.invalid })}`}</p>
       </div>
+      <Unsent election={e.no} />
+      {r.issued !== undefined && <Notice tone="error" title={t('living.result.tooMany')} data-testid="living-too-many">{t('living.result.tooMany.help', { n: num(r.ballots + r.invalid), of: num(r.issued) })}</Notice>}
       {r.final && <FinalWords e={e} />}
       <ol className="space-y-2">
         {(e.ballot.questions as (ChangeBallot | FinalBallot)['questions'][number][]).map((q, i) => {

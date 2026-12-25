@@ -19,10 +19,14 @@ let keys: Awaited<ReturnType<typeof generateKey>>;
 const ledger = new Map<string, string>();
 const cast: any[] = [];
 let lose = 0;
+/** What the box says instead of taking the ballot, and what it answers about a token. */
+let refusal: { status: number; body: object } | null = null;
+let inBox: { found: boolean; rowHash?: string; castAt?: string } = { found: false };
+const checks: any[] = [];
 
 beforeEach(async () => {
   keys ??= await generateKey();
-  store.clear(); ledger.clear(); cast.length = 0; lose = 0; setBallotOwner(undefined);
+  store.clear(); ledger.clear(); cast.length = 0; lose = 0; refusal = null; inBox = { found: false }; checks.length = 0; setBallotOwner(undefined);
   vi.spyOn(api, 'get').mockImplementation(async () => ({ data: { n: keys.n, e: keys.e } }) as any);
   vi.spyOn(api, 'post').mockImplementation(async (url: string, body: any) => {
     if (ledger.has(url) && ledger.get(url) !== body.blindedToken) throw new ApiError(409, 'signed', undefined, 'signed');
@@ -31,7 +35,10 @@ beforeEach(async () => {
     if (lose-- > 0) throw new TypeError('Failed to fetch');
     return { data: { signature, publicKey: { n: keys.n, e: keys.e } } } as any;
   });
-  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => { cast.push({ url: _url, ...JSON.parse(init.body), credentials: init.credentials }); return new Response(JSON.stringify({ rowHash: 'h'.repeat(64), castAt: new Date().toISOString() }), { status: 201 }); }));
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+    if (_url.includes('verify-receipt')) { checks.push({ url: _url, ...init }); return new Response(JSON.stringify(inBox)); }
+    if (refusal) return new Response(JSON.stringify(refusal.body), { status: refusal.status });
+    cast.push({ url: _url, ...JSON.parse(init.body), credentials: init.credentials }); return new Response(JSON.stringify({ rowHash: 'h'.repeat(64), castAt: new Date().toISOString() }), { status: 201 }); }));
 });
 
 describe('a ballot on the voter’s device', () => {
@@ -140,5 +147,97 @@ describe('a ballot on the voter’s device', () => {
     expect(await importAnonData(code)).toMatchObject({ ok: true, receiptsAdded: 1 });
     expect(V.loadReceipts()).toEqual([mine]);
     expect(await importAnonData(code)).toMatchObject({ receiptsAdded: 0 });
+  });
+
+  it('checks a receipt without cookies and without the token in the address', async () => {
+    inBox = { found: true, rowHash: 'x', castAt: 'y' };
+    expect(await V.verifyReceipt(9, 'the/token+')).toEqual(inBox);
+    expect(checks).toMatchObject([{ url: '/api/proposals/9/verify-receipt', method: 'POST', credentials: 'omit', body: '{"token":"the/token+"}' }]);
+  });
+
+  it('sends the choice as it is when its turn comes, not as it was when the sweep began', async () => {
+    const of = { election: 1, opensFor: 0 };
+    await V.requestAnonymousBallot(5, 'e1_1', of);
+    const second = await V.requestAnonymousBallot(6, 'e1_12', of);
+    const box = vi.mocked(fetch).getMockImplementation()!;
+    // While the first ballot of the list is on its way, the member changes the second.
+    vi.stubGlobal('fetch', vi.fn(async (...x: Parameters<typeof fetch>) => { if (String(x[0]).includes('/5/')) V.changeBallot(6, 1, 'e1_21'); return box(...x); }));
+    expect(await V.castMaturedPendingBallots()).toBe(2);
+    expect(cast.filter((x) => x.token === second.token).map((x) => x.choice)).toEqual(['e1_21']);
+    // A copy read earlier by an open page sends nothing more.
+    expect((await V.castPendingBallot(second)).token).toBe(second.token);
+    expect(cast).toHaveLength(2);
+  });
+
+  it('never lets a changed ballot overtake the one before it', async () => {
+    const first = await V.requestAnonymousBallot(9, 'e1_12', { election: 1, opensFor: 0 });
+    const box = vi.mocked(fetch).getMockImplementation()!;
+    let slow = true;
+    vi.stubGlobal('fetch', vi.fn(async (...x: Parameters<typeof fetch>) => { if (slow) { slow = false; await new Promise((ok) => setTimeout(ok, 50)); } return box(...x); }));
+    const sending = V.castPendingBallot(first);
+    await Promise.all([sending, V.castPendingBallot(V.changeBallot(9, 1, 'e1_21')!)]);
+    expect(cast.map((x) => x.choice)).toEqual(['e1_12', 'e1_21']);
+    expect(V.getPendingBallot(9, 1)).toBeUndefined();
+  });
+
+  it('marks a ballot nobody changed here, so that it cannot replace a newer one from another device', async () => {
+    const of = { election: 1, opensFor: 0 };
+    const waiting = await V.requestAnonymousBallot(9, 'e1_12', of);
+    const phone = new Map(store);
+    const code = exportAnonData()!;
+    store.clear();
+    await importAnonData(code);
+    await V.castPendingBallot(V.changeBallot(9, 1, 'e1_21')!);
+    // Back on the phone, where the old copy still waits.
+    store.clear(); phone.forEach((v, k) => store.set(k, v));
+    await V.castPendingBallot(waiting);
+    expect(cast.map((x) => [x.choice, x.first])).toEqual([['e1_21', undefined], ['e1_12', true]]);
+    // A change of a ballot that was cast is one, also when an earlier version of the page wrote it down.
+    const { change: _, ...old } = V.changeBallot(9, 1, 'e1_00')!;
+    store.set('mazi_pending_ballots_v1', JSON.stringify([old]));
+    await V.castPendingBallot(old);
+    expect(cast[2].first).toBeUndefined();
+  });
+
+  it('remembers a ballot that did not leave before the vote closed', async () => {
+    const of = { election: 1, opensFor: 0 };
+    const closed = { status: 409, body: { code: 'notVoting', message: 'Η ψηφοφορία δεν είναι ανοιχτή.' } };
+    // Never cast.
+    await V.requestAnonymousBallot(9, 'e1_12', of);
+    refusal = closed;
+    expect(await V.castMaturedPendingBallots()).toBe(0);
+    expect([V.getPendingBallot(9, 1), V.getReceipt(9, 1), V.getUnsentBallot(9, 1)]).toEqual([undefined, undefined, { proposalId: 9, election: 1, change: false }]);
+    expect(V.getUnsentBallot(9, 2)).toBeUndefined();
+    // Cast, and only the change was late.
+    refusal = null;
+    const cast1 = await V.castPendingBallot(await V.requestAnonymousBallot(10, 'e1_12', of));
+    V.changeBallot(10, 1, 'e1_21');
+    refusal = closed; inBox = { found: true, rowHash: cast1.rowHash, castAt: cast1.castAt };
+    await V.castMaturedPendingBallots();
+    expect(V.getUnsentBallot(10, 1)).toMatchObject({ change: true });
+    // It had arrived and only the answer was lost: that is a ballot that counted.
+    refusal = null;
+    await V.requestAnonymousBallot(11, 'e1_12', of);
+    refusal = closed; inBox = { found: true, rowHash: 'kept', castAt: 'then' };
+    await V.castMaturedPendingBallots();
+    expect([V.getUnsentBallot(11, 1), V.getReceipt(11, 1)?.rowHash]).toEqual([undefined, 'kept']);
+  });
+
+  it('writes the server’s time in the ballot, whatever the clock of the device says', async () => {
+    const real = Date.now;
+    const now = real();
+    vi.spyOn(api, 'get').mockImplementation(async () => ({ data: { n: keys.n, e: keys.e, now } }) as any);
+    vi.spyOn(Date, 'now').mockImplementation(() => real() + 2 * 3_600_000);
+    let ballot: Awaited<ReturnType<typeof V.requestAnonymousBallot>>;
+    try {
+      ballot = await V.requestAnonymousBallot(9, 'e1_12', { election: 1, opensFor: 3_600_000 });
+      const validFrom = Number(Buffer.from(ballot.token, 'base64').readBigUInt64BE(32));
+      expect(validFrom - now).toBeGreaterThanOrEqual(V.MIN_CAST_DELAY_MS);
+      expect(validFrom - now).toBeLessThanOrEqual(V.MIN_CAST_DELAY_MS + V.CAST_JITTER_MS + 1);
+      expect(V.waitLeft(ballot)).toBeGreaterThan(V.MIN_CAST_DELAY_MS - 5000);
+      expect(ballot.publicKey).toEqual({ n: keys.n, e: keys.e });
+    } finally { vi.mocked(Date.now).mockRestore(); }
+    // The clock was put right meanwhile: the ballot does not wait two hours more.
+    expect(V.waitLeft(ballot)).toBe(0);
   });
 });

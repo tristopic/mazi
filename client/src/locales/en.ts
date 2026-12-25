@@ -987,6 +987,7 @@ const en: TranslationDictionary = {
   'vote.panelTitle': 'Final Ratification Vote',
   'vote.ballotPendingTitle': 'Your ballot is sealed — casting in a moment',
   'vote.ballotPendingBody': 'Your vote is cast automatically within the next 2–3 minutes, at a random moment, so it cannot be tied to your session. Stay on Agora X until the receipt appears. If you leave earlier, the ballot stays on this device and is cast the next time you open the app, as long as the vote is still open.',
+  'vote.ballotUnsent': 'Your vote was still waiting on this device when voting closed, and it was not counted.',
   'vote.ballotCasting': 'Casting your ballot…',
   'vote.castYourVote': 'Cast your vote on this proposal:',
   'vote.changeYourVote': 'Update your vote:',

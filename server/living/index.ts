@@ -15,7 +15,7 @@ import { publish as publishText } from './acts';
 import { Refused, livingNow, visit } from './session';
 
 export * as acts from './acts';
-export { visit, Refused, livingNow, setLivingClock, deliveriesDone, type RefusalCode } from './session';
+export { visit, Refused, livingNow, testTime, setLivingClock, deliveriesDone, type RefusalCode } from './session';
 
 /** A draft of a living text: its row, with the rules it would have today. They are fixed when it is published. */
 export async function start(input: {
@@ -70,5 +70,7 @@ export async function sweep(now = livingNow()): Promise<number> {
 export async function settled(proposalId: number) {
   const d = await deliberationRepo.get(proposalId);
   if (!d || !d.nextDueAt || d.nextDueAt > livingNow()) return d;
-  return visit(proposalId, async (s) => s.d);
+  await visit(proposalId, async () => {});
+  // Read again: the visit raises `stamp` as it ends, and a page kept for the one before is out of date.
+  return deliberationRepo.get(proposalId);
 }

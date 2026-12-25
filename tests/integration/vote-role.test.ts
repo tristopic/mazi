@@ -63,6 +63,21 @@ describe.skipIf(!hasDatabase)('the voting database user', () => {
     expect(rows).toEqual([{ choice: 'abstain', n: 1 }, { choice: 'no', n: 12 }]);
   });
 
+  it('casts in an election of a living text while it is open, without reading the deliberation', async () => {
+    const { makeText } = await import('../helpers/living');
+    const id = await makeText(c);
+    await main.db.update(schema.proposals).set({ status: 'voting' }).where(eq(schema.proposals.id, id));
+    const hours = (from: number, to: number) => ({ opensAt: new Date(Date.now() + from * 3_600_000), closesAt: new Date(Date.now() + to * 3_600_000) });
+    const row = { proposalId: id, kind: 'final' as const, cycle: 1, ballot: { questions: [] } as any, eligible: 2, membersUntil: new Date() };
+    await main.db.insert(schema.deliberationElections).values([{ ...row, no: 1, ...hours(-2, -1) }, { ...row, no: 2, ...hours(-1, 1) }]);
+    const cast = (election: number) => storage.proposalRepo.castAnonymousBallot(id, token(), `e${election}_1`, { election, replace: true, keep: true });
+    await expect(cast(1)).rejects.toThrow(/voting phase/);
+    expect(await cast(2)).toMatchObject({ choice: 'e2_1' });
+    await refused('SELECT 1 FROM deliberation_elections');
+    // A server that still runs the earlier code asks the function's first form.
+    expect((await main.votePoolConn.query('SELECT public.lock_proposal_for_vote($1) AS status', [id])).rows).toEqual([{ status: 'voting' }]);
+  });
+
   it('waits for a vote that is being closed, and is then refused', async () => {
     const { castAnonymousVoteWithChain } = await import('../../server/voting/vote-chain');
     const closing = await main.pool.connect();

@@ -6,6 +6,7 @@
  */
 
 import { db, voteDb } from '../db';
+import { dayOf } from '../utils/coarse-time';
 import { proposals, proposalSupport, proposalVotes, proposalOptionSuggestions, communities, users, validationResults, blindSigIssuance, proposalAmendments, debateThreads, debateArguments, type Proposal, type InsertProposal, type ProposalSupport, type ProposalVote } from '../../shared/schema';
 import { createHash } from 'node:crypto';
 import { eq, ne, or, and, asc, desc, getTableColumns, ilike, isNull, isNotNull, lt, sql, count, inArray, notInArray } from 'drizzle-orm';
@@ -366,13 +367,16 @@ export class ProposalRepository {
    * first one still gets its ballot. A different second request is refused
    * with null: one member, one ballot.
    *
+   * Only the day is kept: the exact time, next to that of the ballots, would
+   * tell which one is theirs.
+   *
    * `sign` must not touch the database: it runs while the transaction holds
    * a connection, and waiting for a second one is how the pool ran dry.
    */
   async issueBlindSignature(proposalId: number, userId: number, blinded: string, sign: () => string | Promise<string>, round = 1): Promise<string | null> {
     const requestHash = createHash('sha256').update(blinded).digest('hex');
     return db.transaction(async (tx) => {
-      const [first] = await tx.insert(blindSigIssuance).values({ proposalId, userId, round, requestHash }).onConflictDoNothing().returning({ id: blindSigIssuance.id });
+      const [first] = await tx.insert(blindSigIssuance).values({ proposalId, userId, round, requestHash, issuedAt: dayOf(new Date()) }).onConflictDoNothing().returning({ id: blindSigIssuance.id });
       if (!first) {
         const [before] = await tx.select({ requestHash: blindSigIssuance.requestHash }).from(blindSigIssuance)
           .where(and(eq(blindSigIssuance.proposalId, proposalId), eq(blindSigIssuance.round, round), eq(blindSigIssuance.userId, userId)));
@@ -386,8 +390,8 @@ export class ProposalRepository {
    * Cast an anonymous ballot on the vote connection: a database role that
    * cannot read identity tables when VOTE_DATABASE_URL is set.
    */
-  async castAnonymousBallot(proposalId: number, voteToken: string, choice: string, options: { replace?: boolean } = {}) {
-    return castAnonymousVoteWithChain({ proposalId, voteToken, choice, replace: options.replace, database: voteDb });
+  async castAnonymousBallot(proposalId: number, voteToken: string, choice: string, options: { replace?: boolean; election?: number; keep?: boolean; now?: Date } = {}) {
+    return castAnonymousVoteWithChain({ proposalId, voteToken, choice, ...options, database: voteDb });
   }
 
   /** Whether a ballot with this row hash is in the proposal's chain. Never the choice. */

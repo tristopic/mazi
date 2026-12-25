@@ -233,6 +233,8 @@ export interface ElectionResult {
   questions: QuestionCount[];
   ballots: number;
   invalid: number;
+  /** Signatures given out, only when there are more ballots than that: something is wrong with the count. */
+  issued?: number;
   change?: ChangeResult;
   final?: FinalResult;
 }
