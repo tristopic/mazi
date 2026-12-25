@@ -39,6 +39,7 @@ import {
 } from '@/lib/upload-media';
 import { DEFAULT_OPEN_DAYS } from '@shared/living';
 import { useAuth } from '@/hooks/use-auth';
+import { dropProposal, keepProposal, leftProposal, type KeptProposal } from '@/lib/proposal-draft';
 import {
   TEXT_MAX_CHARS, enabledKinds, kindAllowsDeliberation, kindCollectsOptions, kindRequiresOptions, kindRequiresText,
   majorityFraction, proposalKindOf, refusalOptionLabel, textMaxChars, voteRulesFor, type ProposalKind,
@@ -380,6 +381,52 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
     }).catch(() => setError(t('proposal.create_error')));
   }, [editProposalId, t]);
 
+  // What is written is kept on this device until it is saved, and offered
+  // back the next time (lib/proposal-draft.ts). Only once the author has
+  // typed: a form that filled itself is not something to come back to.
+  const fields = {
+    ...formData, kind, deliberate, asLiving, wayChosen, testPace, useOptions, voteOptions, votingHours, customVoting, deliberationHours, thumbnailKey, aiIntent,
+    communityId: targetCommunityId, files: attachments.length,
+  };
+  type Fields = typeof fields;
+  const member = user?.id;
+  const formRef = useRef(Date.now());
+  const typedRef = useRef(false);
+  const [left, setLeft] = useState<KeptProposal<Fields> | null>(null);
+  const [restoredFiles, setRestoredFiles] = useState(false);
+  useEffect(() => { if (member) setLeft(leftProposal<Fields>(member, formRef.current, editProposalId ?? null) ?? null); }, [member, editProposalId]);
+  const keepRef = useRef(() => {});
+  keepRef.current = () => {
+    if (!member || !typedRef.current || !(fields.question.trim() || fields.solution.trim() || fields.voteOptions.some((o) => o.trim()))) return;
+    keepProposal(member, { form: formRef.current, at: Date.now(), edits: editProposalId ?? null, fields });
+  };
+  const snapshot = JSON.stringify(fields);
+  useEffect(() => {
+    const at = setTimeout(() => keepRef.current(), 600);
+    return () => clearTimeout(at);
+  }, [snapshot]);
+  useEffect(() => {
+    const now = () => keepRef.current();
+    window.addEventListener('pagehide', now);
+    return () => { window.removeEventListener('pagehide', now); now(); };
+  }, []);
+  function takeUp(d: KeptProposal<Fields>) {
+    // What was typed in this form meanwhile stays kept as its own.
+    keepRef.current();
+    const f = d.fields;
+    formRef.current = d.form;
+    typedRef.current = true;
+    setFormData({ question: f.question, solution: f.solution, category: f.category });
+    if (!editProposalId) {
+      setKind(f.kind); setDeliberate(f.deliberate); setAsLiving(f.asLiving); setWayChosen(f.wayChosen); setTestPace(f.testPace);
+      setUseOptions(f.useOptions); setVoteOptions(f.voteOptions); setVotingHours(f.votingHours); setCustomVoting(f.customVoting);
+      setDeliberationHours(f.deliberationHours); setThumbnailKey(f.thumbnailKey); setAiIntent(f.aiIntent);
+      if (!communityId && f.communityId) setSelectedCommunityId(f.communityId);
+    }
+    setRestoredFiles(f.files > 0);
+    setLeft(null);
+  }
+
   function chooseKind(next: ProposalKind) {
     setKind(next);
     // A statute is written together unless its author says otherwise.
@@ -527,6 +574,9 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
 
       const proposal = await res.json();
       const proposalId = editProposalId ?? proposal.id;
+      // It is on the server now.
+      typedRef.current = false;
+      if (member) dropProposal(member, formRef.current);
 
       // Upload attachments now that a proposal id exists. Failures are
       // non-fatal: the proposal is already saved and documents can be
@@ -680,7 +730,7 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
   const sectionLabel = 'font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint';
 
   return (
-    <Card>
+    <Card onChangeCapture={() => { typedRef.current = true; }}>
       <CardHeader>
         <CardTitle>{editProposalId ? t('proposal.edit_title') : t('proposal.form_title_new')}</CardTitle>
         <CardDescription>
@@ -688,6 +738,19 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-8">
+        {left && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm" role="status" data-testid="proposal-left">
+            <p className="min-w-0 flex-1 basis-64 break-words">
+              {t('proposal.left', { date: new Date(left.at).toLocaleString(locale === 'el' ? 'el-GR' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) })}
+              {' '}<strong>{(left.fields.question.trim() || left.fields.solution.trim()).slice(0, 90)}</strong>
+            </p>
+            <span className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" onClick={() => takeUp(left)} data-testid="proposal-left-take">{t('proposal.left_take')}</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => { if (!window.confirm(t('proposal.left_drop_confirm'))) return; dropProposal(member!, left.form); setLeft(leftProposal<Fields>(member!, formRef.current, editProposalId ?? null) ?? null); }}>{t('proposal.left_drop')}</Button>
+            </span>
+          </div>
+        )}
+        {restoredFiles && <p className="rounded-lg border p-4 text-sm" role="status">{t('proposal.left_files')}</p>}
         {draftNote && (
           <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
             {draftNote}
