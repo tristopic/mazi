@@ -229,11 +229,22 @@ async function openElection(s: Session): Promise<void> {
   s.tell({ kind: 'voteOpened', to: 'members', at: e.closesAt, final: false });
 }
 
+/** Count an election's ballots. More of them than signatures means some were not cast by members: said out loud, and left for the check of the count to judge. */
+async function count(s: Session, no: number, ballot: ChangeBallot | FinalBallot) {
+  const boxes = await s.t.ballotCounts(no);
+  const counted = countBallots(no, ballotSizes(ballot.questions), boxes);
+  const issued = await s.t.signaturesIssued(no);
+  const inBox = Object.values(boxes).reduce((a, b) => a + b, 0);
+  if (inBox <= issued) return counted;
+  console.error(`[living] proposal ${s.d.proposalId}, election ${no}: ${inBox} ballots for ${issued} signatures`);
+  return { ...counted, issued };
+}
+
 async function closeChangeVote(s: Session): Promise<void> {
   const { t } = s;
   const e = (await t.election(t.d.electionNo))!;
   const ballot = e.ballot as ChangeBallot;
-  const counted = countBallots(e.no, ballotSizes(ballot.questions), await t.ballotCounts(e.no));
+  const counted = await count(s, e.no, ballot);
   const change = decideChanges(ballot, counted.questions);
   await t.patchElection(e.no, { closedAt: t.now, result: { ...counted, change } });
   const winners = winningImprovements(ballot, change);
@@ -295,7 +306,7 @@ async function closeFinalVote(s: Session): Promise<void> {
   const { t } = s;
   const e = (await t.election(t.d.electionNo))!;
   const ballot = e.ballot as FinalBallot;
-  const counted = countBallots(e.no, ballotSizes(ballot.questions), await t.ballotCounts(e.no));
+  const counted = await count(s, e.no, ballot);
   const final = decideFinal(ballot, counted, { eligible: e.eligible, quorumPct: s.rules.quorumPct, majority: s.rules.majority });
   await t.patchElection(e.no, { closedAt: t.now, result: { ...counted, final } });
   await t.event('final_vote_closed', { data: { electionNo: e.no, ballots: counted.ballots, adopted: final.adopted } });
