@@ -82,7 +82,7 @@ describe.skipIf(!hasDatabase)('a living text over HTTP', () => {
     expect((await call(1, 'GET', at())).status).toBe(404);
     expect((await call(null, 'GET', at('/talk'))).status).toBe(404);
     expect((await call(0, 'GET', at())).body.step).toBe(0);
-    expect((await call(1, 'POST', `/api/proposals/${id}/submit`)).status).toBe(403);
+    expect((await call(1, 'POST', `/api/proposals/${id}/submit`)).status).toBe(404);
     const sent = await call(0, 'POST', `/api/proposals/${id}/submit`);
     expect([sent.status, sent.body.status]).toEqual([200, 'community_signal']);
     expect((await call(0, 'POST', `/api/proposals/${id}/submit`)).status).toBe(409);
