@@ -75,7 +75,8 @@ function readCookie(req: Request, name: string): string | undefined {
   if (!header) return undefined;
   for (const part of header.split(';')) {
     const [k, ...v] = part.trim().split('=');
-    if (k === name) return decodeURIComponent(v.join('='));
+    // A cookie that cannot be read is one that is not there.
+    if (k === name) { try { return decodeURIComponent(v.join('=')); } catch { return undefined; } }
   }
   return undefined;
 }
@@ -89,7 +90,8 @@ export function csrfMiddleware(req: Request, res: Response, next: NextFunction):
   if (EXEMPT_PATHS.has(req.path)) return next();
   if (EXEMPT_PATH_PATTERNS.some(rx => rx.test(req.path))) return next();
   // Only enforce on API routes — static assets and SPA shell don't need it.
-  if (!req.path.startsWith('/api/')) return next();
+  // Routes match whatever the case of the letters, so this must too.
+  if (!req.path.toLowerCase().startsWith('/api/')) return next();
 
   const cookieToken = readCookie(req, CSRF_COOKIE);
   const headerToken = req.headers[CSRF_HEADER];
