@@ -140,7 +140,7 @@ This preserves tamper-evidence for both modes. The chain's purpose (a published 
   4. The `UNIQUE (proposal_id, vote_token)` index prevents double-spend at DB level — second attempt returns 409.
   5. Return `{ receipt: rowHash }`.
 
-### 5.3 `GET /api/proposals/:id/verify-receipt?token=<base64>`
+### 5.3 `POST /api/proposals/:id/verify-receipt` with `{ token }`, without cookies (the older `GET …?token=<base64>` still answers)
 - Auth: none.
 - Returns whether that token appears in the vote table for that proposal (plus its cast time and chain row hash) — never the choice. It used to return the choice, on the theory that receipts were deniable because "anyone with the token can do the lookup". That does not hold: a voter has no way to obtain someone else's token, so a coercer who demands the voter's token would learn the real vote. Since 2026-09 the endpoint, the on-screen receipt and the locally stored receipt all omit the choice.
 

@@ -48,6 +48,10 @@ Only the totals for each pair of options are published. A whole ranking is never
 
 Ballots go through the ordinary ballot box: blind signature, one row in the chain, a receipt. Two things are new. A proposal can hold several elections, each with its own key. And in these elections the last ballot counts: the browser casts again with the token it holds, and the earlier row stays in the chain marked as superseded.
 
+A ballot is taken only while its own election is open, by the database's clock and under the lock the count takes, so it is either in the count or refused. A copy that nobody changed on its device does not replace a newer ballot cast with the same token elsewhere. A ballot still waiting on a device when its vote closes is not counted, and the member is told so there. If a count finds more ballots than signatures given out, the server logs an error and the result says so to everyone, the drawn members first.
+
+**What still links a member to a ballot.** The page never shows it, and the exact times are not stored: the signature and its points keep the day, the ballot the minute. But whoever holds the whole database can still guess in many cases. The rows of signatures and of ballots are numbered in the order they came, and each ballot token carries the time it became valid, which is one and a half to three minutes after its signature was given. Rows written before this keep their exact times.
+
 ## In the code
 
 | | |

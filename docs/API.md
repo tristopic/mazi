@@ -414,6 +414,7 @@ Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/a
 | `POST` | `/api/proposals/:id/anonymous-vote` | anyone |
 | `GET` | `/api/proposals/:id/receipt-inclusion` | anyone |
 | `GET` | `/api/proposals/:id/verify-receipt` | anyone |
+| `POST` | `/api/proposals/:id/verify-receipt` | anyone |
 | `GET` | `/api/proposals/:id/election/proof` | anyone |
 | `GET` | `/api/proposals/:id/election/anchors` | anyone |
 | `GET` | `/api/proposals/:id/election/verify` | anyone |

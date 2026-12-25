@@ -69,7 +69,7 @@
 - Blind signatures ensure mathematical unlinkability
 - No identifier stored with vote
 - No IP logged on vote path
-- No timing correlation possible (90–180-second decoupling)
+- Timing correlation reduced, not excluded (90–180-second decoupling; signatures stored by day, ballots by minute; the order of rows and the time in the token remain)
 
 ---
 
@@ -82,7 +82,7 @@
 | Vote↔identity linkage | LOW | HIGH | Blind signatures, service separation |
 | AFM brute-force | LOW | HIGH | Salted hash, not stored |
 | IP correlation | LOW | MEDIUM | No IP on vote path, 90-day TTL on login |
-| Timing correlation | LOW | MEDIUM | 90–180-second decoupling, minute-precision timestamps |
+| Timing correlation by whoever holds the database | MEDIUM | HIGH | 90–180-second decoupling, day- and minute-precision timestamps; row order and the token's time remain |
 | DB breach | MEDIUM | HIGH | Encryption at rest, blind signatures break linkage |
 | Rogue admin | LOW | HIGH | Blind signatures prevent linkage even for admin |
 | SQLi | LOW | MEDIUM | Drizzle ORM parameterizes all queries |
