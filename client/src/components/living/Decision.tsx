@@ -1,5 +1,5 @@
 /** After a vote: what came out and how (Αποτελέσματα), and the drawn members' check of it (Έλεγχος). */
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { CircleCheck, CircleHelp, Dices, ShieldCheck, TriangleAlert, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -9,13 +9,15 @@ import { EmptyState, Notice } from '@/components/agora/primitives';
 import { CURRENT, STEP, type ChangeBallot, type FinalBallot, type FinalOption, type QuestionCount } from '@shared/living';
 import type { Election, Flag } from './api';
 import { useActs } from './acts';
+import { useNote } from './kept';
+import { setAside } from './told';
 import { LinkButton, Section, titleOf, useL, useWords } from './parts';
 
 function Panel({ title, icon, children, className, testid }: { title: string; icon: ReactNode; children: ReactNode; className?: string; testid: string }) {
   const { v } = useL();
   const { t } = useWords();
   return (
-    <Column label={title} className={cn('space-y-3 p-4', className)} data-testid={testid}>
+    <Column label={title} className={cn('space-y-3 p-4', className)} data-testid={testid} tabIndex={-1} data-keyboard="details">
       <div className="flex items-center gap-1.5">{icon}<h2 className="ag-title-panel text-ink">{title}</h2><Button size="sm" variant="ghost" className="ml-auto" onClick={() => v.openFocus(null)}><X aria-hidden />{t('common.close')}</Button></div>
       {children}
     </Column>
@@ -35,6 +37,7 @@ export function ResultsPanel({ className }: { className?: string }) {
 
 function Result({ e }: { e: Election }) {
   const { l, v } = useL();
+  const aside = setAside(e, l.elections);
   const { t, w, num, dateTime } = useWords();
   const r = e.result!;
   const name = (kind: string, o: string) => (kind === 'text' ? t(`living.text.${o}`) : o === CURRENT ? w('current').word : o.split('+').join(' + '));
@@ -42,10 +45,10 @@ function Result({ e }: { e: Election }) {
   return (
     <section className="space-y-3 rounded-lg border border-line p-3">
       <div>
-        <h3 className="ag-title-card text-ink">{t(e.kind === 'change' ? 'living.result.change' : 'living.result.final')}</h3>
+        <h3 className="ag-title-card text-ink">{t(e.kind === 'change' ? 'living.result.change' : 'living.result.final')}{l.cycle > 1 && ` · ${t('living.result.round.n', { n: e.cycle })}`}</h3>
         <p className="ag-label-meta text-ink-soft">{dateTime(e.closedAt!)} · {t('living.result.turnout', { n: num(r.ballots), of: num(e.eligible), pct })}{r.invalid > 0 && ` · ${t('living.result.invalid', { n: r.invalid })}`}</p>
       </div>
-      {r.final && <FinalWords e={e} />}
+      {aside ? <Notice tone="lock" title={t('living.result.aside')}>{t('living.result.aside.help')}</Notice> : r.final && <FinalWords e={e} />}
       <ol className="space-y-2">
         {(e.ballot.questions as (ChangeBallot | FinalBallot)['questions'][number][]).map((q, i) => {
           const count = r.questions[i];
@@ -75,7 +78,7 @@ function Result({ e }: { e: Election }) {
             <li key={i} className="rounded-sm border border-line p-2.5">
               <p className="ag-title-card text-ink">{q.kind === 'followup' ? t('living.ballot.q.followup') : t('living.ballot.q.conflict', { a: `§${q.a}`, b: `§${q.b}` })}</p>
               {keep && q.kind === 'conflict' && <p className="ag-reading-help text-ink">{keep === 'both' ? t('living.ballot.conflict.both') : t('living.ballot.conflict.one', { code: q[keep] })}</p>}
-              {q.kind === 'followup' && r.final && <p className="ag-reading-help text-ink">{r.final.adopted !== 'reject' ? t('living.result.followup.unused') : t(r.final.next === 'round' ? 'living.ballot.followup.round' : 'living.ballot.followup.archive')}</p>}
+              {q.kind === 'followup' && r.final && !aside && <p className="ag-reading-help text-ink">{r.final.next !== 'round' && r.final.adopted !== 'reject' ? t('living.result.followup.unused') : t(r.final.next === 'round' ? 'living.ballot.followup.round' : 'living.ballot.followup.archive')}</p>}
               <Pairs count={count} names={q.kind === 'followup' ? [t('living.ballot.followup.round'), t('living.ballot.followup.archive')] : [t('living.ballot.conflict.both'), `§${q.a}`, `§${q.b}`]} />
             </li>
           );
@@ -135,7 +138,8 @@ export function ReviewPanel({ className }: { className?: string }) {
   const checks = l.review?.checks ?? [];
   const flags = (l.review?.flags ?? []).filter((f) => f.kind === (certify ? 'dispute' : 'conflict'));
   const mine = checks.find((c) => c.userId === l.me && !c.replacedAt);
-  const [note, setNote] = useState('');
+  const [note, setNote, noteSent] = useNote(l.id, `check-${l.election?.no ?? 0}`);
+  const say = (verdict: 'ok' | 'problem') => acts.act.mutateAsync({ path: '/verdict', body: { verdict, note }, done: t('living.review.thanks') }).then(noteSent, () => { /* said by useAct; the words stay */ });
   const waiting = flags.some((f) => f.status === 'open');
   return (
     <Panel title={t(certify ? 'living.review.count' : 'living.review.text')} icon={<ShieldCheck className="size-[18px] text-ag-kind-improvement-foreground" aria-hidden />} className={className} testid="living-review">
@@ -147,8 +151,8 @@ export function ReviewPanel({ className }: { className?: string }) {
           <label className="block space-y-1"><span className="ag-label-default text-ink">{t('living.review.note')}</span><Textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           {waiting && <p className="ag-label-meta text-ink">{t('living.review.answerFirst')}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" disabled={waiting || acts.act.isPending} onClick={() => acts.act.mutate({ path: '/verdict', body: { verdict: 'ok', note }, done: t('living.review.thanks') })} data-testid="living-verdict-ok"><CircleCheck aria-hidden />{t('living.review.ok')}</Button>
-            <Button type="button" variant="outline" disabled={!note.trim() || acts.act.isPending} onClick={() => acts.act.mutate({ path: '/verdict', body: { verdict: 'problem', note }, done: t('living.review.thanks') })}><TriangleAlert aria-hidden />{t('living.review.problem')}</Button>
+            <Button type="button" disabled={waiting || acts.act.isPending} onClick={() => say('ok')} data-testid="living-verdict-ok"><CircleCheck aria-hidden />{t('living.review.ok')}</Button>
+            <Button type="button" variant="outline" disabled={!note.trim() || acts.act.isPending} onClick={() => say('problem')}><TriangleAlert aria-hidden />{t('living.review.problem')}</Button>
           </div>
         </form>
       )}
@@ -177,7 +181,8 @@ function FlagView({ f, mine }: { f: Flag; mine: boolean }) {
   const { l, v } = useL();
   const { t } = useWords();
   const acts = useActs();
-  const [answer, setAnswer] = useState('');
+  const [answer, setAnswer, answerSent] = useNote(l.id, `flag-${f.id}`);
+  const say = (confirm: boolean) => acts.act.mutateAsync({ path: `/flags/${f.id}`, body: { confirm, answer } }).then(answerSent, () => { /* said by useAct; the words stay */ });
   const go = (code: string | null) => { const b = l.sections.find((x) => x.code === code); return b ? <LinkButton className="ag-number-code" onClick={() => v.chooseSection(b.id, { column: 'text', scroll: true })}>§{code}</LinkButton> : null; };
   return (
     <article className="space-y-1.5 rounded-sm border border-line p-2.5">
@@ -189,8 +194,8 @@ function FlagView({ f, mine }: { f: Flag; mine: boolean }) {
         <form className="space-y-1.5" onSubmit={(e) => e.preventDefault()}>
           <label className="block space-y-1"><span className="ag-label-default text-ink">{t('living.flag.answer')}</span><Textarea rows={2} maxLength={2000} value={answer} onChange={(e) => setAnswer(e.target.value)} data-testid="living-flag-answer" /></label>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" disabled={!answer.trim()} onClick={() => acts.act.mutate({ path: `/flags/${f.id}`, body: { confirm: true, answer } })}>{t(f.kind === 'conflict' ? 'living.flag.confirm' : 'living.flag.confirmCount')}</Button>
-            <Button type="button" size="sm" variant="outline" disabled={!answer.trim()} onClick={() => acts.act.mutate({ path: `/flags/${f.id}`, body: { confirm: false, answer } })}>{t('living.flag.reject')}</Button>
+            <Button type="button" size="sm" disabled={!answer.trim() || acts.act.isPending} onClick={() => say(true)}>{t(f.kind === 'conflict' ? 'living.flag.confirm' : 'living.flag.confirmCount')}</Button>
+            <Button type="button" size="sm" variant="outline" disabled={!answer.trim() || acts.act.isPending} onClick={() => say(false)}>{t('living.flag.reject')}</Button>
           </div>
         </form>
       )}
