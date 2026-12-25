@@ -431,6 +431,8 @@ export default function ProposalDetailPage() {
               await apiRequest('DELETE', `/api/proposals/${proposal.id}`);
               setLocation('/home');
             } catch (err: any) {
+              // Once members have voted, withdrawing is refused too: do not offer it.
+              if (err instanceof ApiError && err.code === 'votingBegun') return alert(err.message);
               // Others contributed — deletion refused; offer withdrawal
               // (archives the proposal, keeps everyone's work).
               const msg = err instanceof Error ? err.message : String(err);

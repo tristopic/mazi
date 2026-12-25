@@ -9,6 +9,7 @@ import {
   STEP, changesMeaning, freezeRules, issueState, itemCode, mergeWords, objectionState, questionState, commentCode, sourceCode, splitText,
   variantCode, why, type Act, type ItemState, type LivingRules, type Path, type Solver, type TargetFacts, type Viewer,
 } from '@shared/living';
+import { visibleText } from '@shared/visible-text';
 import type { DeliberationBlock, DeliberationItem, MarkKind, MarkTarget } from '@shared/schema';
 import { carry, openRound, settle, startNextWindow } from './clock';
 import { Refused, type Session } from './session';
@@ -81,7 +82,7 @@ async function fitted(s: Session, block: DeliberationBlock, text: string, baseRe
     fit = mergeWords(base, block.text, text);
     if (fit === null) throw new Refused('wordsTaken', { current: block.text, rev: block.rev });
   }
-  if (fit.trim() === block.text.trim()) throw new Refused('noChange');
+  if (visibleText(fit).trim() === visibleText(block.text).trim()) throw new Refused('noChange');
   return fit;
 }
 

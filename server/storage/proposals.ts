@@ -10,6 +10,7 @@ import { proposals, proposalSupport, proposalVotes, proposalOptionSuggestions, c
 import { createHash } from 'node:crypto';
 import { eq, ne, or, and, asc, desc, getTableColumns, ilike, isNull, isNotNull, lt, sql, count, inArray, notInArray } from 'drizzle-orm';
 import { isProposalState } from '../../shared/proposal-lifecycle';
+import { refuseLiving } from './living-guard';
 import { castProposalVoteWithChain, castAnonymousVoteWithChain, type VoteReceipt } from '../voting/vote-chain';
 
 /**
@@ -66,6 +67,13 @@ export class ProposalRepository {
       .where(eq(proposals.id, id))
       .returning();
     if (!proposal) throw new Error("Proposal not found");
+    return proposal;
+  }
+
+  /** Change a draft. Undefined when it is no longer one: what was published stays as it was published. */
+  async updateDraft(id: number, updates: Partial<Proposal>): Promise<Proposal | undefined> {
+    const [proposal] = await db.update(proposals).set({ ...updates, updatedAt: new Date() })
+      .where(and(eq(proposals.id, id), eq(proposals.status, 'draft'))).returning();
     return proposal;
   }
 
@@ -129,6 +137,7 @@ export class ProposalRepository {
 
   /** A member supports or opposes a proposal: one of the two, the last one they said. */
   async setProposalSupport(proposalId: number, userId: number, type: 'support' | 'oppose'): Promise<void> {
+    await refuseLiving(proposalId);
     await db.transaction(async (tx) => {
       await tx.delete(proposalSupport).where(and(eq(proposalSupport.proposalId, proposalId), eq(proposalSupport.userId, userId), ne(proposalSupport.type, type)));
       await tx.insert(proposalSupport).values({ proposalId, userId, type }).onConflictDoNothing();
@@ -479,9 +488,9 @@ export class ProposalRepository {
   }
 
   /** A proposal's community and that community's content visibility, in one read. */
-  async getVisibilityScope(proposalId: number): Promise<{ communityId: number; contentVisibility: string | null } | undefined> {
+  async getVisibilityScope(proposalId: number): Promise<{ communityId: number; contentVisibility: string | null; status: string; authorId: number } | undefined> {
     const [row] = await db
-      .select({ communityId: proposals.communityId, contentVisibility: communities.contentVisibility })
+      .select({ communityId: proposals.communityId, status: proposals.status, authorId: proposals.authorId, contentVisibility: communities.contentVisibility })
       .from(proposals)
       .innerJoin(communities, eq(proposals.communityId, communities.id))
       .where(eq(proposals.id, proposalId));

@@ -9,7 +9,7 @@ It is chosen when the proposal is made (`proposals.track = 'living'`); statutes 
 | | Step | Default length | What happens |
 |---|---|---|---|
 | 1 | Idea | – | the author writes |
-| 2 | Preparation | – | the author's draft, seen only by them |
+| 2 | Preparation | – | the author's draft, seen only by them (and by the platform's administrators) |
 | 3 | Publication | – | the text is cut into numbered paragraphs, the rules are frozen |
 | 4 | Open | 14 days | improvements, objections, questions, support |
 | 5 | Tidying | 3 days | the same; members are asked to combine what overlaps |
@@ -20,6 +20,8 @@ It is chosen when the proposal is made (`proposals.track = 'living'`); statutes 
 | 10 | Certification | 3 days | two drawn members confirm the count, or the final vote is held once more |
 
 A locked text with nothing on the ballot goes straight to the final vote. In step 8, a pair of changes that the drawn members confirm do not fit becomes an extra question on the final ballot. If the new text does not win, the same ballot has already asked whether to hold another round; there are at most two. The numbers are in one object, `shared/living/rules.ts`. They are worked out when the text is published and stored with the deliberation, so they never change while members take part.
+
+The author can take the text back or delete it only while nobody else has taken part and nobody has voted. From the first ballot, or the first count, it belongs to the community in every later step; only an administrator of the platform can still stop it.
 
 ## How a change enters
 
@@ -64,6 +66,10 @@ Ballots go through the ordinary ballot box: blind signature, one row in the chai
 States (collecting, in its 3 days, on the ballot, …) are never stored. They are read from the facts, and `why()` in `shared/living/states.ts` is the one place that says whether an act is allowed. The server refuses with it and the buttons are drawn with it.
 
 Every write takes the deliberation's row lock. Members of one server queue in that server first (`withLock`), so a crowd on one text does not hold all the database connections.
+
+The text of v1.0 is read under that lock too, so an edit of the draft sent at the moment of publication is either in it or refused.
+
+What members write is stored without the characters nobody can see (`shared/visible-text.ts`). Notices go only to those who are members when they are sent.
 
 Every write also raises `deliberations.stamp`. The part of the page that is the same for everyone is made once for each stamp, and a browser that already has it is told so (304) without the text being sent again.
 

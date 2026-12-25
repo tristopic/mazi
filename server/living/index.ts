@@ -7,6 +7,7 @@
  * under the lock: session.ts · time: clock.ts · members' acts: acts.ts
  */
 import { STEP, freezeRules, type LivingRules } from '@shared/living';
+import { visibleText } from '@shared/visible-text';
 import { voteRulesFor } from '@shared/proposal-kinds';
 import type { Proposal } from '@shared/schema';
 import { communityRepo, deliberationRepo } from '../storage';
@@ -33,16 +34,23 @@ export async function publish(proposal: Proposal) {
   if (!(await deliberationRepo.get(proposal.id))) {
     await start({ proposalId: proposal.id, communityId: proposal.communityId, members: await communityRepo.countMembers(proposal.communityId), openDays: daysOf(proposal.deliberationDurationHours), finalVoteDays: daysOf(proposal.votingDurationHours) });
   }
-  return visit(proposal.id, async (s) => { await publishText(s, proposal.solution, { majority: majority ?? 'simple', quorumPct: quorumPct ?? 0 }); return s.d; });
+  // The text is read here, under the lock: an edit sent at the same moment is either in v1.0 or refused.
+  return visit(proposal.id, async (s) => { await publishText(s, visibleText(await s.t.draftText()), { majority: majority ?? 'simple', quorumPct: quorumPct ?? 0 }); return s.d; });
 }
 
 export const daysOf = (hours: number | null | undefined) => (hours ? Math.ceil(hours / 24) : null);
 
-/** End it without a decision. Its author can while nobody else has taken part; from then on it belongs to the community. */
+/**
+ * End it without a decision. Its author can while nobody else has taken part
+ * and nobody has voted; from then on it belongs to the community.
+ */
 export async function stop(proposal: Proposal, actor: { id: number; isAdmin: boolean }): Promise<void> {
-  if (!actor.isAdmin && (await deliberationRepo.othersInvolved(proposal.id, proposal.authorId)) > 0) throw new Refused('engaged');
   await visit(proposal.id, async (s) => {
     if (s.d.closedAt) throw new Refused('over');
+    if (!actor.isAdmin) {
+      if (await s.t.votingRecorded()) throw new Refused('votingBegun');
+      if (await s.t.othersInvolved(proposal.authorId) > 0) throw new Refused('engaged');
+    }
     await s.t.patch({ step: STEP.CERTIFY, stepDueAt: null, nextDueAt: null, closedAt: s.t.now, outcome: 'withdrawn' });
     await s.t.setProposal({ status: 'archived', phaseDeadline: null });
     await s.t.event('closed', { actorId: actor.id, data: { outcome: 'withdrawn' } });

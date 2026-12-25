@@ -47,6 +47,7 @@ const REASONS: Record<string, Record<Lang, string>> = {
   joinedLate: { el: 'Ψηφίζουν όσα μέλη ήταν στην κοινότητα όταν κλείδωσε το κείμενο.', en: 'Members who had joined when the text was locked may vote.' },
   badBallot: { el: 'Το ψηφοδέλτιο δεν ταιριάζει με αυτή την ψηφοφορία. Ανανέωσε τη σελίδα.', en: 'The ballot does not match this vote. Refresh the page.' },
   livingOnly: { el: 'Αυτό το κείμενο αλλάζει μόνο μέσα από τη διαβούλευσή του.', en: 'This text changes only through its own deliberation.' },
+  votingBegun: { el: 'Η ψηφοφορία έχει ήδη αρχίσει. Το κείμενο ανήκει πια στην κοινότητα.', en: 'Voting has already begun. The text now belongs to the community.' },
   engaged: { el: 'Έχουν ήδη συμμετάσχει άλλα μέλη. Το κείμενο ανήκει πια στην κοινότητα.', en: 'Other members have already taken part. The text now belongs to the community.' },
 };
 

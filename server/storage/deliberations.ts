@@ -10,7 +10,7 @@
  * decided in server/living/engine.ts, which never touches the database
  * itself.
  */
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
   communityMembers, deliberationArguments, deliberationBlockRevisions, deliberationBlocks, deliberationChecks, deliberationComments,
@@ -37,6 +37,20 @@ export class DeliberationTx {
     const [row] = await this.tx.update(deliberations).set(values).where(eq(deliberations.proposalId, this.id)).returning();
     this.d = row;
   }
+
+  /** The text its author last saved. The row is locked: from here until publication nobody can change it. */
+  async draftText(): Promise<string> {
+    const [row] = await this.tx.select({ text: proposals.solution }).from(proposals).where(eq(proposals.id, this.id)).for('update');
+    return row?.text ?? '';
+  }
+
+  /** As in the repository, under the lock, and with no ballot arriving meanwhile. */
+  async votingRecorded(): Promise<boolean> {
+    await this.tx.execute(sql`SELECT id FROM proposals WHERE id = ${this.id} FOR UPDATE`);
+    return votingRecorded(this.tx, this.id);
+  }
+
+  async othersInvolved(authorId: number): Promise<number> { return othersInvolved(this.tx, this.id, authorId); }
 
   /** The proposal this deliberation belongs to: what lists and feeds read. */
   async setProposal(values: Partial<Pick<typeof proposals.$inferInsert, 'status' | 'phaseDeadline' | 'finalText' | 'winningOption'>>): Promise<void> {
@@ -426,6 +440,30 @@ async function textAt(on: Pick<Tx, 'execute'>, proposalId: number, major: number
   return result.rows as unknown as (Pick<DeliberationBlock, 'id' | 'kind' | 'marker' | 'text' | 'position' | 'code' | 'article' | 'rev'>)[];
 }
 
+/** Whether anyone has begun to vote in any election of it, or one has already been closed. */
+async function votingRecorded(on: Pick<Tx, 'execute'>, proposalId: number): Promise<boolean> {
+  const { rows } = await on.execute(sql`SELECT
+    EXISTS (SELECT 1 FROM proposal_votes WHERE proposal_id = ${proposalId})
+    OR EXISTS (SELECT 1 FROM blind_sig_issuance WHERE proposal_id = ${proposalId})
+    OR EXISTS (SELECT 1 FROM deliberation_elections WHERE proposal_id = ${proposalId} AND closed_at IS NOT NULL) AS yes`);
+  return rows[0].yes === true;
+}
+
+/** What others have put into it. A saved item is a private bookmark and does not count. */
+async function othersInvolved(on: Pick<Tx, 'execute'>, proposalId: number, authorId: number): Promise<number> {
+  const { rows } = await on.execute(sql`SELECT
+    (SELECT count(*) FROM deliberation_items WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_comments WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_sources WHERE proposal_id = ${proposalId} AND added_by <> ${authorId})
+    + (SELECT count(*) FROM deliberation_source_challenges x JOIN deliberation_sources s ON s.id = x.source_id WHERE s.proposal_id = ${proposalId} AND x.user_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_supports x JOIN deliberation_items i ON i.id = x.item_id WHERE i.proposal_id = ${proposalId} AND x.user_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_arguments x JOIN deliberation_items i ON i.id = x.item_id WHERE i.proposal_id = ${proposalId} AND x.author_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_opinions x JOIN deliberation_items i ON i.id = x.item_id WHERE i.proposal_id = ${proposalId} AND x.user_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_flags WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_marks WHERE proposal_id = ${proposalId} AND user_id <> ${authorId} AND kind <> 'save') AS n`);
+  return Number(rows[0].n);
+}
+
 const person = { id: users.id, name: users.name, username: users.username, avatar: users.profilePicture };
 
 export class DeliberationRepository {
@@ -472,12 +510,18 @@ export class DeliberationRepository {
 
   /** What members other than `authorId` have put into it. */
   async othersInvolved(proposalId: number, authorId: number): Promise<number> {
-    const { rows } = await db.execute(sql`SELECT
-      (SELECT count(*) FROM deliberation_items WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
-      + (SELECT count(*) FROM deliberation_comments WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
-      + (SELECT count(*) FROM deliberation_sources WHERE proposal_id = ${proposalId} AND added_by <> ${authorId})
-      + (SELECT count(*) FROM deliberation_supports x JOIN deliberation_items i ON i.id = x.item_id WHERE i.proposal_id = ${proposalId} AND x.user_id <> ${authorId}) AS n`);
-    return Number(rows[0].n);
+    return othersInvolved(db, proposalId, authorId);
+  }
+
+  async votingRecorded(proposalId: number): Promise<boolean> { return votingRecorded(db, proposalId); }
+
+  /** Which of these people are members today. */
+  async membersAmong(communityId: number, ids: number[]): Promise<number[]> {
+    if (ids.length === 0) return [];
+    const rows = await db.select({ id: communityMembers.userId }).from(communityMembers)
+      .where(and(eq(communityMembers.communityId, communityId), inArray(communityMembers.userId, ids)));
+    const here = new Set(rows.map((r) => r.id));
+    return ids.filter((id) => here.has(id));
   }
 
   /** Deliberations where a moment has passed that nobody acted on yet. */
@@ -581,8 +625,11 @@ export class DeliberationRepository {
     return db.select().from(deliberationItemRevisions).where(eq(deliberationItemRevisions.itemId, itemId)).orderBy(desc(deliberationItemRevisions.rev));
   }
 
-  async blockRevisions(blockId: number) {
-    return db.select().from(deliberationBlockRevisions).where(eq(deliberationBlockRevisions.blockId, blockId)).orderBy(desc(deliberationBlockRevisions.rev));
+  /** The wordings of a paragraph, if it is one of this text. */
+  async blockRevisions(proposalId: number, blockId: number) {
+    return db.select(getTableColumns(deliberationBlockRevisions)).from(deliberationBlockRevisions)
+      .innerJoin(deliberationBlocks, eq(deliberationBlocks.id, deliberationBlockRevisions.blockId))
+      .where(and(eq(deliberationBlockRevisions.blockId, blockId), eq(deliberationBlocks.proposalId, proposalId))).orderBy(desc(deliberationBlockRevisions.rev));
   }
 
   async argumentsOf(itemId: number) {

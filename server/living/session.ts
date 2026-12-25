@@ -20,7 +20,7 @@ import { deliver, type LivingNotice } from './notices';
 export type RefusalCode =
   | Exclude<Refusal, ''>
   | 'notFound' | 'notDraft' | 'noText' | 'textTooLong' | 'tooManyParagraphs' | 'noChange' | 'sameAsOther' | 'wordsTaken'
-  | 'badBallot' | 'packageSections' | 'packageBroken' | 'badTarget' | 'noIssues' | 'noParagraph' | 'notDrawn' | 'badVersion' | 'engaged' | 'notVoting' | 'joinedLate';
+  | 'badBallot' | 'packageSections' | 'packageBroken' | 'badTarget' | 'noIssues' | 'noParagraph' | 'notDrawn' | 'badVersion' | 'engaged' | 'votingBegun' | 'notVoting' | 'joinedLate';
 
 /** An act the rules do not allow. The router turns it into words and a 4xx. */
 export class Refused extends Error {

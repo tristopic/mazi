@@ -57,15 +57,17 @@ export async function deliver(d: Deliberation, notices: LivingNotice[]): Promise
     const title = proposal.question.length > 80 ? `${proposal.question.slice(0, 77)}…` : proposal.question;
     const members = notices.some((n) => n.to === 'members') ? await communityRepo.memberUserIds(d.communityId) : [];
     for (const n of notices) {
+      // Whoever has left, or was taken out, hears no more of the community's texts.
+      const to = n.to === 'members' ? members.filter((id) => n.kind !== 'published' || id !== proposal.authorId) : await deliberationRepo.membersAmong(d.communityId, n.to);
       if (n.itemId && n.to !== 'members' && FOLLOWED.has(n.kind)) {
         const told = new Set(n.to);
-        const followers = (await deliberationRepo.followers(d.proposalId, n.itemId)).filter((id) => !told.has(id));
+        const followers = await deliberationRepo.membersAmong(d.communityId, (await deliberationRepo.followers(d.proposalId, n.itemId)).filter((id) => !told.has(id)));
         if (followers.length) await createNotifications(followers, {
           type: 'proposal_advanced', title: noticeWords(n, title).title, message: `«${title}»: το παρακολουθείς.`,
           proposalId: d.proposalId, communityId: d.communityId, actionUrl: `/proposals/${d.proposalId}?item=${n.itemId}`,
         });
       }
-      await createNotifications(n.to === 'members' ? members.filter((id) => n.kind !== 'published' || id !== proposal.authorId) : n.to, {
+      await createNotifications(to, {
         ...noticeWords(n, title), proposalId: d.proposalId, communityId: d.communityId,
         actionUrl: `/proposals/${d.proposalId}${n.itemId ? `?item=${n.itemId}` : ''}`,
       });

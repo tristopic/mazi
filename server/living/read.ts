@@ -195,14 +195,16 @@ export async function item(d: Deliberation, id: number, viewerId?: number) {
 
 /** The wording an improvement is compared with: the one it is written on, which for one that entered is the one it replaced. */
 async function baseOf(row: DeliberationItem): Promise<{ rev: number; text: string } | null> {
-  const found = (await deliberationRepo.blockRevisions(row.blockId!)).find((r) => r.rev === row.baseRev);
+  const found = (await deliberationRepo.blockRevisions(row.proposalId, row.blockId!)).find((r) => r.rev === row.baseRev);
   return found ? { rev: found.rev, text: found.text } : null;
 }
 
 export async function paragraph(d: Deliberation, blockId: number) {
   const [revisions, sources, events] = await Promise.all([
-    deliberationRepo.blockRevisions(blockId), sourcesOf(d.proposalId, { blockId }), deliberationRepo.events(d.proposalId, { blockId, limit: 40 }),
+    deliberationRepo.blockRevisions(d.proposalId, blockId), sourcesOf(d.proposalId, { blockId }), deliberationRepo.events(d.proposalId, { blockId, limit: 40 }),
   ]);
+  // A paragraph always has its first wording; without one it belongs to another text.
+  if (revisions.length === 0) throw new Refused('notFound');
   return { revisions, sources, events, people: await peopleOf([...sources.flatMap((s) => [s.addedBy, ...s.challenges.map((c) => c.userId)]), ...events.map((e) => e.actorId)]) };
 }
 
