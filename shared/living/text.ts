@@ -92,11 +92,24 @@ export function splitText(text: string): TextBlock[] {
   return out.filter((b) => b.kind !== 'text' || b.text.length > 0);
 }
 
-/** The whole text again from its blocks. A paragraph whose text is empty has been taken out. */
-export function composeText(blocks: Pick<TextBlock, 'kind' | 'marker' | 'text'>[]): string {
+/**
+ * The whole text again from its blocks. A paragraph whose text is empty has
+ * been taken out. A heading that only its «##» or its bold letters made one
+ * is written with «##», or the next reading would take it for a paragraph.
+ * `marks: false` is how it was written before; versions made then have their
+ * hash from it.
+ */
+export function composeText(blocks: Pick<TextBlock, 'kind' | 'marker' | 'text'>[], marks = true): string {
+  const hasArticles = blocks.some((b) => b.kind === 'article');
+  const marked = (b: Pick<TextBlock, 'kind' | 'text'>) => {
+    if (!marks || (b.kind !== 'heading' && b.kind !== 'title')) return false;
+    if (readableBlocks(b.text)[0]?.kind === 'title') return false; // in capitals
+    // One line above the articles is read as the title by its place.
+    return !(b.kind === 'title' && hasArticles && b.text.length <= 120 && !/[.;!?,]$/.test(b.text) && readableBlocks(b.text)[0]?.kind === 'paragraph');
+  };
   return blocks
     .filter((b) => b.text.trim().length > 0)
-    .map((b) => (b.kind === 'text' && b.marker ? `${b.marker} ${b.text}` : b.text))
+    .map((b) => (b.kind === 'text' && b.marker ? `${b.marker} ${b.text}` : marked(b) ? `## ${b.text}` : b.text))
     .join('\n\n');
 }
 
@@ -104,8 +117,34 @@ export function composeText(blocks: Pick<TextBlock, 'kind' | 'marker' | 'text'>[
 
 export const words = (s: string): string[] => s.match(/\s+|[\p{L}\p{N}]+|[^\s\p{L}\p{N}]/gu) ?? [];
 
-/** Above this the two wordings are compared as one block: whole-text rewrites, not edits. */
-const MAX_CELLS = 6_000_000;
+/** Above this the two wordings are compared as one block: whole-text rewrites, not edits. One comparison takes a few milliseconds at most. */
+const MAX_CELLS = 500_000;
+
+/**
+ * The same table as in `matches`, only near its diagonal: two long wordings
+ * with few differences never leave it, so the answer is the same for a small
+ * part of the work. Null when they differ too much for that.
+ */
+function nearDiagonal(a: string[], b: string[], s: number, n: number, m: number): ((i: number, j: number) => number) | null {
+  for (let reach = 32; ; reach *= 2) {
+    const w = 2 * reach + 1;
+    if ((n + 1) * w > MAX_CELLS) return null;
+    if (Math.abs(n - m) > reach) continue;
+    const t = new Uint32Array((n + 1) * w);
+    const at = (i: number, j: number) => { const k = j - i + reach; return k < 0 || k >= w || i > n || j > m ? 0 : t[i * w + k]; };
+    for (let i = n - 1; i >= 0; i--) {
+      const word = a[s + i];
+      for (let j = Math.min(m - 1, i + reach), end = Math.max(0, i - reach); j >= end; j--) {
+        const c = i * w + j - i + reach;
+        const down = j - i + reach > 0 ? t[c + w - 1] : 0;
+        const right = j - i + reach < w - 1 ? t[c + 1] : 0;
+        t[c] = word === b[s + j] ? t[c + w] + 1 : down > right ? down : right;
+      }
+    }
+    // With d words added or removed, no best match goes further than d from the diagonal.
+    if (n + m - 2 * at(0, 0) <= reach) return at;
+  }
+}
 
 /** Pairs [i, j] of equal words, in order: a longest common subsequence. */
 function matches(a: string[], b: string[]): [number, number][] | null {
@@ -118,17 +157,22 @@ function matches(a: string[], b: string[]): [number, number][] | null {
   const out: [number, number][] = [];
   for (let i = 0; i < s; i++) out.push([i, i]);
   if (n > 0 && m > 0) {
-    if (n * m > MAX_CELLS) return null;
     const w = m + 1;
-    const t = new Uint32Array((n + 1) * w);
-    for (let i = n - 1; i >= 0; i--) {
-      for (let j = m - 1; j >= 0; j--) {
-        t[i * w + j] = a[s + i] === b[s + j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]);
+    let at: ((i: number, j: number) => number) | null;
+    if (n * m > MAX_CELLS) at = nearDiagonal(a, b, s, n, m);
+    else {
+      const t = new Uint32Array((n + 1) * w);
+      for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+          t[i * w + j] = a[s + i] === b[s + j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]);
+        }
       }
+      at = (i, j) => t[i * w + j];
     }
+    if (!at) return null;
     for (let i = 0, j = 0; i < n && j < m;) {
       if (a[s + i] === b[s + j]) { out.push([s + i, s + j]); i++; j++; }
-      else if (t[(i + 1) * w + j] >= t[i * w + j + 1]) i++;
+      else if (at(i + 1, j) >= at(i, j + 1)) i++;
       else j++;
     }
   }
@@ -240,8 +284,19 @@ export function mergeWords(base: string, theirs: string, mine: string): string |
   return out.join('');
 }
 
-/** The words that carry meaning: no accents, case, punctuation or spacing. */
-const meaning = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ς/g, 'σ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/**
+ * A wording without what cannot change its meaning: how much space there is,
+ * capitals, the final sigma, the shape of the quotation marks, a space next
+ * to punctuation between words, and the full stop at the very end. Everything
+ * else is meaning: «ποτέ» is not «πότε», «όχι, πληρώνει» is not «όχι
+ * πληρώνει», and next to a digit every sign counts (5%, -5, 1,5).
+ */
+const meaning = (s: string) => s.normalize('NFC')
+  .replace(/(?<!\p{N})[«»“”„"](?!\p{N})/gu, '"').replace(/(?<!\p{N})[‘’‚'](?!\p{N})/gu, "'")
+  .toLowerCase().replace(/ς/g, 'σ')
+  .replace(/\s+/gu, ' ').trim()
+  .replace(/(?<=\p{L}) (?=[,.;:·!?)](?!\p{N}))/gu, '').replace(/(?<=(?<!\p{N})[,.;:·!?(]) (?=\p{L})/gu, '')
+  .replace(/(?<!\p{N})[.…]+$/u, '');
 
-/** Whether an edit changes more than spelling marks and punctuation, so that those who supported must confirm (Κ2). */
+/** Whether an edit changes more than that, so that those who supported or objected are asked again (Κ2). */
 export const changesMeaning = (before: string, after: string) => meaning(before) !== meaning(after);
