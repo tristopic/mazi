@@ -8,7 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import {
-  STEP, buildChangeBallot, buildFinalBallot, ballotSizes, composeText, countBallots, decideChanges, decideFinal, mergeWords,
+  STEP, buildChangeBallot, buildFinalBallot, ballotSizes, composeText, countBallots, decideChanges, decideFinal, goesWith, improvementState, mergeWords, offeredCodes, pairRefusal,
   plusDays, scheduleFrom, splitText, statusOfStep, winningImprovements,
   type ChangeBallot, type FinalBallot,
 } from '@shared/living';
@@ -64,12 +64,23 @@ export async function startNextWindow(s: Session, blockId: number): Promise<void
   const ready = live
     .filter((i) => i.path === 'fast' && !i.divertedAt && !i.needsRebaseSince && i.supportCount >= s.rules.limits.fast)
     .sort((a, b) => (a.queuedAt?.getTime() ?? Infinity) - (b.queuedAt?.getTime() ?? Infinity) || a.id - b.id);
-  const next = ready[0];
-  if (!next) return;
+  for (const next of ready) {
+    // Some of those who supported it may have left while it waited.
+    if ((await s.t.recountSupports(next.id)).supportCount >= s.rules.limits.fast) return startWindow(s, next);
+    await s.t.patchItem(next.id, { queuedAt: null });
+  }
+}
+
+async function startWindow(s: Session, next: DeliberationItem): Promise<void> {
   const endsAt = s.days(s.rules.windowDays);
   const it = await s.t.patchItem(next.id, { windowNo: next.windowNo + 1, windowEndsAt: endsAt, queuedAt: null });
-  await s.t.event('window_started', { itemId: it.id, blockId, data: { endsAt: endsAt.toISOString() } });
-  s.tell({ kind: 'windowStarted', to: [it.ownerId], itemId: it.id, code: it.code, at: endsAt });
+  // An objection of its last period stands until it is taken back or solved, however often the 3 days start again.
+  await s.t.moveObjections(it.id, next.windowNo, it.windowNo);
+  await s.t.event('window_started', { itemId: it.id, blockId: it.blockId, data: { endsAt: endsAt.toISOString() } });
+  const objections = (await s.t.standingObjections(it.id)).filter((o) => o.ownerId !== it.ownerId);
+  const counts = (o: (typeof objections)[number]) => o.inWindowNo === it.windowNo;
+  s.tell({ kind: 'windowStarted', to: [it.ownerId], itemId: it.id, code: it.code, at: endsAt, inWindow: objections.some(counts) });
+  for (const o of objections) s.tell({ kind: 'objectedStarted', to: [o.ownerId], itemId: o.id, code: o.code, on: it.code, at: endsAt, inWindow: counts(o) });
   await dueBy(s, endsAt);
 }
 
@@ -88,7 +99,9 @@ export async function settle(s: Session, it: DeliberationItem): Promise<void> {
 }
 
 async function endWindow(s: Session, id: number): Promise<void> {
-  const it = (await s.t.item(id))!;
+  // Those who left since they gave their support do not carry it into the text.
+  const it = await s.t.recountSupports(id);
+  if (it.supportCount < s.rules.limits.fast) return settle(s, it);
   if (await s.t.windowObjection(it)) {
     await s.t.patchItem(id, { windowEndsAt: null, divertedAt: s.t.now });
     await s.t.event('diverted', { itemId: id, blockId: it.blockId });
@@ -136,7 +149,9 @@ export async function carry(s: Session, it: DeliberationItem, base: string, bloc
   if (carried === null) {
     const until = s.days(s.rules.adaptDays);
     await t.event('needs_rebase', { itemId: it.id, blockId: block.id });
-    s.tell({ kind: 'needsRebase', to: [it.ownerId], itemId: it.id, code: it.code, at: until });
+    // Nothing can be adapted after the lock. When that is this very moment, the lock itself tells the maker.
+    const last = t.d.lockAt && t.d.lockAt < until ? t.d.lockAt : until;
+    if (last > t.now) s.tell({ kind: 'needsRebase', to: [it.ownerId], itemId: it.id, code: it.code, at: last });
     await dueBy(s, until);
     return t.patchItem(it.id, { windowEndsAt: null, queuedAt: null, needsRebaseSince: t.now });
   }
@@ -149,7 +164,7 @@ export async function carry(s: Session, it: DeliberationItem, base: string, bloc
 async function expireAdaptation(s: Session, id: number): Promise<void> {
   const it = await s.t.patchItem(id, { needsRebaseSince: null, withdrawnAt: s.t.now, withdrawnReason: 'expired' });
   await s.t.event('expired', { itemId: id, blockId: it.blockId });
-  s.tell({ kind: 'expired', to: [it.ownerId], itemId: id, code: it.code });
+  s.tell({ kind: 'expired', to: [it.ownerId], itemId: id, code: it.code, at: s.adoptableUntil() });
 }
 
 // ─── Steps ───────────────────────────────────────────────────────────────
@@ -190,9 +205,10 @@ async function lock(s: Session): Promise<void> {
   const { t } = s;
   await t.patch({ lockedAt: t.now });
   await t.event('locked');
+  await t.recountAllSupports();
   const live = await t.liveImprovements();
-  const states = await Promise.all(live.map(async (i) => ({ i, state: await s.stateOf(i) })));
-  const ready = states.filter((x) => x.state === 'onballot').map((x) => x.i);
+  // No 3 days run any more; what is left out is known once the ballot is made.
+  const ready = live.filter((i) => improvementState({ ...i, windowObjection: false }, s.rules.limits, s.phase) === 'onballot');
   const order = (await t.blocks()).filter((b) => b.code);
   const codeOf = new Map(order.map((b) => [b.id, b.code!]));
   const known = new Map((await t.items([...new Set(ready.flatMap((i) => i.needs))])).map((i) => [i.id, i]));
@@ -205,6 +221,13 @@ async function lock(s: Session): Promise<void> {
     order.map((b) => b.code!),
     s.rules.packageSections,
   );
+  const offered = offeredCodes(ballot);
+  const noRoom = new Set(ballot.leftOut.filter((x) => x.reason === 'room').flatMap((x) => x.code.split('+')));
+  for (const i of live) {
+    if (offered.has(i.code)) continue;
+    const reason = i.needsRebaseSince ? 'rebase' as const : !ready.includes(i) ? 'supports' as const : noRoom.has(i.code) || i.needs.length === 0 ? 'room' as const : 'package' as const;
+    s.tell({ kind: 'missed', to: [i.ownerId], itemId: i.id, code: i.code, reason });
+  }
   if (ballot.questions.length === 0) {
     // Nothing to choose between: straight to the vote on the text as it stands.
     await t.patch({ stepDueAt: s.days(s.rules.previewDays) });
@@ -216,7 +239,6 @@ async function lock(s: Session): Promise<void> {
     no, kind: 'change', ballot, eligible: 0, membersUntil: t.now, opensAt, closesAt: plusDays(opensAt, s.rules.changeVoteDays, s.rules),
   });
   await t.patch({ electionNo: no, stepDueAt: opensAt });
-  for (const i of states) if (i.state === 'missed') s.tell({ kind: 'missed', to: [i.i.ownerId], itemId: i.i.id, code: i.i.code });
 }
 
 /** The day after the lock: open the ballot that was fixed, or go on to the final vote when there was none. */
@@ -241,9 +263,11 @@ async function closeChangeVote(s: Session): Promise<void> {
 
   const asked = await t.liveImprovements();
   const byCode = new Map(asked.map((i) => [i.code, i]));
-  const offered = new Set(ballot.questions.flatMap((q) => (q.kind === 'section' ? q.options.flatMap((o) => ballot.packages[o] ? Object.values(ballot.packages[o]) : [o]) : [])));
+  const lost = [...offeredCodes(ballot)].filter((c) => !won.has(c) && byCode.has(c)).map((c) => byCode.get(c)!);
   await t.patchItems([...won].map((c) => byCode.get(c)!.id), { outcome: 'won', queuedAt: null });
-  await t.patchItems([...offered].filter((c) => !won.has(c) && byCode.has(c)).map((c) => byCode.get(c)!.id), { outcome: 'lost', queuedAt: null });
+  await t.patchItems(lost.map((i) => i.id), { outcome: 'lost', queuedAt: null });
+  for (const c of won) s.tell({ kind: 'won', to: [byCode.get(c)!.ownerId], itemId: byCode.get(c)!.id, code: c });
+  for (const i of lost) s.tell({ kind: 'lost', to: [i.ownerId], itemId: i.id, code: i.code });
 
   if (won.size) {
     const version = { major: t.d.versionMajor + 1, minor: 0 };
@@ -273,8 +297,10 @@ async function openFinalVote(s: Session, repeat = false): Promise<void> {
   else {
     const flags = previous && previous.cycle === t.d.cycle ? await t.flags(previous.no) : [];
     const seen = new Set<string>();
+    const change = previous?.result?.change;
     const conflicts = flags.filter((f) => f.kind === 'conflict' && f.status === 'confirmed' && f.blockA && f.blockB)
       .map((f) => ({ a: f.blockA!, b: f.blockB! }))
+      .filter((c) => !change || !pairRefusal(previous!.ballot as ChangeBallot, change, c.a, c.b))
       // A paragraph can be asked about once: two questions could give it two answers.
       .filter((c) => !seen.has(c.a) && !seen.has(c.b) && seen.add(c.a) && seen.add(c.b));
     ballot = buildFinalBallot({
@@ -321,7 +347,10 @@ async function certify(s: Session): Promise<void> {
   const versionOf = { new: lastOf('ballot'), fast: lastOf('fast'), none: lastOf('published'), reject: undefined };
 
   if (final.adopted === 'new') {
-    const drop = final.conflicts.filter((c) => c.keep !== 'both').map((c) => (c.keep === 'a' ? c.b : c.a));
+    const voted = (await t.elections()).find((x) => x.kind === 'change' && x.cycle === t.d.cycle);
+    const drop = final.conflicts.filter((c) => c.keep !== 'both').map((c) => (c.keep === 'a' ? c.b : c.a))
+      // A package leaves the way it came: whole.
+      .flatMap((p) => (voted?.result?.change ? goesWith(voted.ballot as ChangeBallot, voted.result.change, p) : [p]));
     if (drop.length) {
       const base = lastOf('fast', 'published')!;
       const old = new Map((await t.textAt(base.major, base.minor)).map((b) => [b.id, b.text]));
@@ -356,7 +385,7 @@ async function drawCheckers(s: Session, n: number, stepDays: number): Promise<vo
   const { t } = s;
   const no = t.d.electionNo;
   const out = new Set([...await t.makerIds(), ...(await t.checks(no)).map((c) => c.userId)]);
-  const drawn = cryptoShuffle((await t.memberIds()).filter((id) => !out.has(id))).slice(0, n);
+  const drawn = cryptoShuffle((await t.memberIds(t.d.lockedAt!)).filter((id) => !out.has(id))).slice(0, n);
   if (drawn.length === 0) return;
   const dueAt = new Date(Math.min(s.days(stepDays / 2).getTime(), t.d.stepDueAt!.getTime()));
   await t.insertChecks(no, drawn, dueAt);

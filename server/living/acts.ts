@@ -6,8 +6,8 @@
  * is allowed. The rest is the act itself and what follows from it.
  */
 import {
-  STEP, changesMeaning, freezeRules, issueState, itemCode, mergeWords, objectionState, questionState, commentCode, sourceCode, splitText,
-  variantCode, why, type Act, type ItemState, type LivingRules, type Path, type Solver, type TargetFacts, type Viewer,
+  STEP, TEXT_ACTS, changesMeaning, freezeRules, issueState, itemCode, mergeWords, objectionState, pairRefusal, questionState, commentCode, sourceCode, splitText,
+  variantCode, why, type Act, type ChangeBallot, type ItemState, type LivingRules, type Path, type Solver, type TargetFacts, type Viewer,
 } from '@shared/living';
 import type { DeliberationBlock, DeliberationItem, MarkKind, MarkTarget } from '@shared/schema';
 import { carry, openRound, settle, startNextWindow } from './clock';
@@ -28,6 +28,8 @@ async function stateOf(s: Session, it: DeliberationItem): Promise<ItemState> {
 }
 
 async function check(s: Session, act: Act, actor: Actor, it?: DeliberationItem): Promise<void> {
+  // What belongs to an earlier round is a record of it: it can be discussed, not moved.
+  if (it && it.cycle !== s.d.cycle && TEXT_ACTS.includes(act)) throw new Refused('settled');
   const target: TargetFacts | null = it ? { type: it.type, state: await stateOf(s, it), withdrawnAt: it.withdrawnAt } : null;
   const viewer: Viewer = {
     member: actor.member,
@@ -99,7 +101,7 @@ async function checkPackage(s: Session, blockId: number, needs: number[], self?:
     if (found.length !== new Set(next).size) throw new Refused('packageBroken');
     next = [];
     for (const it of found) {
-      if (it.type !== 'improvement' || !it.blockId || it.withdrawnAt || it.outcome === 'lost') throw new Refused('packageBroken', { code: it.code });
+      if (it.type !== 'improvement' || !it.blockId || it.withdrawnAt || it.outcome === 'lost' || it.cycle !== s.d.cycle) throw new Refused('packageBroken', { code: it.code });
       seen.set(it.id, it.blockId);
       if (!it.mergedAt) next.push(...it.needs.filter((n) => !seen.has(n) && n !== self));
     }
@@ -153,15 +155,19 @@ export async function improve(s: Session, actor: Actor, input: NewImprovement): 
 }
 
 async function solvable(s: Session, points: { objectionId: number; issueNo: number }[]) {
-  for (const p of points) {
+  const unique = new Map(points.map((p) => [`${p.objectionId}#${p.issueNo}`, p]));
+  const told = new Set<number>();
+  for (const p of unique.values()) {
     const o = await itemOf(s, p.objectionId, 'objection');
     if (o.withdrawnAt || p.issueNo < 0 || p.issueNo >= o.issues.length) throw new Refused('badTarget');
-    s.tell({ kind: 'solutionProposed', to: [o.ownerId], itemId: o.id, code: o.code });
+    // One improvement that answers several points of an objection is one piece of news.
+    if (!told.has(o.id)) s.tell({ kind: 'solutionProposed', to: [o.ownerId], itemId: o.id, code: o.code });
+    told.add(o.id);
   }
-  return points;
+  return [...unique.values()];
 }
 
-/** A new wording under the same code. Who supported the old one is asked again, unless only accents, punctuation or spaces changed (Κ2). */
+/** A new wording under the same code. Who supported or objected to the old one is asked again, unless nothing in it can mean something else (Κ2). */
 export async function edit(s: Session, actor: Actor, id: number, input: { text?: string; baseRev?: number; body?: string; title?: string | null }): Promise<DeliberationItem> {
   const it = await itemOf(s, id);
   const adapting = !!it.needsRebaseSince && !it.withdrawnAt;
@@ -179,8 +185,12 @@ export async function edit(s: Session, actor: Actor, id: number, input: { text?:
   const next = await s.t.patchItem(id, { ...words, text, baseRev: block.rev, rev: it.rev + 1, needsRebaseSince: null, windowEndsAt: null, queuedAt: null });
   await s.t.keepRevision(next, adapting ? 'adapted' : 'edited');
   const asks = changesMeaning(it.text!, text);
-  if (asks) s.tell({ kind: 'confirmSupport', to: (await s.t.supporterIds(id)).filter((u) => u !== actor.id), itemId: id, code: it.code });
-  else await s.t.carrySupports(id, it.rev, next.rev);
+  if (asks) {
+    s.tell({ kind: 'confirmSupport', to: (await s.t.supporterIds(id, it.rev)).filter((u) => u !== actor.id), itemId: id, code: it.code });
+    // An objection was to the wording it read: like one made early, it counts again once its maker confirms it.
+    for (const o of await s.t.standingObjections(id)) if (o.inWindowNo !== null && o.ownerId !== it.ownerId) s.tell({ kind: 'objectedChanged', to: [o.ownerId], itemId: o.id, code: o.code, on: it.code });
+    await s.t.moveObjections(id, null, null);
+  } else await s.t.carrySupports(id, it.rev, next.rev);
   await s.t.event(adapting ? 'adapted' : 'edited', { actorId: actor.id, itemId: id, blockId: block.id, data: { rev: next.rev, asks } });
   const counted = await s.t.recountSupports(id);
   await settle(s, counted);
@@ -198,7 +208,7 @@ export async function withdraw(s: Session, actor: Actor, id: number): Promise<vo
   await s.t.patchItem(id, { withdrawnAt: s.t.now, withdrawnReason: 'owner', windowEndsAt: null, queuedAt: null, needsRebaseSince: null });
   await s.t.event('withdrawn', { actorId: actor.id, itemId: id, blockId: it.blockId });
   if (it.type === 'improvement') {
-    s.tell({ kind: 'withdrawn', to: (await s.t.supporterIds(id)).filter((u) => u !== actor.id), itemId: id, code: it.code, at: s.days(s.rules.adoptDays) });
+    s.tell({ kind: 'withdrawn', to: (await s.t.supporterIds(id)).filter((u) => u !== actor.id), itemId: id, code: it.code, at: s.adoptableUntil() });
     await startNextWindow(s, it.blockId!);
   }
 }
@@ -215,9 +225,12 @@ export async function adopt(s: Session, actor: Actor, id: number): Promise<Delib
   return (await s.t.item(id))!;
 }
 
-export async function support(s: Session, actor: Actor, id: number, on: boolean): Promise<DeliberationItem> {
+/** `rev` is the wording the member had in front of them; pages opened before it was asked for do not send it. */
+export async function support(s: Session, actor: Actor, id: number, on: boolean, rev?: number | null): Promise<DeliberationItem> {
   const it = await itemOf(s, id);
   await check(s, on ? 'support' : 'unsupport', actor, it);
+  // A support is for what was read. Taking one back needs no such care.
+  if (on && rev && rev !== it.rev) throw new Refused('badVersion', { rev: it.rev });
   if (on) await s.t.setSupport(id, actor.id, it.rev); else await s.t.dropSupport(id, actor.id);
   const counted = await s.t.recountSupports(id);
   await settle(s, counted);
@@ -244,14 +257,13 @@ export async function object(s: Session, actor: Actor, input: { targetId?: numbe
   return it;
 }
 
-/** An objection made before the 3 days began counts in them once its maker says it still stands. */
+/** An objection made before the 3 days began, or to another wording, counts in them once its maker says it still stands. */
 export async function confirmObjection(s: Session, actor: Actor, id: number): Promise<DeliberationItem> {
   const it = await itemOf(s, id, 'objection');
-  if (!actor.member) throw new Refused('notMember');
-  if (it.ownerId !== actor.id) throw new Refused('notOwn');
-  if (it.withdrawnAt) throw new Refused('gone');
+  await check(s, 'confirm', actor, it);
   const target = it.targetId ? await s.t.item(it.targetId) : undefined;
   if (!target?.windowEndsAt) throw new Refused('badTarget');
+  if (it.inWindowNo === target.windowNo) throw new Refused('objectedAlready');
   await s.t.event('objection_confirmed', { actorId: actor.id, itemId: id, blockId: it.blockId });
   s.tell({ kind: 'objection', to: [target.ownerId], itemId: id, code: it.code, on: target.code, inWindow: true });
   return s.t.patchItem(id, { inWindowNo: target.windowNo });
@@ -376,6 +388,9 @@ export async function flagConflict(s: Session, actor: Actor, a: string, b: strin
   await check(s, 'flag', actor);
   const codes = new Set((await s.t.blocks()).map((x) => x.code));
   if (a === b || !codes.has(a) || !codes.has(b)) throw new Refused('noParagraph');
+  const e = await s.t.election(s.d.electionNo);
+  const refusal = e?.result?.change ? pairRefusal(e.ballot as ChangeBallot, e.result.change, a, b) : '';
+  if (refusal) throw new Refused(refusal);
   const [blockA, blockB] = [a, b].sort();
   const known = (await s.t.flags(s.d.electionNo)).find((f) => f.kind === 'conflict' && f.blockA === blockA && f.blockB === blockB);
   if (known) return known.id;
@@ -393,6 +408,7 @@ export async function dispute(s: Session, actor: Actor, reason: string): Promise
 }
 
 async function drawnTurn(s: Session, actor: Actor) {
+  if (!actor.member) throw new Refused('notMember');
   const turn = (await s.t.checks(s.d.electionNo)).find((c) => c.userId === actor.id && !c.replacedAt);
   if (!turn || !(s.d.step === STEP.NEW_TEXT || s.d.step === STEP.CERTIFY) || s.d.closedAt) throw new Refused('notDrawn');
   return turn;
@@ -403,12 +419,15 @@ export async function answerFlag(s: Session, actor: Actor, id: number, confirm: 
   await drawnTurn(s, actor);
   const flag = (await s.t.flags(s.d.electionNo)).find((f) => f.id === id);
   if (!flag) throw new Refused('notFound');
+  if (flag.authorId === actor.id) throw new Refused('own');
   if (flag.status !== 'confirmed') await s.t.patchFlag(id, { status: confirm ? 'confirmed' : 'rejected', answer });
   await s.t.event('flag_answered', { actorId: actor.id, data: { flagId: id, confirm } });
 }
 
 export async function verdict(s: Session, actor: Actor, value: 'ok' | 'problem', note: string): Promise<void> {
   const turn = await drawnTurn(s, actor);
+  // It can hold a vote again: everyone must be able to read why.
+  if (value === 'problem' && !note.trim()) throw new Refused('reasonNeeded');
   await s.t.patchCheck(turn.id, { doneAt: s.t.now, verdict: value, note });
   await s.t.event('checked', { actorId: actor.id, data: { verdict: value } });
 }

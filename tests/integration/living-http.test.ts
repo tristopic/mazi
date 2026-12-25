@@ -3,6 +3,7 @@
  * other tracks' endpoints can and cannot do, and a whole vote with real
  * blind signatures.
  */
+import { createHash } from 'node:crypto';
 import express from 'express';
 import { get as httpGet, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -205,7 +206,9 @@ describe.skipIf(!hasDatabase)('a living text over HTTP', () => {
     expect((await call(3, 'GET', at(`/items/${it.id}`))).body.opinions).toBeNull();
     expect((await call(3, 'POST', at(`/items/${it.id}/opinion`), { stance: 'pos' })).status).toBe(200);
     expect((await call(3, 'GET', at(`/items/${it.id}`))).body).toMatchObject({ base: { text: b.text }, arguments: [{ side: 'pro' }], sources: [{ title: 'Νόμος' }], opinions: [{ stance: 'neg', reason: 'Θέλει στοιχεία' }] });
-    await back(it.id, 2, 8);
+    expect((await call(9, 'POST', at(`/items/${it.id}/support`), { on: true, rev: 99 })).body.code).toBe('badVersion');
+    await back(it.id, 2, 7);
+    expect((await call(7, 'POST', at(`/items/${it.id}/support`), { on: true, rev: 1 })).status).toBe(200);
     const seen = (await page(2)).items.find((x: any) => x.id === it.id);
     expect(seen).toMatchObject({ state: '3d', limit: 5, supportCount: 6 });
     expect((await call(0, 'POST', `/api/proposals/${id}/withdraw`)).body.code).toBe('engaged');
@@ -278,6 +281,7 @@ describe.skipIf(!hasDatabase)('a living text over HTTP', () => {
     expect((await call(1, 'GET', `/api/proposals/${id}/vote-results`)).body).toMatchObject({ sealed: false, passes: true, binding: true, yes: 8, no: 0, participants: 8 });
     expect((await call(1, 'GET', at('/text/1.0'))).body.text).toContain('1/5');
     expect((await call(1, 'GET', at('/text/1.1?from=1.0'))).body.blocks.filter((b: any) => b.diff)).toHaveLength(1);
+    for (const v of end.versions) expect(createHash('sha256').update((await call(1, 'GET', at(`/text/${v.major}.${v.minor}`))).body.text, 'utf8').digest('hex')).toBe(v.textHash);
     const { buildConstitution } = await import('../../server/utils/constitution');
     expect(JSON.stringify(await buildConstitution(c.communityId, c.ids[1], 'el'))).toContain('1/10');
     expect((await S.deliberationRepo.exportFor(c.ids[1])).items.map((i) => i.code)).toEqual(['Β-001', 'Β-002']);

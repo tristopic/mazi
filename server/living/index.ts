@@ -43,9 +43,12 @@ export async function stop(proposal: Proposal, actor: { id: number; isAdmin: boo
   if (!actor.isAdmin && (await deliberationRepo.othersInvolved(proposal.id, proposal.authorId)) > 0) throw new Refused('engaged');
   await visit(proposal.id, async (s) => {
     if (s.d.closedAt) throw new Refused('over');
+    const seen = s.d.step >= STEP.OPEN;
     await s.t.patch({ step: STEP.CERTIFY, stepDueAt: null, nextDueAt: null, closedAt: s.t.now, outcome: 'withdrawn' });
     await s.t.setProposal({ status: 'archived', phaseDeadline: null });
     await s.t.event('closed', { actorId: actor.id, data: { outcome: 'withdrawn' } });
+    // A draft nobody has seen goes without a word.
+    if (seen) s.tell({ kind: 'stopped', to: 'members', except: actor.id });
   });
 }
 

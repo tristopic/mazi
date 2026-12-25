@@ -125,6 +125,12 @@ export function buildChangeBallot(
   return { questions, packages, leftOut };
 }
 
+/** Every improvement that can be chosen on a ballot, alone or inside a package. */
+export function offeredCodes(ballot: ChangeBallot): Set<string> {
+  return new Set(ballot.questions.flatMap((q) => (q.kind === 'section'
+    ? q.options.filter((o) => o !== CURRENT).flatMap((o) => (ballot.packages[o] ? Object.values(ballot.packages[o]) : [o])) : [])));
+}
+
 // ─── One string for all the answers ──────────────────────────────────────
 
 /** A member's place for each option of one question (0 = left out), or null for «Δεν παίρνω θέση». */
@@ -253,6 +259,21 @@ export function winningImprovements(ballot: ChangeBallot, result: ChangeResult):
   }
   return out;
 }
+
+/**
+ * Why two paragraphs cannot be put against each other in the final vote, or
+ * '' when they can: this vote changed at least one of them, and they are not
+ * parts of one package, which stays or goes whole.
+ */
+export function pairRefusal(ballot: ChangeBallot, result: ChangeResult, a: string, b: string): '' | 'notChanged' | 'samePackage' {
+  const [x, y] = [result.winners[a] ?? CURRENT, result.winners[b] ?? CURRENT];
+  if (x === CURRENT && y === CURRENT) return 'notChanged';
+  return x === y ? 'samePackage' : '';
+}
+
+/** The paragraphs that go back together with one: all of its package. */
+export const goesWith = (ballot: ChangeBallot, result: ChangeResult, paragraph: string): string[] =>
+  Object.keys(ballot.packages[result.winners[paragraph] ?? CURRENT] ?? { [paragraph]: '' });
 
 // ─── The final ballot ────────────────────────────────────────────────────
 
