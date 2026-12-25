@@ -56,7 +56,26 @@ export function encodeForNotify(origin: string, event: NotificationEvent): strin
   return wire;
 }
 
-export function decodeFromNotify(payload: string | undefined): { origin: string; event: NotificationEvent } | null {
+/**
+ * One event for many members, as few payloads as fit under the limit. A
+ * single member keeps the plain form, which every version of the server reads.
+ */
+export function encodeManyForNotify(origin: string, userIds: number[], event: NotificationEvent): string[] {
+  if (userIds.length === 1) return [encodeForNotify(origin, { ...event, userId: userIds[0] })];
+  const common = encodeForNotify(origin, event).slice(0, -1);
+  const wires: string[] = [];
+  let ids = '';
+  // The common part can hold up to the limit by itself; there is always room for some ids.
+  const room = Math.max(500, MAX_PAYLOAD_BYTES - Buffer.byteLength(common));
+  for (const id of userIds) {
+    if (ids && ids.length + String(id).length + 1 > room) { wires.push(`${common},"userIds":[${ids}]}`); ids = ''; }
+    ids += ids ? `,${id}` : id;
+  }
+  if (ids) wires.push(`${common},"userIds":[${ids}]}`);
+  return wires;
+}
+
+export function decodeFromNotify(payload: string | undefined): { origin: string; event: NotificationEvent; userIds?: number[] } | null {
   if (!payload) return null;
   try {
     const parsed = JSON.parse(payload);
@@ -77,12 +96,36 @@ class NotificationBus extends EventEmitter {
     this.setMaxListeners(0);
   }
 
-  publish(event: NotificationEvent): void {
-    this.emit(`user:${event.userId}`, event);
-    if (this.send) {
-      this.send(encodeForNotify(this.instanceId, event))
-        .catch((err) => console.error('[notification-bus] NOTIFY failed:', err?.message ?? err));
+  publish(event: NotificationEvent): void { this.publishMany([event.userId], event); }
+
+  /**
+   * The same event to many members. The NOTIFYs go out one after another: a
+   * vote that opens for ten thousand members holds one connection of the
+   * pool, not all of them ahead of every request.
+   */
+  publishMany(userIds: number[], event: Omit<NotificationEvent, 'userId'>): void {
+    if (userIds.length === 0) return;
+    this.emitTo(userIds, event);
+    if (!this.send) return;
+    for (const payload of encodeManyForNotify(this.instanceId, userIds, { ...event, userId: userIds[0] })) {
+      this.waiting.push(payload);
     }
+    if (!this.sending) this.sending = this.drain();
+  }
+
+  private readonly waiting: string[] = [];
+  private sending: Promise<void> | null = null;
+  private async drain(): Promise<void> {
+    for (let payload = this.waiting.shift(); payload !== undefined; payload = this.waiting.shift()) {
+      try { await this.send?.(payload); } catch (err: any) { console.error('[notification-bus] NOTIFY failed:', err?.message ?? err); }
+    }
+    this.sending = null;
+  }
+  /** When everything published so far has been sent or given up on. */
+  async sent(): Promise<void> { while (this.sending) await this.sending; }
+
+  private emitTo(userIds: number[], event: Omit<NotificationEvent, 'userId'>): void {
+    for (const userId of userIds) if (this.listenerCount(`user:${userId}`)) this.emit(`user:${userId}`, { ...event, userId });
   }
 
   subscribe(userId: number, handler: (event: NotificationEvent) => void): () => void {
@@ -95,7 +138,7 @@ class NotificationBus extends EventEmitter {
   receive(payload: string | undefined): void {
     const decoded = decodeFromNotify(payload);
     if (!decoded || decoded.origin === this.instanceId) return;
-    this.emit(`user:${decoded.event.userId}`, decoded.event);
+    this.emitTo(decoded.userIds ?? [decoded.event.userId], decoded.event);
   }
 
   /**

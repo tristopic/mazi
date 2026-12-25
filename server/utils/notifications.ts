@@ -109,20 +109,16 @@ export async function createNotifications(userIds: number[], notice: Notice): Pr
  * email twin. None of it may fail the notice itself.
  */
 function announce(recipients: number[], notice: Notice): void {
-  const createdAt = new Date().toISOString();
-  for (const userId of recipients) {
-    notificationBus.publish({
-      userId,
-      type: notice.type,
-      title: notice.title,
-      message: notice.message ?? null,
-      sortitionBodyId: notice.sortitionBodyId ?? null,
-      proposalId: notice.proposalId ?? null,
-      communityId: notice.communityId ?? null,
-      actionUrl: notice.actionUrl ?? null,
-      createdAt,
-    });
-  }
+  notificationBus.publishMany(recipients, {
+    type: notice.type,
+    title: notice.title,
+    message: notice.message ?? null,
+    sortitionBodyId: notice.sortitionBodyId ?? null,
+    proposalId: notice.proposalId ?? null,
+    communityId: notice.communityId ?? null,
+    actionUrl: notice.actionUrl ?? null,
+    createdAt: new Date().toISOString(),
+  });
 
   // Web Push, so opted-in browsers get an OS notification with the tab
   // closed. A no-op without VAPID keys or subscriptions.
@@ -133,7 +129,15 @@ function announce(recipients: number[], notice: Notice): void {
     tag: `mazi-${notice.type}-${notice.proposalId ?? notice.sortitionBodyId ?? 'x'}`,
   });
 
-  void queueEmailsFor(recipients, notice);
+  const queued = queueEmailsFor(recipients, notice).finally(() => followUps.delete(queued));
+  followUps.add(queued);
+}
+
+const followUps = new Set<Promise<void>>();
+/** When the emails and live events of every notice so far are queued and sent: a server that stops waits for it. */
+export async function followUpsDone(): Promise<void> {
+  while (followUps.size) await Promise.all([...followUps]);
+  await notificationBus.sent();
 }
 
 // ─── Email fan-out ──────────────────────────────────────────────────────────
@@ -400,12 +404,10 @@ export async function notifyNewAmendment(
   // statement; the bell is told, nothing else is sent again.
   const rolled = await notificationRepo.rollForwardRecent({ userIds: members, type: 'amendment_ready', proposalId, title, message: short });
   const createdAt = new Date().toISOString();
-  for (const userId of rolled) {
-    notificationBus.publish({
-      userId, type: 'amendment_ready', title, message: short,
-      sortitionBodyId: null, proposalId, communityId, actionUrl, createdAt,
-    });
-  }
+  notificationBus.publishMany(rolled, {
+    type: 'amendment_ready', title, message: short,
+    sortitionBodyId: null, proposalId, communityId, actionUrl, createdAt,
+  });
 
   const already = new Set(rolled);
   const fresh = await createNotifications(members.filter((id) => !already.has(id)), {
