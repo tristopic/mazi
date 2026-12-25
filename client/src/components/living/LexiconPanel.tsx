@@ -29,7 +29,7 @@ export function Lexicon() {
 
   return (
     <Dialog open={v.lexicon !== null} onOpenChange={(o) => { if (!o) { v.setLexicon(null); setQ(''); } }}>
-      <DialogContent className="living flex max-h-[min(860px,92dvh)] w-[min(960px,96vw)] max-w-none flex-col gap-3 bg-surface p-4 sm:p-5" data-testid="living-lexicon">
+      <DialogContent onCloseAutoFocus={(e) => { e.preventDefault(); v.opener.current?.focus({ preventScroll: true }); v.opener.current = null; }} className="living flex max-h-[min(860px,92dvh)] w-[min(960px,96vw)] max-w-none flex-col gap-3 bg-surface p-4 sm:p-5" data-testid="living-lexicon">
         <DialogTitle className="flex items-center gap-2 pr-10 ag-title-section text-ink"><BookA className="size-5 text-ink-soft" aria-hidden />{t('living.lexicon.title')}</DialogTitle>
         <DialogDescription className="ag-reading-help text-ink-soft">{t('living.lexicon.help')}</DialogDescription>
         <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('living.lexicon.search')} aria-label={t('living.lexicon.search')} />
