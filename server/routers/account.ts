@@ -11,6 +11,7 @@ import { USERNAME_CHANGE_COOLDOWN_DAYS, normalizeUsername, usernameChangeAvailab
 import { User } from "@shared/schema";
 import { isUniqueViolation } from "../utils/db-errors";
 import { reportRouteError } from "../utils/route-error";
+import { notificationBus } from "../utils/notification-bus";
 import { sanitizeUser, requireAuth } from "../auth";
 
 export function registerAccountRoutes(app: Express): void {
@@ -157,6 +158,7 @@ export function registerAccountRoutes(app: Express): void {
     try {
       const userId = req.user.id;
       const success = await userRepo.deleteUser(userId);
+      notificationBus.signOut(userId);
 
       if (success) {
         // Log the user out after successful deletion

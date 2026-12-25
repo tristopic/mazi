@@ -32,6 +32,9 @@ export interface NotificationEvent {
   createdAt: string;
 }
 
+/** Not a notice: tells every server to close the live streams of an account that may no longer be signed in. */
+export const SIGNED_OUT = 'signed_out';
+
 export const NOTIFY_CHANNEL = 'mazi_notifications';
 /** NOTIFY payloads are capped at 8000 bytes; stay well under it. */
 const MAX_PAYLOAD_BYTES = 7000;
@@ -83,6 +86,11 @@ class NotificationBus extends EventEmitter {
       this.send(encodeForNotify(this.instanceId, event))
         .catch((err) => console.error('[notification-bus] NOTIFY failed:', err?.message ?? err));
     }
+  }
+
+  /** The account was banned or erased: what it has open closes now, not when the browser is. */
+  signOut(userId: number): void {
+    this.publish({ userId, type: SIGNED_OUT, title: '', message: null, proposalId: null, sortitionBodyId: null, communityId: null, actionUrl: null, createdAt: new Date().toISOString() });
   }
 
   subscribe(userId: number, handler: (event: NotificationEvent) => void): () => void {

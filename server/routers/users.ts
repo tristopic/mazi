@@ -17,6 +17,7 @@ import {
 } from '../../shared/consent';
 import { consentTextHash } from '../utils/consent-hash';
 import { logAdminAction } from '../utils/admin-audit';
+import { notificationBus } from '../utils/notification-bus';
 import { reportRouteError } from '../utils/route-error';
 
 // Abuse defense on GDPR rights endpoints. Tight ceiling for the
@@ -174,6 +175,7 @@ export function registerUsersRoutes(app: Express): void {
         processedBy: req.user.id,
         notes,
       });
+      notificationBus.signOut(result.targetUserId);
       await logAdminAction({
         adminId: req.user.id,
         action: 'erasure_requests.process',
