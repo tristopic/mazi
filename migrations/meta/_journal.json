@@ -582,6 +582,20 @@
       "when": 1798103111834,
       "tag": "0080_vote_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798186223074,
+      "tag": "0081_vote_lock_election",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798186223109,
+      "tag": "0082_proposal_document_media",
+      "breakpoints": true
     }
   ]
 }
