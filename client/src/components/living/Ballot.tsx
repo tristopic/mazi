@@ -14,8 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Column } from '@/components/agora/deliberation';
 import { EmptyState, Notice } from '@/components/agora/primitives';
 import { CURRENT, ballotSizes, buildChangeBallot, encodeBallot, type Answer, type ChangeBallot, type FinalBallot, type FinalOption } from '@shared/living';
-import { castPendingBallot, changeBallot, getPendingBallot, getReceipt, requestAnonymousBallot, verifyReceipt } from '@/lib/anonymous-vote';
-import { useItemDetail, type Item, type Living } from './api';
+import { castPendingBallot, changeBallot, getPendingBallot, getReceipt, getUnsentBallot, requestAnonymousBallot, verifyReceipt, waitLeft } from '@/lib/anonymous-vote';
+import { useItemDetail, type Election, type Item, type Living } from './api';
 import { useActs } from './acts';
 import { Diff, LinkButton, titleOf, useL, useTick, useWords } from './parts';
 
@@ -42,10 +42,48 @@ function shuffled(n: number, seed: string): number[] {
 
 type AnyQuestion = ChangeBallot['questions'][number] | FinalBallot['questions'][number];
 
+/**
+ * The ballot that can be read or cast now. When its vote ends under the
+ * member's hands the panel says so: it neither turns into a trial, nor lets
+ * the answers slip into the next vote's ballot.
+ */
 export function BallotPanel({ className }: { className?: string }) {
   const { l, v } = useL();
+  const { t, w, dateTime } = useWords();
+  useTick(5_000);
+  const last = l.election?.cycle === l.cycle ? l.election : null;
+  const over = (e: Election) => !!e.closedAt || (l.phase === 'vote' && new Date(e.closesAt) <= l.clock());
+  const running = last && !over(last) && (l.phase === 'locked' || l.phase === 'vote') ? last : null;
+  const [opened] = useState(running?.no);
+  const ended = l.elections.find((e) => e.no === opened && over(e)) ?? (!running && last && over(last) ? last : undefined);
+  const [seen, setSeen] = useState(false);
+  if (!ended || (running && seen)) return <BallotForm key={running?.no ?? 'trial'} election={running} className={className} />;
+  return (
+    <Column label={w('vote').word} className={cn('space-y-3 p-4', className)} data-testid="living-ballot-over">
+      <div className="flex items-center"><Button size="sm" variant="ghost" className="ml-auto" onClick={() => v.openFocus(null)}><X aria-hidden />{t('common.close')}</Button></div>
+      <Notice tone="lock" title={t('living.ballot.over')}>{t('living.ballot.over.help', { date: dateTime(ended.closesAt) })}</Notice>
+      <Unsent election={ended.no} />
+      <div className="flex flex-wrap gap-2">
+        {ended.closedAt && <Button variant="outline" onClick={() => v.openFocus('results')}>{t('living.results')}</Button>}
+        {running && <Button variant="vote" onClick={() => setSeen(true)}>{t('living.ballot.over.next')}</Button>}
+      </div>
+    </Column>
+  );
+}
+
+/** A ballot of this device that was still waiting when the vote closed. */
+export function Unsent({ election }: { election: number }) {
+  const { l } = useL();
+  const { t } = useWords();
+  useTick(5_000);
+  const late = getUnsentBallot(l.id, election);
+  if (!late) return null;
+  return <Notice tone="pending" title={t(late.change ? 'living.unsent.change' : 'living.unsent')} data-testid="living-unsent">{t(late.change ? 'living.unsent.change.help' : 'living.unsent.help')}</Notice>;
+}
+
+function BallotForm({ election, className }: { election: Election | null; className?: string }) {
+  const { l, v } = useL();
   const { t, w, num, date, dateTime } = useWords();
-  const election = l.election && !l.election.closedAt && (l.phase === 'locked' || l.phase === 'vote') ? l.election : null;
   const open = !!election && l.phase === 'vote';
   const ballot = useMemo<ChangeBallot | FinalBallot>(() => election?.ballot ?? trialBallot(l), [election, l]);
   const questions = ballot.questions as AnyQuestion[];
@@ -291,7 +329,7 @@ function Submit({ election, closesAt, ready, left, choice, onSent }: { election:
       onSent();
     } catch (e) {
       const signed = e instanceof ApiError && e.code === 'signed';
-      toast({ variant: 'destructive', title: t('living.notDone'), description: signed ? t('living.ballot.otherDevice') : e instanceof ApiError ? e.message : t('living.offline') });
+      toast({ variant: 'destructive', title: t('living.notDone'), description: signed ? t('living.ballot.signedElsewhere') : e instanceof ApiError ? e.message : t('living.offline') });
     } finally { setBusy(false); }
   };
   return (
@@ -312,7 +350,7 @@ function Cast({ election, onChange }: { election: number; onChange: () => void }
   useTick(1000);
   const waiting = getPendingBallot(l.id, election);
   const receipt = getReceipt(l.id, election);
-  const wait = waiting ? Math.max(0, Math.ceil((waiting.minCastTime - Date.now()) / 1000)) : 0;
+  const wait = waiting ? Math.ceil(waitLeft(waiting) / 1000) : 0;
   const due = !!waiting && wait === 0;
   useEffect(() => {
     if (!due || !waiting) return;

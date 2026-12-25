@@ -30,7 +30,7 @@ export interface Item {
 
 export interface Election {
   no: number; kind: 'change' | 'final'; cycle: number; ballot: ChangeBallot | FinalBallot; eligible: number; membersUntil: string; opensAt: string; closesAt: string; closedAt: string | null;
-  result: { questions: QuestionCount[]; ballots: number; invalid: number; change?: ChangeResult; final?: FinalResult } | null;
+  result: { questions: QuestionCount[]; ballots: number; invalid: number; issued?: number; change?: ChangeResult; final?: FinalResult } | null;
   cast: number | null; mayVote: boolean;
 }
 export interface Check { id: number; userId: number; dueAt: string; doneAt: string | null; replacedAt: string | null; verdict: 'ok' | 'problem' | null; note: string | null }
