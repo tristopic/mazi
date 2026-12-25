@@ -5,12 +5,14 @@
  */
 
 import { db } from '../db';
+import { refuseLiving } from './living-guard';
 import { debateArguments, debateThreads, debateVotes, users, type DebateArgument, type DebateThread, type InsertDebateArgument } from '../../shared/schema';
 import { eq, and, desc, isNull, sql, type AnyColumn } from 'drizzle-orm';
 
 export class DebateRepository {
 
 async createDebateArgument(insertArgument: InsertDebateArgument): Promise<DebateArgument> {
+  await refuseLiving(insertArgument.proposalId);
   const [argument] = await db
     .insert(debateArguments)
     .values(insertArgument)
@@ -63,6 +65,7 @@ async getProposalIdOf(kind: 'argument' | 'thread', id: number): Promise<number |
   }
 
   async createThread(values: { proposalId: number; authorId: number; content: string; parentId: number | null }): Promise<DebateThread> {
+    await refuseLiving(values.proposalId);
     const [thread] = await db.insert(debateThreads).values(values).returning();
     return thread;
   }

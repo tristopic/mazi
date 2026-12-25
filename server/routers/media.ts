@@ -32,7 +32,7 @@ import { getActivityFeed } from '../storage/activity-feed';
 import { decodeFeedCursor, type FeedKind, type FeedScope, type FeedStage } from '@shared/activity-feed';
 import { requireAuth } from '../auth';
 import { probeMedia, extractVideoThumbnail } from '../utils/media-probe';
-import { canViewProposal, requireProposalContentAccess, visibleCommunityIdSet } from '../utils/community-visibility';
+import { canViewProposal, isHiddenDraft, requireProposalContentAccess, visibleCommunityIdSet } from '../utils/community-visibility';
 import { generatePodcastScript, generateTeaserScript } from '../utils/media-scripts';
 import { logger } from '../utils/logger';
 import { notifyFileLost } from '../utils/notifications';
@@ -119,7 +119,7 @@ export function registerMediaRoutes(app: Express): void {
 
   // ── Script generation ────────────────────────────────────────────────
 
-  app.get('/api/proposals/:id/scripts/:kind', requireAuth, async (req: any, res) => {
+  app.get('/api/proposals/:id/scripts/:kind', requireAuth, requireProposalContentAccess(), async (req: any, res) => {
     try {
       const proposalId = parseInt(req.params.id, 10);
       const kind = req.params.kind;
@@ -185,7 +185,7 @@ export function registerMediaRoutes(app: Express): void {
         : null;
 
       const proposal = await proposalRepo.getProposal(proposalId);
-      if (!proposal) return res.status(404).json({ message: 'proposal not found' });
+      if (!proposal || isHiddenDraft(proposal, req.user)) return res.status(404).json({ message: 'proposal not found' });
 
       // Membership gate — any member of the proposal's community can submit.
       const userId: number = req.user.id;
@@ -251,7 +251,8 @@ export function registerMediaRoutes(app: Express): void {
         isFeatured: false,
       } as any);
 
-      try {
+      // A draft is its author's own business: nobody hears of it or its files.
+      if (proposal.status !== 'draft') try {
         const { notifyNewMedia } = await import('../utils/notifications');
         await notifyNewMedia(proposalId, proposal.communityId, kind, userId, proposal.question);
       } catch (notifyErr: any) {
@@ -304,7 +305,7 @@ export function registerMediaRoutes(app: Express): void {
   // from the title (the on-disk name is a content hash). Used primarily
   // for document attachments, but works for any kind.
 
-  app.get('/api/proposals/:id/media/:mid/download', async (req: any, res) => {
+  app.get('/api/proposals/:id/media/:mid/download', requireProposalContentAccess(), async (req: any, res) => {
     try {
       const proposalId = parseInt(req.params.id, 10);
       const row = await loadMediaOr404(req, res);

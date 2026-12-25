@@ -16,6 +16,7 @@
  */
 
 import { amendmentRepo, communityRepo, proposalRepo } from '../storage';
+import { refuseLiving } from '../storage/living-guard';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -278,6 +279,7 @@ export async function saveFinalText(
   proposalId: number,
   finalText: string,
 ): Promise<void> {
+  await refuseLiving(proposalId);
   // Update the proposal with the final synthesized text
   const proposal = await proposalRepo.updateProposal(proposalId, { finalText });
 

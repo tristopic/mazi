@@ -370,7 +370,7 @@ Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/a
 
 | Method | Path | Who may call |
 |---|---|---|
-| `POST` | `/api/proposals/:id/submit` | member |
+| `POST` | `/api/proposals/:id/submit` | member, consent given |
 | `POST` | `/api/proposals/:id/final-review/accept` | member |
 | `POST` | `/api/proposals/:id/final-review/refine` | member |
 | `GET` | `/api/proposals/:id/final-review` | anyone |
@@ -429,7 +429,7 @@ Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/a
 | `GET` | `/api/communities/:communityId/proposals` | anyone |
 | `POST` | `/api/communities/:communityId/proposals` | member, consent given |
 | `GET` | `/api/proposals/:id` | anyone |
-| `PATCH` | `/api/proposals/:id` | member |
+| `PATCH` | `/api/proposals/:id` | member, consent given |
 | `POST` | `/api/proposals/document-text` | member |
 | `POST` | `/api/proposals/statute-structure` | member |
 | `POST` | `/api/proposals/compile` | member |

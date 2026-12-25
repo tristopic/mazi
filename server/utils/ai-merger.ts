@@ -17,6 +17,7 @@
  */
 
 import { amendmentRepo, communityRepo, proposalRepo } from '../storage';
+import { refuseLiving } from '../storage/living-guard';
 import type { ProposalAmendment } from '../../shared/schema';
 import { DEFAULT_AMENDMENT_INCLUSION_THRESHOLD } from '../../shared/community-settings';
 import { TEXT_MAX_CHARS, proposalKindOf, type ProposalKind } from '../../shared/proposal-kinds';
@@ -555,6 +556,7 @@ export async function saveAiMergedFinalText(
   proposalId: number,
   options: AiMergeOptions = {},
 ): Promise<AiMergeResult> {
+  await refuseLiving(proposalId);
   const result = await aiMergeAmendments(proposalId, options);
   await proposalRepo.updateProposal(proposalId, { finalText: result.mergedSolution });
   return result;

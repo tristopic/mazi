@@ -325,13 +325,11 @@ export function registerAmendmentsRoutes(app: Express): void {
     }
   });
   // ─── Sortition Input: Get the sortition synthesis package ───────────────────
-  app.get("/api/proposals/:id/sortition-input", requireAuth, async (req: any, res) => {
+  app.get("/api/proposals/:id/sortition-input", requireAuth, requireProposalContentAccess(), async (req: any, res) => {
     try {
       const proposalId = parseInt(req.params.id);
       const proposal = await proposalRepo.getProposal(proposalId);
       if (!proposal) return res.status(404).json({ message: "Proposal not found" });
-      // Check if user is part of the sortition body for this proposal
-      // (simplified check — in production, verify sortition membership)
       const input = await buildSortitionInput(proposalId, proposal.communityId);
       res.json(input);
     } catch (error) {

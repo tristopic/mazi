@@ -15,7 +15,9 @@ import { z } from 'zod';
 import { communityRepo, deliberationRepo, proposalRepo } from '../storage';
 import { requireAuth, requireConsent } from '../auth';
 import { STEP, ballotSizes, composeText, decodeBallot, diffWords, normalizeCode, reasonWords } from '@shared/living';
-import { requireProposalContentAccess } from '../utils/community-visibility';
+import { hasVisible, visibleText } from '@shared/visible-text';
+import { isHiddenDraft, requireProposalContentAccess } from '../utils/community-visibility';
+import { MAX_ID, parseId } from '../utils/parse-id';
 import { reportRouteError } from '../utils/route-error';
 import { errorText } from '../utils/db-errors';
 import { VotingClosedError } from '../voting/vote-chain';
@@ -24,29 +26,33 @@ import { Refused, acts, livingNow, settled, visit } from '../living';
 import type { Session } from '../living/session';
 import * as read from '../living/read';
 
-const id = z.number().int().positive().max(2_147_483_647);
-const words = (max: number) => z.string().trim().min(1).max(max);
-const longText = z.string().max(20_000);
+const id = z.number().int().positive().max(MAX_ID);
+/** Text as members see it: the characters nobody can see are taken out first. */
+const atMost = (max: number) => z.string().transform((v) => visibleText(v).trim()).pipe(z.string().max(max));
+const words = (max: number) => atMost(max).refine(hasVisible);
+// Empty means «take the paragraph out»; one that only looks empty does not.
+const longText = z.string().refine((v) => /^[ \t\r\n]*$/.test(v) || hasVisible(v)).transform(visibleText).pipe(z.string().max(20_000));
+const rev = z.number().int().positive().max(MAX_ID);
 const place = { itemId: id.nullish(), blockId: id.nullish() };
 
 const body = {
   improvement: z.object({
-    blockId: id, text: longText, baseRev: z.number().int().positive(), title: z.string().trim().max(160).nullish(), body: words(4000), path: z.enum(['fast', 'vote']),
+    blockId: id, text: longText, baseRev: rev, title: atMost(160).nullish(), body: words(4000), path: z.enum(['fast', 'vote']),
     variantOf: id.nullish(), needs: z.array(id).max(5).optional(), solves: z.array(z.object({ objectionId: id, issueNo: z.number().int().min(0).max(20) })).max(10).optional(),
   }),
-  edit: z.object({ text: longText.optional(), baseRev: z.number().int().positive().optional(), body: words(4000).optional(), title: z.string().trim().max(160).nullish() }),
-  objection: z.object({ targetId: id.nullish(), blockId: id.nullish(), title: words(160), body: z.string().trim().max(4000).default(''), issues: z.array(words(500)).min(1).max(10) }),
-  question: z.object({ targetId: id.nullish(), blockId: id.nullish(), body: words(2000), quote: z.string().trim().max(1000).nullish() }),
+  edit: z.object({ text: longText.optional(), baseRev: rev.optional(), body: words(4000).optional(), title: atMost(160).nullish() }),
+  objection: z.object({ targetId: id.nullish(), blockId: id.nullish(), title: words(160), body: atMost(4000).default(''), issues: z.array(words(500)).min(1).max(10) }),
+  question: z.object({ targetId: id.nullish(), blockId: id.nullish(), body: words(2000), quote: atMost(1000).nullish() }),
   comment: z.object({ ...place, parentId: id.nullish(), body: words(4000), answer: z.boolean().optional() }),
   argument: z.object({ side: z.enum(['pro', 'con']), body: words(1000) }),
-  source: z.object({ ...place, title: words(200), url: z.string().trim().max(1000).regex(/^https?:\/\//i).nullish().or(z.literal('')), note: z.string().trim().max(2000).nullish() }),
-  opinion: z.object({ stance: z.enum(['pos', 'neu', 'neg']), reason: z.string().trim().max(500).default('') }),
+  source: z.object({ ...place, title: words(200), url: z.string().trim().max(1000).regex(/^https?:\/\//i).nullish().or(z.literal('')), note: atMost(2000).nullish() }),
+  opinion: z.object({ stance: z.enum(['pos', 'neu', 'neg']), reason: atMost(500).default('') }),
   mark: z.object({ kind: z.enum(['metoo', 'useful', 'follow', 'save']), target: z.enum(['item', 'comment', 'argument']), targetId: id, on: z.boolean() }),
   on: z.object({ on: z.boolean() }),
   reason: z.object({ reason: words(2000) }),
   conflict: z.object({ a: z.string().max(40), b: z.string().max(40), reason: words(2000) }),
-  flag: z.object({ confirm: z.boolean(), answer: z.string().trim().max(2000).default('') }),
-  verdict: z.object({ verdict: z.enum(['ok', 'problem']), note: z.string().trim().max(2000).default('') }),
+  flag: z.object({ confirm: z.boolean(), answer: atMost(2000).default('') }),
+  verdict: z.object({ verdict: z.enum(['ok', 'problem']), note: atMost(2000).default('') }),
   ballot: z.object({ token: z.string().max(200), preparedMsg: z.string().max(1000), signature: z.string().max(2000), choice: z.string().max(20_000).regex(/^[a-z0-9_]+$/) }),
 };
 
@@ -62,9 +68,8 @@ const OTHER_TRACKS_ONLY = new Set([
   'arguments', 'debate', 'final-review', 'finalize', 'transition', 'revalidate', 'options',
 ]);
 
-const MAX_ID = 2_147_483_647;
 /** An optional number from the query string; anything else counts as absent. */
-const number = (value: unknown) => { const n = Number(value); return Number.isInteger(n) && n > 0 && n <= MAX_ID ? n : undefined; };
+const number = parseId;
 /** A number from the path; one that cannot exist is answered like one that does not. */
 const param = (req: any, name: string): number => {
   const n = number(req.params[name]);
@@ -73,10 +78,28 @@ const param = (req: any, name: string): number => {
 };
 
 export function registerDeliberationRoutes(app: Express): void {
+  // Before every route of a proposal: its id is read in one way only, and
+  // somebody else's draft is answered like a proposal that does not exist.
+  app.use('/api/proposals/:id', async (req: any, res, next) => {
+    // Not an id but a tool of the form: /compile, /document-text.
+    if (/^[a-z]/i.test(req.params.id)) return next();
+    try {
+      const proposalId = parseId(req.params.id);
+      if (!proposalId) return res.status(400).json({ message: 'invalid proposal id' });
+      const proposal = await proposalRepo.getVisibilityScope(proposalId);
+      // In demo mode a visitor becomes the demo user further on, in requireAuth.
+      const demo = process.env.DEMO_MODE === 'true' && !req.user;
+      if (!proposal || (!demo && isHiddenDraft(proposal, req.user))) return res.status(404).json({ message: 'Proposal not found' });
+      next();
+    } catch (error) { next(error); }
+  });
+
   // The other tracks' ways of changing or voting on a proposal must not
   // reach a living text: they would go round its rules and its lock.
   app.use('/api/proposals/:id/:act', async (req: any, res, next) => {
-    if (!OTHER_TRACKS_ONLY.has(req.params.act) || (req.method === 'GET' && req.params.act !== 'blind-key')) return next();
+    // Addresses match whatever the case of their letters, so this must too.
+    const what = req.params.act.toLowerCase();
+    if (!OTHER_TRACKS_ONLY.has(what) || (req.method === 'GET' && what !== 'blind-key')) return next();
     try {
       const proposalId = number(req.params.id);
       if (!proposalId || !(await deliberationRepo.get(proposalId))) return next();
@@ -102,14 +125,14 @@ export function registerDeliberationRoutes(app: Express): void {
     if (!d) throw new Refused('notFound');
     // A draft is its author's alone, and says so by not being there.
     if (d.step < STEP.OPEN) {
-      const proposal = await proposalRepo.getProposal(d.proposalId);
-      if (!req.user || (proposal?.authorId !== req.user.id && !req.user.isAdmin)) throw new Refused('notFound');
+      const proposal = await proposalRepo.getVisibilityScope(d.proposalId);
+      if (!proposal || isHiddenDraft(proposal, req.user)) throw new Refused('notFound');
     }
     return d;
   };
   const isMember = (communityId: number, userId?: number) => (userId ? communityRepo.isCommunityMember(communityId, userId) : Promise.resolve(false));
 
-  const readable = requireProposalContentAccess();
+  const readable = requireProposalContentAccess('id', (req, res) => refuse(req, res, 'notFound'));
 
   /** An act of the signed-in member. */
   const act = <T>(schema: z.ZodType<T, z.ZodTypeDef, unknown> | null, run: (s: Session, actor: acts.Actor, input: T, req: any) => Promise<unknown>) =>
@@ -149,7 +172,7 @@ export function registerDeliberationRoutes(app: Express): void {
   }));
   // The text of a version as members can copy it, and what changed since another.
   app.get('/api/deliberations/:id/text/:version', readable, answer(async (req) => {
-    const parse = (v: string) => { const m = /^(\d+)\.(\d+)$/.exec(v); if (!m) throw new Refused('badVersion'); return [Number(m[1]), Number(m[2])] as const; };
+    const parse = (v: string) => { const m = /^(\d+)\.(\d+)$/.exec(v); if (!m || Number(m[1]) > MAX_ID || Number(m[2]) > MAX_ID) throw new Refused('badVersion'); return [Number(m[1]), Number(m[2])] as const; };
     const { proposalId } = await load(req);
     const at = await deliberationRepo.textAt(proposalId, ...parse(req.params.version));
     if (at.length === 0) throw new Refused('badVersion');
