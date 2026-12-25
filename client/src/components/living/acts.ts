@@ -37,12 +37,13 @@ export function useActs() {
 
   return {
     act, may, reason, composeFrom,
-    support: (item: Item) => { if (may(l.supports.has(item.id) ? 'unsupport' : 'support', item)) act.mutate({ path: `/items/${item.id}/support`, body: { on: !l.supports.has(item.id) } }); },
+    // With the version that was on the screen: a support is for those words and no others.
+    support: (item: Item) => { if (may(l.supports.has(item.id) ? 'unsupport' : 'support', item)) act.mutate({ path: `/items/${item.id}/support`, body: { on: !l.supports.has(item.id), rev: item.rev } }); },
     withdraw: (item: Item) => { if (may('withdraw', item) && window.confirm(t('living.confirm.withdraw', { code: item.code }))) act.mutate({ path: `/items/${item.id}/withdraw`, done: t('living.done.withdrawn') }); },
     adopt: (item: Item) => { if (may('adopt', item)) act.mutate({ path: `/items/${item.id}/adopt`, done: t('living.done.adopted', { code: item.code }) }); },
     confirm: (item: Item) => act.mutate({ path: `/items/${item.id}/confirm`, done: t('living.done.confirmed') }),
     solved: (item: Item) => { if (may('solve', item)) act.mutate({ path: `/items/${item.id}/solved`, done: t('living.done.solved') }); },
-    opinion: (item: Item, stance: Stance, reasonText = '') => { if (may('opinion', item)) act.mutate({ path: `/items/${item.id}/opinion`, body: { stance, reason: reasonText } }); },
+    opinion: (item: Item, stance: Stance, reasonText = '', sent?: () => void) => { if (may('opinion', item)) act.mutateAsync({ path: `/items/${item.id}/opinion`, body: { stance, reason: reasonText } }).then(() => sent?.(), () => { /* said by useAct */ }); },
     mark: (kind: MarkKind, target: 'item' | 'comment' | 'argument', targetId: number, item?: Item | null) => {
       if (kind === 'metoo' ? !may('metoo', item) : !may('comment')) return;
       act.mutate({ path: '/marks', body: { kind, target, targetId, on: !l.marked(kind, target, targetId) } });

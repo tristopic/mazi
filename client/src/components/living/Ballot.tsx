@@ -4,7 +4,7 @@
  * device gets a blind signature as the member and casts the vote without a
  * name, a little later (client/src/lib/anonymous-vote.ts).
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, CircleCheck, Hourglass, ListOrdered, Package, Send, Users, Vote, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
@@ -15,7 +15,8 @@ import { Column } from '@/components/agora/deliberation';
 import { EmptyState, Notice } from '@/components/agora/primitives';
 import { CURRENT, ballotSizes, buildChangeBallot, encodeBallot, type Answer, type ChangeBallot, type FinalBallot, type FinalOption } from '@shared/living';
 import { castPendingBallot, changeBallot, getPendingBallot, getReceipt, getUnsentBallot, requestAnonymousBallot, verifyReceipt, waitLeft } from '@/lib/anonymous-vote';
-import { useItemDetail, type Election, type Item, type Living } from './api';
+import { useItemDetail, useVersionText, type Election, type Item, type Living } from './api';
+import { dropAnswers, keepAnswers, readAnswers } from './kept';
 import { useActs } from './acts';
 import { Diff, LinkButton, titleOf, useL, useTick, useWords } from './parts';
 
@@ -89,7 +90,11 @@ function BallotForm({ election, className }: { election: Election | null; classN
   const questions = ballot.questions as AnyQuestion[];
   const final = election?.kind === 'final';
   const sizes = ballotSizes(questions as { options: string[] }[]);
-  const [answers, setAnswers] = useState<Answer[]>([]);
+  // Reading more about an option closes this panel: the answers wait on the device until they are sent (kept.ts).
+  const no = election?.no ?? 0;
+  const [given, setGiven] = useState(() => ({ no, answers: election ? readAnswers(l.id, no, sizes) : [] }));
+  if (given.no !== no) setGiven({ no, answers: election ? readAnswers(l.id, no, sizes) : [] });
+  const answers = given.answers;
   const [at, setAt] = useState(0);
   const [editing, setEditing] = useState(false);
   // The ballot is kept on this device, outside React: say when it has changed.
@@ -103,25 +108,34 @@ function BallotForm({ election, className }: { election: Election | null; classN
     const i = questions.findIndex((x) => x.kind === 'section' && x.paragraph === code);
     if (i >= 0) setAt(i);
   }, [v.section, l.blockById, questions]);
+  // The next question starts at its own beginning, not where the last one was left.
+  const head = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  useEffect(() => { if (moved.current && (head.current?.getBoundingClientRect().top ?? 200) < 120) head.current!.scrollIntoView({ block: 'start' }); moved.current = false; }, [at]);
   const go = (i: number) => {
+    moved.current = true;
     setAt(i);
     const next = questions[i];
     if (next?.kind === 'section') { const b = l.sections.find((x) => x.code === next.paragraph); if (b) { v.chooseSection(b.id, { scroll: true }); v.setColumn('details'); } }
   };
-  const set = (i: number, a: Answer | undefined) => setAnswers((all) => { const next = questions.map((_, n) => all[n]); next[i] = a as Answer; return next; });
+  const set = (i: number, a: Answer | undefined) => {
+    const next = questions.map((_, n) => (n === i ? a as Answer : answers[n]));
+    setGiven({ no, answers: next });
+    if (election) keepAnswers(l.id, no, election.closesAt, next);
+  };
   const answered = questions.filter((_, i) => answers[i] !== undefined).length;
 
   return (
-    <Column label={w('vote').word} className={cn('p-4', className)} data-testid="living-ballot">
+    <Column label={w('vote').word} className={cn('p-4', className)} data-testid="living-ballot" tabIndex={-1} data-keyboard="details">
       <div className="flex items-center gap-1.5">
         <Vote className="size-4 text-ag-kind-improvement-foreground" aria-hidden />
         <span className="ag-label-meta text-ink-soft">{t(open ? 'living.ballot.open' : election ? 'living.ballot.locked' : 'living.ballot.trial')}</span>
         <Button size="sm" variant="ghost" className="ml-auto" onClick={() => v.openFocus(null)}><X aria-hidden />{t('common.close')}</Button>
       </div>
       {questions.length === 0 ? <EmptyState className="mt-3">{t('living.ballot.none')}</EmptyState>
-        : open && voted && !editing ? <Cast election={election!.no} onChange={() => { setAnswers([]); setAt(0); setEditing(true); }} /> : (
+        : open && voted && !editing ? <Cast election={election!.no} onChange={() => { setAt(0); setEditing(true); }} /> : (
           <div className="mt-2 space-y-3">
-            <h2 className="ag-title-section text-ink">{q!.kind === 'section' ? t('living.ballot.q.section', { code: q!.paragraph }) : q!.kind === 'package' ? t('living.ballot.q.package') : q!.kind === 'text' ? t('living.ballot.q.text') : q!.kind === 'followup' ? t('living.ballot.q.followup') : t('living.ballot.q.conflict', { a: `§${q!.a}`, b: `§${q!.b}` })}</h2>
+            <h2 ref={head} className="scroll-mt-28 ag-title-section text-ink">{q!.kind === 'section' ? t('living.ballot.q.section', { code: q!.paragraph }) : q!.kind === 'package' ? t('living.ballot.q.package') : q!.kind === 'text' ? t('living.ballot.q.text') : q!.kind === 'followup' ? t('living.ballot.q.followup') : t('living.ballot.q.conflict', { a: `§${q!.a}`, b: `§${q!.b}` })}</h2>
             <p className="ag-label-meta text-ink-soft">
               {open ? t('living.ballot.until', { date: dateTime(election!.closesAt) }) : election ? t('living.ballot.opens', { date: dateTime(election.opensAt) }) : t('living.ballot.trialNote', { version: l.versionText })}
             </p>
@@ -135,7 +149,7 @@ function BallotForm({ election, className }: { election: Election | null; classN
               </div>
             )}
             {open ? (election!.mayVote
-              ? <Submit election={election!.no} closesAt={election!.closesAt} ready={answers.some((a) => a !== undefined)} left={questions.length - answered} choice={() => encodeBallot(election!.no, sizes, questions.map((_, i) => answers[i] ?? null))} onSent={() => { setEditing(false); setSent((n) => n + 1); }} />
+              ? <Submit election={election!.no} closesAt={election!.closesAt} ready={answers.some((a) => a !== undefined)} left={questions.length - answered} choice={() => encodeBallot(election!.no, sizes, questions.map((_, i) => answers[i] ?? null))} onSent={() => { dropAnswers(l.id, no); setGiven({ no, answers: [] }); setEditing(false); setSent((n) => n + 1); }} />
               : <Notice tone="lock">{t(l.me === null ? 'living.signIn' : l.viewer.member ? 'living.ballot.joinedLate' : 'living.ballot.members')}</Notice>)
               : <Notice tone="info">{t(election ? 'living.ballot.notYet' : 'living.ballot.trialOnly')}</Notice>}
             {!final && 'leftOut' in ballot && <LeftOut q={q!} ballot={ballot} />}
@@ -181,6 +195,8 @@ function Question({ q, ballot, answer, onAnswer, seed }: { q: AnyQuestion; ballo
     return (
       <div className="space-y-2">
         <p className="ag-reading-notice text-ink">{q.kind === 'package' ? t('living.ballot.pkg.help', { codes: q.pkg.split('+').join(' + ') }) : t(q.kind === 'followup' ? 'living.ballot.followup.help' : 'living.ballot.conflict.help')}</p>
+        {q.kind === 'conflict' && <ConflictSides a={q.a} b={q.b} />}
+        {q.kind === 'package' && 'packages' in ballot && ballot.packages[q.pkg] && <PackageParts parts={ballot.packages[q.pkg]} />}
         <div role="radiogroup" className="space-y-1.5">
           {q.options.map((_, i) => (
             <button key={i} type="button" role="radio" aria-checked={chosen === i} onClick={() => onAnswer(q.options.map((_x, k) => (k === i ? 1 : 0)))}
@@ -225,6 +241,46 @@ function Question({ q, ballot, answer, onAnswer, seed }: { q: AnyQuestion; ballo
         {answer === null ? t('living.ballot.order.none') : ranked.length ? t('living.ballot.order', { list: ranked.map((x, i) => `${i + 1}. ${x.o === CURRENT ? w('current').word : q.kind === 'text' ? t(`living.text.${x.o}`) : x.o}`).join(', ') }) : t('living.ballot.order.empty')}</p>
       <Abstain on={answer === null} onChange={(on) => onAnswer(on ? null : undefined)} />
     </div>
+  );
+}
+
+/** The two sections as they read now with what the vote changed, why they do not fit, and what the drawn members said. */
+function ConflictSides({ a, b }: { a: string; b: string }) {
+  const { l, v } = useL();
+  const { t } = useWords();
+  const round = l.versions.filter((x) => x.cycle === l.cycle);
+  const name = (x?: { major: number; minor: number }) => (x ? `${x.major}.${x.minor}` : undefined);
+  const before = [...round].reverse().find((x) => x.kind === 'fast' || x.kind === 'published');
+  const { data } = useVersionText(l.id, name(round.find((x) => x.kind === 'ballot')) ?? null, name(before));
+  const flag = l.conflicts?.find((f) => f.status === 'confirmed' && [f.blockA, f.blockB].includes(a) && [f.blockA, f.blockB].includes(b));
+  return (
+    <div className="space-y-2" data-testid="living-conflict">
+      {[a, b].map((code) => {
+        const block = l.sections.find((x) => x.code === code);
+        const now = data?.blocks.find((x) => x.code === code);
+        return block && (
+          <div key={code} className="space-y-1 rounded-sm border border-line bg-sunken p-2.5">
+            <p className="flex flex-wrap items-center gap-2 ag-label-meta text-ink-soft"><span className="ag-number-code text-ink">§{code}</span>{t(now?.diff ? 'living.ballot.conflict.changed' : 'living.ballot.conflict.same')}
+              <LinkButton className="ml-auto" onClick={() => { v.setReading('now'); v.chooseSection(block.id, { column: 'text', scroll: true }); }}>{t('living.ballot.conflict.read')}</LinkButton></p>
+            <p className="whitespace-pre-wrap ag-reading-help text-ink">{now?.diff ? <Diff parts={now.diff} /> : block.text}</p>
+          </div>
+        );
+      })}
+      {flag && <Notice tone="info" title={t('living.ballot.conflict.reason', { who: l.nameOf(flag.authorId) })}>{flag.reason}{flag.answer && <span className="mt-1 block">{t('living.ballot.conflict.answer')} {flag.answer}</span>}</Notice>}
+    </div>
+  );
+}
+
+/** What a package changes, section by section. */
+function PackageParts({ parts }: { parts: Record<string, string> }) {
+  const { l } = useL();
+  return (
+    <ul className="space-y-2" data-testid="living-package">
+      {Object.entries(parts).map(([p, code]) => {
+        const it = l.itemByCode.get(code); const b = l.sections.find((x) => x.code === p);
+        return it && b ? <li key={p} className="space-y-1 rounded-sm border border-line bg-sunken p-2.5"><p className="flex flex-wrap items-center gap-2"><span className="ag-number-code text-ink">§{p}</span><span className="ag-number-code text-ag-kind-improvement-foreground">{code}</span><span className="ag-title-card text-ink">{titleOf(it)}</span></p><OptionText item={it} from={b.text} /></li> : null;
+      })}
+    </ul>
   );
 }
 

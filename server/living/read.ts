@@ -81,6 +81,9 @@ async function makeShared(d: Deliberation, now: Date) {
   ]);
   const last = elections[elections.length - 1];
   const review = last?.closedAt ? await deliberationRepo.checksAndFlags(d.proposalId, last.no) : null;
+  // The final ballot asks about paragraphs that do not fit: who votes needs the reason too, and it was given after the vote before.
+  const asked = last?.kind === 'final' ? elections.find((e) => e.kind === 'change' && e.cycle === last.cycle) : undefined;
+  const conflicts = asked ? (await deliberationRepo.checksAndFlags(d.proposalId, asked.no)).flags.filter((f) => f.kind === 'conflict' && f.status === 'confirmed') : [];
   const { proposalId, communityId, step, cycle, rules, testPace, openedAt, tidyAt, quietAt, freezeAt, lockAt, lockedAt, stepDueAt, versionMajor, versionMinor, outcome, closedAt } = d;
   const page = {
     proposalId, communityId, step, cycle, rules, testPace, openedAt, tidyAt, quietAt, freezeAt, lockAt, lockedAt, stepDueAt, outcome, closedAt,
@@ -92,7 +95,8 @@ async function makeShared(d: Deliberation, now: Date) {
       checks: review.checks.map(({ id, userId, dueAt, doneAt, replacedAt, verdict, note }) => ({ id, userId, dueAt, doneAt, replacedAt, verdict, note })),
       flags: review.flags,
     },
-    people: await peopleOf([...items.flatMap((i) => [i.authorId, i.ownerId]), ...(review?.checks.map((c) => c.userId) ?? []), ...(review?.flags.map((f) => f.authorId) ?? [])]),
+    conflicts,
+    people: await peopleOf([...items.flatMap((i) => [i.authorId, i.ownerId]), ...(review?.checks.map((c) => c.userId) ?? []), ...(review?.flags.map((f) => f.authorId) ?? []), ...conflicts.map((f) => f.authorId)]),
   };
   return { page, json: JSON.stringify(page), elections };
 }

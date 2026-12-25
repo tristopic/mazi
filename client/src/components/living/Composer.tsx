@@ -4,9 +4,10 @@
  * next to what it is about. What is written is kept as a draft on this
  * device until it is sent or thrown away.
  */
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Bell, History, Send, X } from 'lucide-react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Bell, CloudOff, History, Send, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -62,11 +63,17 @@ export function Composer({ className }: { className?: string }) {
   const { l, v } = useL();
   const { t, w, num } = useWords();
   const act = useAct(l.id);
-  const d = v.draft!;
+  const { toast } = useToast();
+  // Each letter is drawn here and nowhere else; `v.write` keeps it on the device a moment later.
+  const [d, setD] = useState<Draft>(v.draft!);
   const item = d.itemId ? l.itemById.get(d.itemId) : undefined;
   const block = d.blockId ? l.blockById.get(d.blockId) : undefined;
   const frame = d.intent === 'edit' && item ? { ...FRAME.edit, kind: item.type as AgoraKind } : FRAME[d.intent];
-  const set = (change: Partial<Draft>) => v.setDraft({ ...d, ...change });
+  const { write } = v;
+  const latest = useRef(d);
+  const set = useCallback((change: Partial<Draft>) => { latest.current = { ...latest.current, ...change }; setD(latest.current); write(latest.current); }, [write]);
+  // Two taps in a row arrive before the button has had time to turn off.
+  const sending = useRef(false);
   const [tried, setTried] = useState(false);
   const first = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   const uid = useId();
@@ -74,17 +81,29 @@ export function Composer({ className }: { className?: string }) {
   const wording = !!d.base && (['improve', 'vary', 'adapt'].includes(d.intent) || (d.intent === 'edit' && item?.type === 'improvement'));
   const stale = wording && block && d.base!.rev < block.rev;
 
-  useEffect(() => { first.current?.focus({ preventScroll: true }); }, []);
+  const box = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    first.current?.focus({ preventScroll: true });
+    // Opened from the foot of a long page, it appears at its head: go there.
+    const r = box.current?.getBoundingClientRect();
+    if (r && (r.bottom < 120 || r.top > window.innerHeight - 200)) box.current!.scrollIntoView({ block: 'start' });
+  }, []);
 
   const send = () => {
+    if (sending.current) return;
     if (gap) { setTried(true); return; }
+    sending.current = true;
     // Not a callback of mutate(): that is dropped when the writer has already moved on.
-    act.mutateAsync(request(d, item)).then((made) => {
-      if (!v.sent(d) || !['improve', 'vary', 'object', 'ask'].includes(d.intent) || !made?.id) return;
+    act.mutateAsync({ ...request(d, item), ...(d.intent === 'conflict' || d.intent === 'dispute' ? { done: t('living.done.flagged') } : {}) }).then((made) => {
+      const still = v.sent(d);
+      // A flag lives in the panel of the check, where it will be answered.
+      if (still && (d.intent === 'conflict' || d.intent === 'dispute')) { v.openFocus('review'); return; }
+      if (item && typeof made?.supportCount === 'number' && made.supportCount < item.supportCount) toast({ title: t('living.done.askedAgain') });
+      if (!still || !['improve', 'vary', 'object', 'ask'].includes(d.intent) || !made?.id) return;
       if (d.blockId) v.setTrail([{ kind: 'item', id: made.id }]);
       v.setZone(d.intent === 'ask' ? 'talk' : 'proposal');
       if (window.innerWidth >= 1280 || d.intent === 'ask' || d.intent === 'object') v.setColumn('details');
-    }, () => { /* said by useAct; the draft stays */ });
+    }, () => { sending.current = false; /* said by useAct; the draft stays */ });
   };
   const label = (text: ReactNode, forId: string, hint?: ReactNode) => (
     <label htmlFor={`${uid}-${forId}`} className="block space-y-0.5">
@@ -161,10 +180,11 @@ export function Composer({ className }: { className?: string }) {
   const about = d.parentId ? t('living.write.about.reply') : item ? `${w(item.type).word} ${item.code}: ${titleOf(item, 60)}` : block ? `§${block.code}` : t('living.whole');
   return (
     <form
+      ref={box}
       onSubmit={(e) => { e.preventDefault(); send(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); v.closeDraft(); } if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }}
       aria-label={w(frame.term).word} data-testid="living-composer" data-intent={d.intent}
-      className={cn('overflow-hidden rounded-sm border border-t-[3px] bg-surface', frame.zone === 'proposal' ? 'border-ag-zone-proposal-border border-t-ag-vote-solid' : 'border-ag-zone-talk-border border-t-ag-zone-talk-foreground', className)}
+      className={cn('scroll-mt-28 overflow-hidden rounded-sm border border-t-[3px] bg-surface', frame.zone === 'proposal' ? 'border-ag-zone-proposal-border border-t-ag-vote-solid' : 'border-ag-zone-talk-border border-t-ag-zone-talk-foreground', className)}
     >
       <div className={cn('flex items-center gap-2 py-1.5 pl-3 pr-1.5', frame.zone === 'proposal' ? 'bg-ag-zone-proposal-background' : 'bg-ag-zone-talk-background')}>
         <span className={cn('ag-label-caption', frame.zone === 'proposal' ? 'text-ag-zone-proposal-foreground' : 'text-ag-zone-talk-foreground')}>{w(frame.zone === 'proposal' ? 'zoneProposal' : 'zoneTalk').word}</span>
@@ -176,6 +196,8 @@ export function Composer({ className }: { className?: string }) {
         {stale && <Stale d={d} set={set} current={block!} />}
         {fields}
         <p className="flex items-start gap-1.5 ag-reading-help text-ink-soft"><Bell className="mt-0.5 size-3.5 shrink-0" aria-hidden />{t(frame.zone === 'proposal' ? 'living.write.public' : 'living.write.publicTalk')}</p>
+        {(d.intent === 'edit' || d.intent === 'adapt') && item?.type === 'improvement' && item.supportCount > 0 && <Notice tone="pending">{t(item.supportCount === 1 ? 'living.write.supportsOne' : 'living.write.supports', { n: item.supportCount })}</Notice>}
+        {act.isPaused && <p role="status" className="flex items-start gap-1.5 ag-reading-notice text-warn"><CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden />{t('living.offline.waits')}</p>}
         {tried && gap && <p role="alert" className="ag-reading-notice text-kata">{t(gap)}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" disabled={act.isPending} data-testid="living-send"><Send aria-hidden />{t(act.isPending ? 'living.write.sending' : d.intent === 'edit' || d.intent === 'adapt' ? 'living.write.save' : 'living.write.publish')}</Button>
@@ -202,6 +224,12 @@ function Stale({ d, set, current }: { d: Draft; set: (c: Partial<Draft>) => void
   );
 }
 
+/** The other improvements as a list to choose from; a long text has thousands, so it is not drawn at every letter. */
+const Others = memo(function Others({ items, chosen }: { items: Item[]; chosen: number[] }) {
+  const { l } = useL();
+  return <>{items.filter((o) => !chosen.includes(o.id)).map((o) => <option key={o.id} value={o.id}>{o.code} · §{l.blockById.get(o.blockId!)?.code} · {titleOf(o, 50)}</option>)}</>;
+});
+
 function Wording({ d, set, item, first, uid, label, title, body }: {
   d: Draft; set: (c: Partial<Draft>) => void; item?: Item; first: React.Ref<HTMLTextAreaElement>; uid: string;
   label: (text: ReactNode, forId: string, hint?: ReactNode) => ReactNode; title: (text: string, hint: string | undefined, max: number) => ReactNode; body: (text: string, hint?: string) => ReactNode;
@@ -212,8 +240,8 @@ function Wording({ d, set, item, first, uid, label, title, body }: {
   const [advanced, setAdvanced] = useState(d.needs.length > 0 || d.solves.length > 0);
   const { limits, windowDays, packageSections } = l.rules;
   // Issues this wording could solve: of objections on this section that still stand.
-  const issues = l.itemsOf(d.blockId).filter((i) => i.type === 'objection' && (i.state === 'oOpen' || i.state === 'oPart'));
-  const others = l.items.filter((i) => i.type === 'improvement' && i.blockId !== d.blockId && ['collect', 'tovote', 'onballot', '3d', 'queued'].includes(i.state));
+  const issues = useMemo(() => l.itemsOf(d.blockId).filter((i) => i.type === 'objection' && (i.state === 'oOpen' || i.state === 'oPart')), [l, d.blockId]);
+  const others = useMemo(() => l.items.filter((i) => i.type === 'improvement' && i.blockId !== d.blockId && ['collect', 'tovote', 'onballot', '3d', 'queued'].includes(i.state)), [l, d.blockId]);
   const fast = l.phase === 'open' && d.needs.length === 0;
   const path = fast ? d.path : 'vote';
   const solves = (o: number, n: number) => d.solves.some((s) => s.objectionId === o && s.issueNo === n);
@@ -272,7 +300,7 @@ function Wording({ d, set, item, first, uid, label, title, body }: {
                 {label(t('living.write.needs'), 'needs', t('living.write.needs.hint', { n: packageSections }))}
                 <select id={`${uid}-needs`} value="" onChange={(e) => { const n = Number(e.target.value); if (n) set({ needs: [...new Set([...d.needs, n])] }); }} disabled={d.needs.length + 1 >= packageSections} className="h-[38px] w-full rounded-sm border border-line-strong bg-surface px-2 ag-reading-notice text-ink disabled:opacity-60">
                   <option value="">{t('living.write.choose')}</option>
-                  {others.filter((o) => !d.needs.includes(o.id)).map((o) => <option key={o.id} value={o.id}>{o.code} · §{l.blockById.get(o.blockId!)?.code} · {titleOf(o, 50)}</option>)}
+                  {advanced && <Others items={others} chosen={d.needs} />}
                 </select>
                 <span className="flex flex-wrap gap-1.5">
                   {d.needs.map((n) => <Button key={n} type="button" size="sm" variant="outline" onClick={() => set({ needs: d.needs.filter((x) => x !== n) })}>{l.itemById.get(n)?.code}<X aria-hidden /><span className="sr-only">{t('living.write.unlink')}</span></Button>)}

@@ -79,6 +79,10 @@ What members write is stored without the characters nobody can see (`shared/visi
 
 Every write also raises `deliberations.stamp`. The part of the page that is the same for everyone is made once for each stamp, and a browser that already has it is told so (304) without the text being sent again.
 
+A support is sent with the version of the improvement that was on the screen, so nobody supports words they have not read.
+
+What a member is writing stays on their own device until it is sent, under their own number. So do the answers they have put on a ballot, and these are removed when the ballot is sent or the election ends (`client/src/components/living/kept.ts`). None of it goes to the server.
+
 `testPace` makes a day last one minute, to walk through the whole course. Only an administrator of the platform can start one.
 
 ## Trying it under load

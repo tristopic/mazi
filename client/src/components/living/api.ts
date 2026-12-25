@@ -5,7 +5,7 @@
  * asked for again while the page is open; the details of one contribution, a
  * conversation or the history are fetched when they are opened.
  */
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
@@ -41,10 +41,12 @@ export type MarkKind = 'metoo' | 'useful' | 'follow' | 'save';
 export interface Overview {
   proposalId: number; communityId: number; step: number; cycle: number; rules: LivingRules; testPace: boolean;
   openedAt: string | null; tidyAt: string | null; quietAt: string | null; freezeAt: string | null; lockAt: string | null; lockedAt: string | null; stepDueAt: string | null;
-  outcome: 'new' | 'fast' | 'none' | 'reject' | 'withdrawn' | null; closedAt: string | null; now: string; phase: Phase; version: { major: number; minor: number };
+  outcome: 'new' | 'fast' | 'none' | 'reject' | 'withdrawn' | null; closedAt: string | null; phase: Phase; version: { major: number; minor: number };
   blocks: Block[]; items: Item[]; talkCounts: Record<number, number>;
   versions: { major: number; minor: number; cycle: number; kind: 'published' | 'fast' | 'ballot' | 'conflict' | 'final'; itemId: number | null; textHash: string; createdAt: string }[];
   elections: Election[]; review: { checks: Check[]; flags: Flag[] } | null;
+  /** The confirmed inconsistencies the running final ballot asks about, from a server that sends them. */
+  conflicts?: Flag[];
   viewer: {
     id: number | null; member: boolean; supports: { itemId: number; rev: number }[]; marks: { kind: MarkKind; target: 'item' | 'comment' | 'argument'; targetId: number }[];
     opinions: { itemId: number; stance: Stance }[]; checks: { electionNo: number; doneAt: string | null; replacedAt: string | null; dueAt: string }[];
@@ -56,7 +58,7 @@ export interface LivingEvent { id: number; type: string; actorId: number | null;
 export interface Source { id: number; code: string; blockId: number | null; itemId: number | null; title: string; url: string | null; note: string | null; addedBy: number; challenges: { userId: number; reason: string; createdAt: string }[]; createdAt: string }
 export interface Argument { id: number; side: 'pro' | 'con'; authorId: number; body: string; usefulCount: number; createdAt: string }
 export interface ItemDetail {
-  item: { id: number; title: string | null; body: string; quote: string | null; text: string | null; baseRev: number | null; rev: number };
+  item: { id: number; title: string | null; body: string; quote: string | null; text: string | null; baseRev: number | null; rev: number; cycle: number; type: ItemType; code: string; parentId: number | null; authorId: number; createdAt: string };
   base: { rev: number; text: string } | null;
   solutions: { objectionId: number; issueNo: number; improvementId: number }[];
   revisions: { rev: number; text: string | null; body: string; why: 'made' | 'edited' | 'carried' | 'adapted' | 'adopted'; createdAt: string }[];
@@ -70,12 +72,19 @@ const base = (id: number) => `/api/deliberations/${id}`;
 const key = (id: number, ...rest: unknown[]) => ['living', id, ...rest];
 const get = <T,>(url: string) => async () => (await api.get<T>(url)).data;
 
+/** How far this device's clock is from the server's, for each text. Apart from the page itself, so that an answer that says «nothing changed» draws nothing again. */
+const offsets = new Map<number, number>();
+
 export function useOverview(id: number) {
   return useQuery({
     queryKey: key(id, 'overview'), staleTime: 5_000,
     // When nothing has changed the browser gives back the page it holds, so
     // the time is read from the answer and not from the page.
-    queryFn: async () => { const { data, headers } = await api.get<Overview>(base(id)); return { ...data, now: headers.get('date') ?? data.now }; },
+    queryFn: async (): Promise<Overview> => {
+      const { data: { now, ...page }, headers } = await api.get<Overview & { now: string }>(base(id));
+      offsets.set(id, new Date(headers.get('date') ?? now).getTime() - Date.now());
+      return page;
+    },
     refetchInterval: (q) => (q.state.data?.closedAt ? false : q.state.data?.testPace ? 5_000 : 20_000), refetchOnWindowFocus: true,
   });
 }
@@ -98,6 +107,11 @@ export const fetchTalk = (id: number, on: { itemId?: number; blockId?: number },
 export const historyKey = (id: number) => key(id, 'history');
 export const fetchHistory = (id: number, before?: number | null) => get<{ events: LivingEvent[]; next: number | null; people: People }>(`${base(id)}/history${before ? `?before=${before}` : ''}`)();
 
+const onlineNow = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+const onlineChanges = (tell: () => void) => { window.addEventListener('online', tell); window.addEventListener('offline', tell); return () => { window.removeEventListener('online', tell); window.removeEventListener('offline', tell); }; };
+/** Whether this device has a connection at all. */
+export const useOnline = () => useSyncExternalStore(onlineChanges, onlineNow, () => true);
+
 export interface ActRequest { path: string; body?: unknown; method?: 'post' | 'patch' | 'delete'; done?: string }
 
 /** Any act: sends it, says what happened, and brings the page up to date whether it was accepted or refused. */
@@ -110,6 +124,8 @@ export function useAct(id: number) {
       const url = `${base(id)}${path}`;
       return (await (method === 'delete' ? api.delete<any>(url) : api[method]<any>(url, body ?? {}))).data;
     },
+    // Without a connection it waits here and is sent when one returns: say so, or it looks stuck.
+    onMutate: () => { if (!onlineNow()) toast({ title: t('living.offline.waits') }); },
     onSuccess: (_, { done }) => { if (done) toast({ title: done }); },
     onError: (e) => {
       // A dropped connection says so; a refusal comes with its reason.
@@ -135,6 +151,8 @@ export interface Living extends Overview {
   itemsOf: (blockId: number | null) => Item[];
   objectionsOn: (itemId: number) => Item[];
   supports: Set<number>;
+  /** Supported once, in words that have changed since: that support no longer counts. */
+  supportedBefore: Set<number>;
   opinionOn: Map<number, Stance>;
   marked: (kind: MarkKind, target: 'item' | 'comment' | 'argument', id: number) => boolean;
   /** Why an act is not possible now, '' when it is. The server asks the same function. */
@@ -145,11 +163,10 @@ export interface Living extends Overview {
 }
 
 export function useLiving(id: number): { data: Living | undefined; error: Error | null; isLoading: boolean; refetch: () => void } {
-  const { data: o, error, isLoading, refetch, dataUpdatedAt } = useOverview(id);
+  const { data: o, error, isLoading, refetch } = useOverview(id);
   const data = useMemo<Living | undefined>(() => {
     if (!o) return undefined;
-    const offset = new Date(o.now).getTime() - dataUpdatedAt;
-    const clock = () => new Date(Date.now() + offset);
+    const clock = () => new Date(Date.now() + (offsets.get(id) ?? 0));
     const me = o.viewer.id;
     const byBlock = new Map<number | null, Item[]>();
     const against = new Map<number, Item[]>();
@@ -159,6 +176,7 @@ export function useLiving(id: number): { data: Living | undefined; error: Error 
     }
     const itemById = new Map(o.items.map((i) => [i.id, i]));
     const supports = new Set(o.viewer.supports.filter((s) => itemById.get(s.itemId)?.rev === s.rev).map((s) => s.itemId));
+    const supportedBefore = new Set(o.viewer.supports.map((s) => s.itemId).filter((x) => itemById.has(x) && !supports.has(x)));
     const marks = new Set(o.viewer.marks.map((m) => `${m.kind}/${m.target}/${m.targetId}`));
     const openObjections = o.items.filter((i) => i.type === 'objection' && i.ownerId === me && (i.state === 'oOpen' || i.state === 'oPart')).length;
     const viewerOf = (it?: Item | null): Viewer => ({
@@ -168,7 +186,7 @@ export function useLiving(id: number): { data: Living | undefined; error: Error 
     return {
       ...o, id, me, clock, itemById, itemByCode: new Map(o.items.map((i) => [i.code, i])), blockById: new Map(o.blocks.map((b) => [b.id, b])),
       sections: o.blocks.filter((b) => b.code), itemsOf: (b) => byBlock.get(b) ?? [], objectionsOn: (i) => against.get(i) ?? [],
-      supports, opinionOn: new Map(o.viewer.opinions.map((x) => [x.itemId, x.stance])), marked: (k, target, x) => marks.has(`${k}/${target}/${x}`),
+      supports, supportedBefore, opinionOn: new Map(o.viewer.opinions.map((x) => [x.itemId, x.stance])), marked: (k, target, x) => marks.has(`${k}/${target}/${x}`),
       why: (act, it) => why(
         act, { step: o.step, now: clock(), quietAt: at(o.quietAt), freezeAt: at(o.freezeAt), lockAt: at(o.lockAt) } satisfies Clock, viewerOf(it),
         it ? { type: it.type, state: it.state, withdrawnAt: at(it.withdrawnAt) } : null, o.rules, !!o.closedAt,
@@ -177,7 +195,7 @@ export function useLiving(id: number): { data: Living | undefined; error: Error 
       nameOf: (x, extra) => { const p = x ? extra?.[x] ?? o.people[x] : undefined; return p?.name || p?.username || '—'; },
       versionText: `v${o.version.major}.${o.version.minor}`,
     };
-  }, [o, id, dataUpdatedAt]);
+  }, [o, id]);
   return { data, error: error as Error | null, isLoading, refetch };
 }
 

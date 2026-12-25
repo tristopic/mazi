@@ -9,6 +9,7 @@
 import { ReadableText } from '@/components/proposal/ReadableText';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
+import { AuthorDelete } from '@/components/living/AuthorDelete';
 import { LivingWorkspace } from '@/components/living/LivingWorkspace';
 import { useCommunityMembership } from '@/hooks/use-community-membership';
 import { CommunityJoinAction } from '@/components/community/CommunityJoinAction';
@@ -483,7 +484,7 @@ export default function ProposalDetailPage() {
             </span>
             <span className="flex items-center gap-1">
               <ShareButton url={`/proposals/${proposal.id}`} title={proposal.question} text={proposal.solution ?? undefined} iconOnly size="sm" variant="ghost" />
-              {authorActions}
+              {userIsAuthor && !isVotingStage && <AuthorDelete admin={!!user?.isAdmin} />}
             </span>
           </div>
         )}

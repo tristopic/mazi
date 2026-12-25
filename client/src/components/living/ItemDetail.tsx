@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { EmptyState, Notice, SupportBar } from '@/components/agora/primitives';
-import { useItemDetail, type Item, type ItemDetail, type People, type Source } from './api';
+import { useItemDetail, type Living, type Item, type ItemDetail, type People, type Source, type Stance } from './api';
 import { useActs } from './acts';
+import { useNote } from './kept';
 import { useEventWords } from './MapColumn';
-import { Diff, FACES, ItemChip, LinkButton, Section, StateChip, Supports, safeUrl, titleOf, useL, useWords } from './parts';
+import { Diff, FACES, ItemChip, LinkButton, Section, StateChip, Supports, safeUrl, titleOf, useL, useTick, useWords } from './parts';
 import { Talk } from './Talk';
 
 export function ItemDetailView({ id }: { id: number }) {
@@ -18,6 +19,7 @@ export function ItemDetailView({ id }: { id: number }) {
   const { data, error } = useItemDetail(l.id, id);
   const item = l.itemById.get(id);
   const acts = useActs();
+  if (!item && data && data.item.cycle < l.cycle) return <EarlierItem data={data} />;
   if (error || (!item && data)) return <EmptyState>{t('living.item.gone')}</EmptyState>;
   if (!item) return <p role="status" className="ag-reading-help text-ink-soft">{t('living.loading')}</p>;
   const mine = item.ownerId === l.me;
@@ -28,7 +30,7 @@ export function ItemDetailView({ id }: { id: number }) {
     <div className="space-y-3" data-testid="living-item" data-code={item.code}>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2"><ItemChip item={item} /><StateChip item={item} /></div>
-        <h3 className="ag-title-panel text-ink">{titleOf(item, 160)}</h3>
+        <h3 className="ag-title-panel text-ink" tabIndex={-1} data-keyboard="details">{titleOf(item, 160)}</h3>
         <p className="ag-label-meta text-ink-soft">
           {t(item.type === 'question' ? 'living.by.question' : item.type === 'objection' ? 'living.by.objection' : 'living.by.improvement')}: {who} · {dateTime(item.createdAt)}
           {item.ownerId !== item.authorId && ` · ${t('living.adoptedBy', { who: l.nameOf(item.ownerId, data?.people) })}`}
@@ -62,12 +64,35 @@ export function ItemDetailView({ id }: { id: number }) {
   );
 }
 
+/** From a round that is over: it cannot be acted on, but a link to it still shows what it was. */
+function EarlierItem({ data }: { data: ItemDetail }) {
+  const { l } = useL();
+  const { t, dateTime } = useWords();
+  const { item, base, people } = data;
+  return (
+    <div className="space-y-3" data-testid="living-item-earlier" data-code={item.code}>
+      <Notice tone="lock" title={t('living.item.earlier', { n: item.cycle })}>{t('living.item.earlier.help')}</Notice>
+      <div className="space-y-2">
+        <ItemChip item={item} />
+        <h3 className="ag-title-panel text-ink" tabIndex={-1} data-keyboard="details">{item.title || titleOf({ title: null, excerpt: item.body }, 160)}</h3>
+        <p className="ag-label-meta text-ink-soft">{t(item.type === 'question' ? 'living.by.question' : item.type === 'objection' ? 'living.by.objection' : 'living.by.improvement')}: {l.nameOf(item.authorId, people)} · {dateTime(item.createdAt)}</p>
+      </div>
+      {item.text !== null && item.type === 'improvement' && (
+        <div className="rounded-sm bg-sunken p-3"><p className="mb-1 ag-label-caption text-ink-soft">{t('living.whatChanges')}</p><p className="ag-reading-notice text-ink"><Diff from={base?.text ?? ''} to={item.text} /></p></div>
+      )}
+      {item.body && <p className="whitespace-pre-wrap break-words ag-reading-notice text-ink">{item.body}</p>}
+      <Story item={item} data={data} />
+    </div>
+  );
+}
+
 const Box = ({ title, icon, children, className }: { title: ReactNode; icon?: ReactNode; children: ReactNode; className?: string }) => (
   <div className={cn('space-y-2 rounded-lg border border-line bg-surface p-3', className)}><p className="flex items-center gap-1.5 ag-title-card text-ink">{icon}{title}</p>{children}</div>
 );
 
 function SupportButton({ item }: { item: Item }) {
   const { l } = useL();
+  const before = l.supportedBefore.has(item.id);
   const { t, w } = useWords();
   const acts = useActs();
   const on = l.supports.has(item.id);
@@ -77,6 +102,7 @@ function SupportButton({ item }: { item: Item }) {
     <span className="flex flex-wrap items-center gap-2">
       <Button variant="outline" aria-pressed={on} disabled={!!no} className={cn(on && 'border-ag-vote-solid bg-ag-zone-proposal-background text-ag-zone-proposal-foreground')} onClick={() => acts.support(item)} data-testid="living-support-main"><Up aria-hidden />{t(on ? 'living.supporting' : 'living.support')}</Button>
       {no && <span className="ag-label-meta text-ink-soft">{no}</span>}
+      {before && <span className="w-full ag-reading-help text-warn" data-testid="living-changed-support">{t('living.supportedBefore')}</span>}
     </span>
   );
 }
@@ -94,6 +120,7 @@ function ImprovementBody({ item, data }: { item: Item; data: ItemDetail }) {
   const pro = data.arguments.filter((a) => a.side === 'pro');
   const con = data.arguments.filter((a) => a.side === 'con');
   const objectable = !l.why('object', item);
+  useTick(60_000); // «enters in 5 hours»
   return (
     <>
       <div className="rounded-sm bg-sunken p-3">
@@ -142,6 +169,9 @@ function ImprovementBody({ item, data }: { item: Item; data: ItemDetail }) {
   );
 }
 
+/** What was asked about this one, for whoever is deciding on it. */
+const questionsOn = (l: Living, item: Item) => l.items.filter((i) => i.type === 'question' && i.targetId === item.id && i.state !== 'withdrawn');
+
 /** Χάρτης σχέσεων: everything that touches this improvement, each a way in. */
 function Relations({ item, data }: { item: Item; data: ItemDetail }) {
   const { l, v } = useL();
@@ -152,8 +182,10 @@ function Relations({ item, data }: { item: Item; data: ItemDetail }) {
   const rivals = l.itemsOf(item.blockId).filter((i) => i.type === 'improvement' && i.id !== item.id && i.parentId !== item.id && i.id !== item.parentId && ['tovote', 'onballot', 'collect', '3d', 'queued'].includes(i.state));
   const variants = l.items.filter((i) => i.parentId === item.id && i.state !== 'withdrawn');
   const solves = data.solutions.filter((s) => s.improvementId === item.id);
+  const asked = questionsOn(l, item);
   const rows: [string, ReactNode[]][] = [
     [t('living.rel.objections'), against.map(go)],
+    [t('living.rel.questions'), asked.map((i) => <span key={i.id} className="inline-flex flex-wrap items-center gap-1">{go(i)}<StateChip item={i} /></span>)],
     ...(item.parentId ? [[t('living.rel.parent'), known([item.parentId]).map(go)] as [string, ReactNode[]]] : []),
     [t('living.rel.rivals'), rivals.slice(0, 8).map(go)],
     [t('living.rel.solves'), solves.map((s) => { const o = l.itemById.get(s.objectionId); return o ? <button key={`${s.objectionId}-${s.issueNo}`} type="button" className="ag-reading-help text-ink hover:underline" onClick={() => { v.openItem(o.id, { deeper: true }); }}><span className="ag-number-code text-ag-kind-objection-foreground">{o.code}</span> {o.issues[s.issueNo]}</button> : null; })],
@@ -179,6 +211,7 @@ function ObjectionBody({ item, data }: { item: Item; data: ItemDetail }) {
   const { t, w } = useWords();
   const acts = useActs();
   const solved = item.issueStates.filter((s) => s === 'ok').length;
+  const asked = questionsOn(l, item);
   const target = item.targetId ? l.itemById.get(item.targetId) : undefined;
   const open = item.state === 'oOpen' || item.state === 'oPart';
   // Made before the 3 days began, or to another wording: it counts in them once its maker says it still stands.
@@ -206,6 +239,7 @@ function ObjectionBody({ item, data }: { item: Item; data: ItemDetail }) {
         </ul>
         <p className="ag-reading-help text-ink-soft">{t('living.issues.note')}</p>
       </Section>
+      {asked.length > 0 && <Section title={w('question').plural} icon={w('question').icon} count={asked.length}><span className="flex flex-wrap gap-1.5">{asked.map((i) => <ItemChip key={i.id} item={i} onClick={() => v.openItem(i.id, { deeper: true })} />)}</span></Section>}
       {open && (
         <Box title={t('living.strongAt', { n: item.limit })}>
           <SupportBar value={item.supportCount} max={item.limit} />
@@ -272,7 +306,8 @@ function Opinions({ item, data }: { item: Item; data: ItemDetail }) {
   const { l } = useL();
   const { t, w } = useWords();
   const acts = useActs();
-  const [reason, setReason] = useState(data.opinion?.reason ?? '');
+  const [reason, setReason, reasonSent] = useNote(l.id, `opinion-${item.id}`, data.opinion?.reason ?? '');
+  const say = (stance: Stance) => acts.opinion(item, stance, reason, reasonSent);
   const stance = l.opinionOn.get(item.id);
   const closed = !!l.why('opinion', item);
   return (
@@ -280,10 +315,10 @@ function Opinions({ item, data }: { item: Item; data: ItemDetail }) {
       {!closed && (
         <>
           <div role="group" aria-label={w('opinion').word} className="flex flex-wrap gap-1.5">
-            {FACES.map((f) => <Button key={f.stance} variant="outline" aria-pressed={stance === f.stance} className={cn(stance === f.stance && 'border-ag-zone-talk-foreground bg-ag-zone-talk-background text-ag-zone-talk-foreground')} onClick={() => acts.opinion(item, f.stance, reason)}><f.icon aria-hidden />{t(f.label)}</Button>)}
+            {FACES.map((f) => <Button key={f.stance} variant="outline" aria-pressed={stance === f.stance} className={cn(stance === f.stance && 'border-ag-zone-talk-foreground bg-ag-zone-talk-background text-ag-zone-talk-foreground')} onClick={() => say(f.stance)}><f.icon aria-hidden />{t(f.label)}</Button>)}
           </div>
           {stance && (
-            <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); acts.opinion(item, stance, reason); }}>
+            <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); say(stance); }}>
               <Input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder={t('living.opinion.why')} aria-label={t('living.opinion.why')} className="flex-1" /><Button type="submit" variant="outline" disabled={reason.trim() === (data.opinion?.reason ?? '')}>{t('living.write.save')}</Button>
             </form>
           )}
@@ -300,7 +335,6 @@ export function SourceList({ sources, people, onAdd }: { sources: Source[]; peop
   const { t, w } = useWords();
   const acts = useActs();
   const [challenging, setChallenging] = useState<number | null>(null);
-  const [reason, setReason] = useState('');
   return (
     <Section title={w('source').plural} icon={w('source').icon} count={sources.length} action={<LinkButton onClick={() => { if (acts.may('source')) onAdd(); }}>{t('living.source.add')}</LinkButton>}>
       {sources.map((s) => {
@@ -313,11 +347,9 @@ export function SourceList({ sources, people, onAdd }: { sources: Source[]; peop
             {s.challenges.map((c) => <p key={c.userId} className="flex items-start gap-1.5 ag-reading-help text-kata"><Flag className="mt-0.5 size-3.5 shrink-0" aria-hidden /><span>{l.nameOf(c.userId, people)}: {c.reason}</span></p>)}
             <p className="flex flex-wrap items-center gap-2 ag-label-meta text-ink-soft">{l.nameOf(s.addedBy, people)}
               {s.addedBy === l.me ? <LinkButton onClick={() => acts.act.mutate({ method: 'delete', path: `/sources/${s.id}` })}>{t('living.talk.takeBack')}</LinkButton>
-                : !s.challenges.some((c) => c.userId === l.me) && <LinkButton onClick={() => { setChallenging(challenging === s.id ? null : s.id); setReason(''); }} aria-expanded={challenging === s.id}>{w('dispute').word}</LinkButton>}</p>
+                : !s.challenges.some((c) => c.userId === l.me) && <LinkButton onClick={() => { setChallenging(challenging === s.id ? null : s.id); }} aria-expanded={challenging === s.id}>{w('dispute').word}</LinkButton>}</p>
             {challenging === s.id && (
-              <form className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); if (acts.may('source')) acts.act.mutate({ path: `/sources/${s.id}/challenge`, body: { reason } }, { onSuccess: () => setChallenging(null) }); }}>
-                <Textarea rows={2} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} aria-label={t('living.source.challenge')} placeholder={t('living.source.challenge')} /><Button type="submit" size="sm" disabled={!reason.trim()}>{t('living.write.publish')}</Button>
-              </form>
+              <Challenge source={s.id} onSent={() => setChallenging(null)} />
             )}
           </article>
         );
@@ -327,8 +359,20 @@ export function SourceList({ sources, people, onAdd }: { sources: Source[]; peop
   );
 }
 
+function Challenge({ source, onSent }: { source: number; onSent: () => void }) {
+  const { l } = useL();
+  const { t } = useWords();
+  const acts = useActs();
+  const [reason, setReason, sent] = useNote(l.id, `source-${source}`);
+  return (
+    <form className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); if (acts.may('source')) acts.act.mutateAsync({ path: `/sources/${source}/challenge`, body: { reason } }).then(() => { sent(); onSent(); }, () => { /* said by useAct; the words stay */ }); }}>
+      <Textarea rows={2} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} aria-label={t('living.source.challenge')} placeholder={t('living.source.challenge')} /><Button type="submit" size="sm" disabled={!reason.trim() || acts.act.isPending}>{t('living.write.publish')}</Button>
+    </form>
+  );
+}
+
 /** Its own history: every wording and what happened to it. */
-function Story({ item, data }: { item: Item; data: ItemDetail }) {
+function Story({ item, data }: { item: Pick<Item, 'type'>; data: ItemDetail }) {
   const { l } = useL();
   const { t, dateTime } = useWords();
   const words = useEventWords();

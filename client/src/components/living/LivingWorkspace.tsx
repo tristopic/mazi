@@ -14,7 +14,7 @@ import AppShell, { type BreadcrumbItem } from '@/components/layout/AppShell';
 import { ColumnSwitch, StatusBar } from '@/components/agora/deliberation';
 import { EmptyState, Notice } from '@/components/agora/primitives';
 import { normalizeCode } from '@shared/living';
-import { useLiving } from './api';
+import { useLiving, useOnline } from './api';
 import { BallotPanel } from './Ballot';
 import { Console } from './Console';
 import { Course } from './Course';
@@ -22,12 +22,15 @@ import { ResultsPanel, ReviewPanel } from './Decision';
 import { DetailsColumn } from './Details';
 import { Lexicon, Welcome } from './LexiconPanel';
 import { MapColumn } from './MapColumn';
+import { tidyAnswers } from './kept';
 import { LivingContext, Segmented, useL, useStoredFlag, useWords } from './parts';
 import { TextColumn } from './TextColumn';
 import { useView } from './view';
 
-// Side columns stop under the top bar and above the console, and scroll on their own.
-const SIDE = 'xl:sticky xl:top-[68px] xl:max-h-[calc(100dvh-68px-136px)] xl:overflow-y-auto';
+// Side columns stop under the top bar and above the console, and scroll on
+// their own. What stands above and below them is measured (Body): with the
+// course over them they are lower, and their last button must still be seen.
+const SIDE = 'xl:sticky xl:top-[68px] xl:max-h-[max(280px,calc(100dvh-var(--living-above,120px)-var(--living-below,136px)-12px))] xl:overflow-y-auto';
 
 export function LivingWorkspace({ id, title, breadcrumb, meta, community }: {
   id: number; title: string; breadcrumb: BreadcrumbItem[];
@@ -43,21 +46,28 @@ export function LivingWorkspace({ id, title, breadcrumb, meta, community }: {
   const opened = useRef(false);
 
   // ?item=… opens that contribution once, as notifications link to it; from
-  // then on the address follows the reader, so a link can be copied anywhere.
+  // then on the address follows the reader (view.ts), so a link can be copied
+  // anywhere and the browser's Back undoes one step at a time.
   useEffect(() => {
     if (!l || opened.current) return;
     opened.current = true;
-    const wanted = new URLSearchParams(window.location.search);
-    const item = Number(wanted.get('item'));
-    if (item && l.itemById.has(item)) v.openItem(item);
-    else if (wanted.get('tab') === 'vote' && l.phase === 'vote') v.openFocus('ballot');
+    v.begin(() => {
+      const wanted = new URLSearchParams(window.location.search);
+      const item = Number(wanted.get('item'));
+      // One that is not here may belong to an earlier round: its page says so.
+      if (Number.isInteger(item) && item > 0) v.openItem(item);
+      else if (wanted.get('tab') === 'vote' && l.phase === 'vote') v.openFocus('ballot');
+    });
   }, [l, v]);
+  // How someone meant to vote does not outlive the election.
+  const elections = l?.elections;
+  useEffect(() => { if (l && elections) tidyAnswers(l.clock(), { proposalId: id, elections: elections.filter((e) => e.closedAt).map((e) => e.no) }); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, elections]);
   useEffect(() => {
-    if (!opened.current) return;
-    const url = new URL(window.location.href);
-    if (v.itemId) url.searchParams.set('item', String(v.itemId)); else url.searchParams.delete('item');
-    window.history.replaceState(window.history.state, '', url);
-  }, [v.itemId]);
+    const before = document.title;
+    document.title = `${title} · ${t('brand.name')}`;
+    return () => { document.title = before; };
+  }, [title, t]);
 
   if (!value) {
     return (
@@ -83,6 +93,7 @@ export function LivingWorkspace({ id, title, breadcrumb, meta, community }: {
 function Body({ title, meta, community, lost }: { title: string; meta: ReactNode; community: { name: string; href: string }; lost: boolean }) {
   const { l, v } = useL();
   const { t } = useWords();
+  const online = useOnline();
   const hidden = (c: typeof v.column) => v.column !== c && 'max-xl:hidden';
   const side = cn(SIDE, hidden('details'));
   // On a phone a new column starts at its top, unless the reader was sent to a place in the text.
@@ -92,21 +103,66 @@ function Body({ title, meta, community, lost }: { title: string; meta: ReactNode
     if (window.innerWidth < 1280 && !v.goTo.current) window.scrollTo({ top: 0 });
   }, [v.column, v.focus, v.goTo]);
 
+  // How much stands above and below the columns: see SIDE. The same height is
+  // kept free under whatever the keyboard moves to.
+  const box = useRef<HTMLDivElement>(null);
+  const above = useRef<HTMLDivElement>(null);
+  const below = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = document.documentElement;
+    const measure = () => {
+      if (!box.current || !above.current || !below.current) return;
+      const foot = below.current.offsetHeight;
+      // Once the course has scrolled away, the top bar is what they stop under.
+      const now = `${Math.max(68, Math.round(above.current.getBoundingClientRect().bottom) + 12)}px`;
+      if (box.current.style.getPropertyValue('--living-above') !== now) box.current.style.setProperty('--living-above', now);
+      box.current.style.setProperty('--living-below', `${foot}px`);
+      root.style.scrollPaddingBottom = `${foot + 8}px`;
+    };
+    window.addEventListener('scroll', measure, { passive: true });
+    const watch = new ResizeObserver(measure);
+    watch.observe(above.current!); watch.observe(below.current!);
+    return () => { watch.disconnect(); window.removeEventListener('scroll', measure); root.style.scrollPaddingBottom = ''; };
+  }, []);
+
+  // What the keyboard is given shows its frame to those who use one, not after a tap.
+  useEffect(() => {
+    const on = (e: Event) => { if (box.current) { if (e.type === 'keydown') box.current.dataset.keys = ''; else delete box.current.dataset.keys; } };
+    window.addEventListener('keydown', on, true); window.addEventListener('pointerdown', on, true);
+    return () => { window.removeEventListener('keydown', on, true); window.removeEventListener('pointerdown', on, true); };
+  }, []);
+
+  // What had the keyboard is gone (a composer closed, a card opened): give it
+  // to what took its place, not to the top of the page.
+  const began = useRef(false);
+  useEffect(() => {
+    if (!began.current) { began.current = true; return; }
+    if (v.lexicon !== null || (document.activeElement && document.activeElement !== document.body)) return;
+    const seen = (e: Element | null | undefined): e is HTMLElement => e instanceof HTMLElement && e.isConnected && e.getClientRects().length > 0;
+    const panel = v.column === 'details' || window.innerWidth >= 1280 ? document.querySelector('[data-keyboard="details"]') : null;
+    const to = [v.draft ? null : v.opener.current, v.trail.length || v.focus ? panel : null, v.section ? document.querySelector(`#section-${v.section} button`) : null, panel].find(seen);
+    v.opener.current = null;
+    to?.focus({ preventScroll: true });
+  }, [v.trail, v.focus, v.draft, v.lexicon, v.section, v.column, v.opener]);
+
   return (
-    <div className="living flex min-h-[calc(100dvh-60px)] flex-col bg-paper" data-testid="living" data-step={l.step}>
+    <div ref={box} className="living flex min-h-[calc(100dvh-60px)] flex-col bg-paper [&:not([data-keys])_[data-keyboard]]:!outline-none [&:not([data-keys])_[data-keyboard]:focus]:!shadow-none" data-testid="living" data-step={l.step}
+      onClickCapture={(e) => { if (Date.now() < v.calm.current) { e.preventDefault(); e.stopPropagation(); } }}>
+      <div ref={above}>
       <Course />
-      {lost && <p role="status" className="flex items-center gap-2 bg-warn-wash px-4 py-2 ag-reading-help text-warn"><CloudOff className="size-4" aria-hidden />{t('living.lost')}</p>}
+      {lost || !online ? <p role="status" className="flex items-center gap-2 bg-warn-wash px-4 py-2 ag-reading-help text-warn"><CloudOff className="size-4" aria-hidden />{t('living.lost')}</p> : null}
       {!l.viewer.member && !l.closedAt && (
         <div className="px-2 pt-2 sm:px-3 sm:pt-3">
-          <Notice tone="info" title={t('living.guest')} action={<Button size="sm" asChild><a href={l.me === null ? `/auth?returnTo=${encodeURIComponent(`/proposals/${l.id}`)}` : community.href}>{t(l.me === null ? 'living.signInButton' : 'living.join', { name: community.name })}</a></Button>}>{t(l.me === null ? 'living.guest.signIn' : 'living.guest.join', { name: community.name })}</Notice>
+          <Notice tone="info" title={t('living.guest')} action={<Button size="sm" asChild><a href={l.me === null ? `/auth?returnTo=${encodeURIComponent(`/proposals/${l.id}${window.location.search}`)}` : community.href}>{t(l.me === null ? 'living.signInButton' : 'living.join', { name: community.name })}</a></Button>}>{t(l.me === null ? 'living.guest.signIn' : 'living.guest.join', { name: community.name })}</Notice>
         </div>
       )}
+      </div>
       <div className={cn('grid flex-1 items-start gap-2 p-2 sm:gap-3 sm:p-3', v.focus ? 'xl:grid-cols-[240px_minmax(0,1fr)_492px]' : 'xl:grid-cols-[240px_minmax(0,1fr)_420px]')}>
         <MapColumn className={cn(SIDE, hidden('map'))} />
         <TextColumn title={title} meta={meta} className={cn(hidden('text'))} />
         {v.focus === 'ballot' ? <BallotPanel className={side} /> : v.focus === 'results' ? <ResultsPanel className={side} /> : v.focus === 'review' ? <ReviewPanel className={side} /> : <DetailsColumn className={side} />}
       </div>
-      <div className="sticky bottom-0 z-20">
+      <div ref={below} className="sticky bottom-0 z-20">
         <Console />
         <ColumnSwitch value={v.column} onChange={v.setColumn} />
         <div className="max-xl:hidden"><StatusBar end={<span className="ag-number-code text-ink-soft">{l.versionText}</span>}>
@@ -130,7 +186,8 @@ function Tools() {
     const code = normalizeCode(raw);
     const known = code ? l.itemByCode.get(code) : undefined;
     if (known) { v.openItem(known.id); setOpen(false); return true; }
-    toast({ title: t('living.find.none', { code: raw.trim() }) });
+    // Comments and sources have codes too, but they are found under what they are about.
+    toast({ title: t('living.find.none', { code: raw.trim() }), ...(code && /^(Σ|Πη)-/.test(code) ? { description: t('living.find.notThese') } : {}) });
     return false;
   };
   const form = (inputId: string, wide?: boolean) => (
