@@ -108,11 +108,14 @@ export function Notice({
   return (
     <div className={cn('flex items-start gap-2.5 rounded-lg py-3 pl-3 pr-3.5 text-ink', n.box, className)} {...rest}>
       <Icon className={cn('mt-px size-5 shrink-0', n.icon_)} aria-hidden />
-      <div className="min-w-0 flex-1 space-y-0.5">
-        {title ? <p className="ag-title-card mb-0">{title}</p> : null}
-        {children ? <div className="ag-reading-notice [&_p]:mb-0">{children}</div> : null}
+      {/* Where the words would be squeezed, the control goes under them. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-2">
+        <div className="min-w-0 flex-1 basis-56 space-y-0.5">
+          {title ? <p className="ag-title-card mb-0">{title}</p> : null}
+          {children ? <div className="ag-reading-notice [&_p]:mb-0">{children}</div> : null}
+        </div>
+        {action ? <div className="max-w-full shrink-0">{action}</div> : null}
       </div>
-      {action ? <div className="shrink-0 self-center">{action}</div> : null}
     </div>
   );
 }
