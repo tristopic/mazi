@@ -323,7 +323,7 @@ async function main() {
   const change = await election(true);
   const plain = (x: unknown) => JSON.parse(JSON.stringify(x));
   check('every pair count is the one made here', isDeepStrictEqual(change.closed.result.questions, plain(change.own.questions)), `${change.e.ballot.questions.length} questions`);
-  check('the winners are the ones decided here', isDeepStrictEqual(change.closed.result.change, plain(decideChanges(change.e.ballot as ChangeBallot, change.own.questions))));
+  check('the winners are the ones decided here', isDeepStrictEqual(change.closed.result.change, plain(decideChanges(change.e.ballot as ChangeBallot, change.own.questions, rules.minAnswers))));
 
   // ── 5. new text, final vote, certification ─────────────────────────────
   now = change.after;
@@ -334,7 +334,8 @@ async function main() {
   check('the final vote opened', now.step === 8, `step ${now.step + 1}`);
   if (now.step === 8) {
     const last = await election(false);
-    const mine = decideFinal(last.e.ballot as FinalBallot, last.own, { eligible: last.e.eligible, quorumPct: rules.quorumPct, majority: rules.majority });
+    const mine = decideFinal(last.e.ballot as FinalBallot, last.own, { eligible: last.e.eligible, quorumPct: rules.quorumPct, majority: rules.majority, majorityFirst: rules.majorityFirst });
+    check('the ballot box holds', last.closed.result.box?.ok === true, last.closed.result.box);
     check('the final result is the one decided here', isDeepStrictEqual(last.closed.result.final, plain(mine)), `${mine.first} first, in force: ${mine.adopted}`);
   }
   const chain = await (await import('../server/voting/vote-chain')).verifyChain(id);

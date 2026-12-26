@@ -63,7 +63,31 @@ export interface LivingRules {
   objectionCap: number;
   packageSections: number;
   maxCycles: number;
+  /** How many members are drawn, where the community has asked for a draw. */
   checkers: number;
+  // What follows was added after the first deliberations. One that was
+  // published before it goes on by the rules it was published with, so here
+  // «absent» is the older rule, except for the draws: those are off
+  // everywhere unless the community has switched them on.
+  /** Drawn members look at the new text (step 8). */
+  drawnText?: boolean;
+  /** Drawn members look at the count (step 10). */
+  drawnCount?: boolean;
+  /** Members, besides its maker, who must stand behind an objection for it to count in the 3 days. */
+  objectionBackers?: number;
+  /** An objection on the last day of the 3 gives this many days more, once. */
+  extraDays?: number;
+  /** An improvement on the same words as one that has reached the ballot limit does not enter ahead of it: both are voted on. */
+  sideBySide?: boolean;
+  /** What a final vote adopted stays in force while another round runs, and after it. */
+  keepAdopted?: boolean;
+  /** Only texts with the majority against «no text» can win. */
+  majorityFirst?: boolean;
+  /** Members who must rank a section for the vote to change it. */
+  minAnswers?: number;
+  /** Open improvements, and questions nobody has answered, that one member can have. */
+  improvementCap?: number;
+  questionCap?: number;
   /** The community's terms for the final vote, as they stood at the start. */
   majority: 'simple' | 'three_fifths' | 'two_thirds' | 'three_quarters';
   quorumPct: number;
@@ -80,6 +104,8 @@ export function freezeRules(input: {
   majority?: LivingRules['majority'];
   quorumPct?: number | null;
   testPace?: boolean;
+  drawnText?: boolean | null;
+  drawnCount?: boolean | null;
 }): LivingRules {
   const limits = Object.fromEntries(
     (Object.keys(LIMIT_RULES) as LimitName[]).map((k) => [k, limitFor(LIMIT_RULES[k], input.members)]),
@@ -105,6 +131,17 @@ export function freezeRules(input: {
     packageSections: 3,
     maxCycles: 2,
     checkers: 2,
+    drawnText: !!input.drawnText,
+    drawnCount: !!input.drawnCount,
+    // Among two or three there is nobody left to stand behind one.
+    objectionBackers: input.members > 3 ? 1 : 0,
+    extraDays: 1,
+    sideBySide: true,
+    keepAdopted: true,
+    majorityFirst: true,
+    minAnswers: limits.ballot,
+    improvementCap: 10,
+    questionCap: 10,
     majority: input.majority ?? 'simple',
     quorumPct: Math.min(100, Math.max(0, input.quorumPct ?? 0)),
   };

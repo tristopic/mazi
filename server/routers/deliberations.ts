@@ -213,6 +213,7 @@ export function registerDeliberationRoutes(app: Express): void {
 
   // ── checking ───────────────────────────────────────────────────────────
   app.post('/api/deliberations/:id/conflicts', requireAuth, requireConsent, readable, act(body.conflict, async (s, actor, input) => ({ id: await acts.flagConflict(s, actor, input.a, input.b, input.reason) })));
+  app.post('/api/deliberations/:id/conflicts/:flag/support', requireAuth, requireConsent, readable, act(body.support, (s, actor, input, req) => acts.backConflict(s, actor, param(req, 'flag'), input.on)));
   app.post('/api/deliberations/:id/disputes', requireAuth, requireConsent, readable, act(body.reason, async (s, actor, input) => ({ id: await acts.dispute(s, actor, input.reason) })));
   app.post('/api/deliberations/:id/flags/:flag', requireAuth, requireConsent, readable, act(body.flag, (s, actor, input, req) => acts.answerFlag(s, actor, param(req, 'flag'), input.confirm, input.answer ?? '')));
   app.post('/api/deliberations/:id/verdict', requireAuth, requireConsent, readable, act(body.verdict, (s, actor, input) => acts.verdict(s, actor, input.verdict, input.note ?? '')));

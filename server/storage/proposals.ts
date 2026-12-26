@@ -7,7 +7,7 @@
 
 import { db, voteDb } from '../db';
 import { dayOf } from '../utils/coarse-time';
-import { proposals, proposalSupport, proposalVotes, proposalOptionSuggestions, communities, users, validationResults, blindSigIssuance, proposalAmendments, debateThreads, debateArguments, type Proposal, type InsertProposal, type ProposalSupport, type ProposalVote } from '../../shared/schema';
+import { proposals, proposalSupport, proposalVotes, proposalOptionSuggestions, communities, users, validationResults, blindSigIssuance, proposalAmendments, debateThreads, debateArguments, deliberations, type Proposal, type InsertProposal, type ProposalSupport, type ProposalVote } from '../../shared/schema';
 import { createHash } from 'node:crypto';
 import { eq, ne, or, and, asc, desc, getTableColumns, ilike, isNull, isNotNull, lt, sql, count, inArray, notInArray } from 'drizzle-orm';
 import { isProposalState } from '../../shared/proposal-lifecycle';
@@ -484,10 +484,18 @@ export class ProposalRepository {
     });
   }
 
-  /** Decided proposals of a community, oldest decision first: the order its rules were made in. */
+  /**
+   * What a community has decided, oldest decision first: the order its rules
+   * were made in. A living text that is in another round counts with what an
+   * earlier round adopted, which stays in force meanwhile.
+   */
   async listDecided(communityId: number): Promise<Proposal[]> {
     return db.select().from(proposals)
-      .where(and(eq(proposals.communityId, communityId), eq(proposals.status, 'decided')))
+      .where(and(eq(proposals.communityId, communityId), or(
+        eq(proposals.status, 'decided'),
+        inArray(proposals.id, db.select({ id: deliberations.proposalId }).from(deliberations)
+          .where(and(eq(deliberations.communityId, communityId), isNotNull(deliberations.kept)))),
+      )))
       .orderBy(asc(proposals.updatedAt), asc(proposals.id));
   }
 

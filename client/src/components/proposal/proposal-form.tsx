@@ -20,7 +20,7 @@ import {
   AlertCircle, BarChart3, ChevronDown, FileText, Loader2, Paperclip, Plus,
   ScrollText, Sparkles, UserCheck, Vote, X,
 } from 'lucide-react';
-import { useLocation, useSearch } from 'wouter';
+import { Link, useLocation, useSearch } from 'wouter';
 import { ThumbnailPicker } from "@/components/thumbnails/Thumbnail";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -186,6 +186,17 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
   // kind, so switching to an election can never leave a deliberation track
   // behind that the server would refuse.
   const [deliberate, setDeliberate] = useState(false);
+  // Another text of the statute that is still being decided: two at once can meet on the same article.
+  const [openStatute, setOpenStatute] = useState<{ id: number; question: string } | null>(null);
+  useEffect(() => {
+    setOpenStatute(null);
+    if (kind !== 'statute' || !targetCommunityId) return;
+    let stale = false;
+    api.get<Array<{ id: number; question: string; kind: string; status: string }>>(`/api/communities/${targetCommunityId}/proposals`)
+      .then(({ data }) => { if (!stale) setOpenStatute(data.find((p) => p.kind === 'statute' && p.id !== editProposalId && !['draft', 'decided', 'archived'].includes(p.status)) ?? null); })
+      .catch(() => {}); // only a hint
+    return () => { stale = true; };
+  }, [kind, targetCommunityId, editProposalId]);
   // A statute is written as cards (StatuteEditor) or, for pasting and
   // touch-ups, as one text; both edit the same formData.solution.
   const [statuteView, setStatuteView] = useState<'cards' | 'text'>('cards');
@@ -916,6 +927,11 @@ export function ProposalForm({ communityId, editProposalId, fromPostId, fromArti
                 ))}
               </div>
               {deliberate && codraftOptions}
+              {kind === 'statute' && openStatute && (
+                <p className="rounded-sm bg-warn-wash px-3 py-2 text-sm text-warn" data-testid="proposal-open-statute">
+                  {t('living.form.openStatute')} <Link href={`/proposals/${openStatute.id}`} className="underline">{openStatute.question}</Link>
+                </p>
+              )}
             </fieldset>
           )}
 

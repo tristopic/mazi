@@ -376,8 +376,13 @@ export interface ChainVerification {
  * have the original user_id needed to recompute it). The chain therefore
  * remains intact across erased rows; only the row's *content* is opaque.
  */
-export async function verifyChain(proposalId: number): Promise<ChainVerification> {
-  const rows = await db
+export async function verifyChain(proposalId: number, { on = db, after = 0 }: {
+  /** The transaction to read in. */
+  on?: Pick<DrizzleDb, 'select'>;
+  /** Judge only what was cast after this ballot, and that it follows from it. */
+  after?: number;
+} = {}): Promise<ChainVerification> {
+  const rows = await on
     .select()
     .from(proposalVotes)
     .where(eq(proposalVotes.proposalId, proposalId))
@@ -386,6 +391,7 @@ export async function verifyChain(proposalId: number): Promise<ChainVerification
   let expectedPrev = GENESIS_PREV_HASH;
   let erasedCount = 0;
   for (const row of rows) {
+    if (row.id <= after) { expectedPrev = row.rowHash; continue; }
     if (row.prevHash !== expectedPrev) {
       return {
         ok: false,

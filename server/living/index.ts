@@ -35,7 +35,7 @@ export async function publish(proposal: Proposal) {
     await start({ proposalId: proposal.id, communityId: proposal.communityId, members: await communityRepo.countMembers(proposal.communityId), openDays: daysOf(proposal.deliberationDurationHours), finalVoteDays: daysOf(proposal.votingDurationHours) });
   }
   // The text is read here, under the lock: an edit sent at the same moment is either in v1.0 or refused.
-  return visit(proposal.id, async (s) => { await publishText(s, visibleText(await s.t.draftText()), { majority: majority ?? 'simple', quorumPct: quorumPct ?? 0 }); return s.d; });
+  return visit(proposal.id, async (s) => { await publishText(s, visibleText(await s.t.draftText()), { majority: majority ?? 'simple', quorumPct: quorumPct ?? 0, drawnText: community?.drawTextCheck, drawnCount: community?.drawCountCheck }); return s.d; });
 }
 
 export const daysOf = (hours: number | null | undefined) => (hours ? Math.ceil(hours / 24) : null);
@@ -52,9 +52,11 @@ export async function stop(proposal: Proposal, actor: { id: number; isAdmin: boo
       if (await s.t.othersInvolved(proposal.authorId) > 0) throw new Refused('engaged');
     }
     const seen = s.d.step >= STEP.OPEN;
-    await s.t.patch({ step: STEP.CERTIFY, stepDueAt: null, nextDueAt: null, closedAt: s.t.now, outcome: 'withdrawn' });
-    await s.t.setProposal({ status: 'archived', phaseDeadline: null });
-    await s.t.event('closed', { actorId: actor.id, data: { outcome: 'withdrawn' } });
+    // What an earlier round adopted was a decision, and stays one.
+    const outcome = s.d.kept ? 'kept' as const : 'withdrawn' as const;
+    await s.t.patch({ step: STEP.CERTIFY, stepDueAt: null, nextDueAt: null, closedAt: s.t.now, outcome });
+    await s.t.setProposal({ status: s.d.kept ? 'decided' : 'archived', phaseDeadline: null, ...(s.d.kept ? { winningOption: s.d.kept.option } : {}) });
+    await s.t.event('closed', { actorId: actor.id, data: { outcome } });
     // A draft nobody has seen goes without a word.
     if (seen) s.tell({ kind: 'stopped', to: 'members', except: actor.id });
   });

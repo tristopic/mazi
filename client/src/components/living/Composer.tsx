@@ -129,7 +129,7 @@ export function Composer({ className }: { className?: string }) {
     switch (d.intent) {
       case 'object': return (
         <>
-          {item?.state === '3d' && <Notice tone="pending">{t('living.write.inWindow', { code: item.code, n: l.rules.limits.ballot })}</Notice>}
+          {item?.state === '3d' && <Notice tone="pending">{t(l.rules.objectionBackers ? 'living.write.inWindow' : 'living.write.inWindow.one', { code: item.code, n: l.rules.limits.ballot })}</Notice>}
           {title(t('living.write.object.title'), undefined, 160, true)}
           {body(t('living.write.object.why'), t('living.write.named'))}
           <div className="space-y-1.5">

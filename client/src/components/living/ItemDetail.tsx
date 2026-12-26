@@ -133,7 +133,7 @@ function ImprovementBody({ item, data }: { item: Item; data: ItemDetail }) {
           {item.state === '3d' && item.windowEndsAt ? (
             <p className="ag-reading-notice text-warn">{t('living.route.3d', { when: span(new Date(item.windowEndsAt).getTime() - l.clock().getTime()), date: dateTime(item.windowEndsAt) })}</p>
           ) : <Supports item={item} long />}
-          <p className="ag-reading-help text-ink-soft">{t(item.state === '3d' ? 'living.route.3d.help' : voting ? 'living.route.vote.help' : 'living.route.fast.help', { n: item.limit, days: l.rules.windowDays })}</p>
+          <p className="ag-reading-help text-ink-soft">{t(item.seatedAt && voting ? 'living.route.seated' : item.state === '3d' ? (l.rules.objectionBackers ? 'living.route.3d.help' : 'living.route.3d.help.one') : voting ? 'living.route.vote.help' : 'living.route.fast.help', { n: item.seatedAt && voting ? l.rules.limits.fast : item.limit, days: l.rules.windowDays })}</p>
           <div className="flex flex-wrap items-center gap-2">
             <SupportButton item={item} />
             {objectable && <Button variant="outline" onClick={() => v.compose('object', { blockId: item.blockId, itemId: item.id })}>{(() => { const I = w('object').icon; return <I aria-hidden />; })()}{w('object').word}</Button>}
@@ -221,6 +221,9 @@ function ObjectionBody({ item, data }: { item: Item; data: ItemDetail }) {
       {data.item.body && <p className="whitespace-pre-wrap break-words ag-reading-notice text-ink">{data.item.body}</p>}
       {item.state === 'oMoot' && <Notice tone="lock">{w('oMoot').meaning}</Notice>}
       {confirmable && <Notice tone="pending" action={<Button size="sm" onClick={() => acts.confirm(item)}>{t('living.confirmObjection')}</Button>}>{t('living.confirmObjection.help', { code: target!.code })}</Notice>}
+      {open && !!l.rules.objectionBackers && !!target?.windowEndsAt && item.inWindowNo === target.windowNo && item.ownerId !== target.ownerId && (
+        <Notice tone={(item.backers ?? 0) >= l.rules.objectionBackers ? 'info' : 'pending'} data-testid="living-backer">{t((item.backers ?? 0) >= l.rules.objectionBackers ? 'living.backer.have' : 'living.backer.need', { code: target.code })}</Notice>
+      )}
       <Section title={w('issue').plural} icon={w('issue').icon} action={<span className="ag-label-meta text-ink-soft">{t('living.issues.solved', { n: solved, total: item.issues.length })}</span>}>
         <ul className="space-y-1.5">
           {item.issues.map((text, n) => {

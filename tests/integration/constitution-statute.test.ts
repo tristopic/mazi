@@ -46,6 +46,36 @@ describe('constitution — the statute in force', () => {
     expect(l.parts[2].blocks.map((b) => b.proposalId)).toEqual([2]);
   });
 
+  describe('two texts written together at the same time', () => {
+    const law = (two: string, three = 'Άρθρο 3 - Μέλη\nΌλοι.') => `Άρθρο 1 - Επωνυμία\nMazi.\n\nΆρθρο 2 - Σκοπός\n${two}\n\n${three}`.trim();
+    const living = (id: number, start: string, text: string, opened: string, date: string) => ({ ...decision(id, 'statute', text, date), base: { text: start, at: opened } });
+    const inForce = (...decisions: any[]) => layout(doc(decisions), 'raw').parts[1].blocks.map((b) => [b.proposalId, b.body]);
+    const first = decision(1, 'statute', law('Η δημοκρατία.'), '2026-01-01');
+
+    it('keep what each of them changed', () => {
+      expect(inForce(
+        first,
+        living(2, law('Η δημοκρατία.'), law('Η άμεση δημοκρατία.'), '2026-02-01', '2026-03-01'),
+        // Opened before the one above ended, on the same old wording, about article 3 only.
+        living(3, law('Η δημοκρατία.'), law('Η  δημοκρατία.', 'Άρθρο 3 - Μέλη\nΌσοι θέλουν.'), '2026-02-15', '2026-03-10'),
+      )).toEqual([[1, 'Mazi.'], [2, 'Η άμεση δημοκρατία.'], [3, 'Όσοι θέλουν.']]);
+    });
+
+    it('take back an earlier change only when their author wrote so', () => {
+      expect(inForce(
+        first,
+        living(2, law('Η δημοκρατία.'), law('Η άμεση δημοκρατία.'), '2026-02-01', '2026-03-01'),
+        living(3, law('Η δημοκρατία.'), law('Η δημοκρατία.'), '2026-04-01', '2026-05-01'),
+      )[1]).toEqual([3, 'Η δημοκρατία.']);
+    });
+
+    it('take out an article only when they had it and left it out', () => {
+      const part = 'Άρθρο 2 - Σκοπός\nΗ δημοκρατία.\n\nΆρθρο 4 - Πόροι\nΣυνδρομές.';
+      expect(inForce(first, living(2, part, part, '2026-02-01', '2026-03-01')).map(([id]) => id)).toEqual([1, 1, 1, 2]);
+      expect(inForce(first, living(2, law('Η δημοκρατία.'), law('Η δημοκρατία.', ''), '2026-02-01', '2026-03-01'))).toEqual([[1, 'Mazi.'], [1, 'Η δημοκρατία.']]);
+    });
+  });
+
   it('stays a plain list of decisions when no statute is written in articles', () => {
     const l = layout(doc([
       decision(1, 'statute', 'Τροποποιείται η έδρα σε Πειραιά.', '2026-01-01'),

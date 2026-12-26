@@ -201,9 +201,14 @@ describe.skipIf(!hasDatabase)('the ballot box', () => {
       await S.proposalRepo.castAnonymousBallot(id, bytesToBase64(crypto.getRandomValues(new Uint8Array(40))), yes, { election: 1, now: clock.now() });
       clock.pass(8);
       for (const x of [id, honest.id]) await L.visit(x, async () => {});
-      expect((await election(id, 1))!.result).toMatchObject({ ballots: 2, issued: 1 });
-      expect((await election(honest.id, 1))!.result).not.toHaveProperty('issued');
-      expect(said.mock.calls.flat().filter((x) => /2 ballots for 1 signatures/.test(String(x)))).toHaveLength(1);
+      expect((await election(id, 1))!.result!.box).toMatchObject({ ok: false, enough: false, ballots: 2, signatures: 1, chain: true, recount: true });
+      expect((await election(honest.id, 1))!.result!.box).toMatchObject({ ok: true, enough: true, ballots: 1, signatures: 1, chain: true, recount: true });
+      expect(said.mock.calls.filter((x) => /the ballot box does not hold/.test(String(x[0])))).toHaveLength(1);
+      // The final vote is held again, once; the honest one is not.
+      clock.pass(3.1);
+      for (const x of [id, honest.id]) await L.visit(x, async () => {});
+      expect(await S.deliberationRepo.get(id)).toMatchObject({ step: 8, electionNo: 2, closedAt: null });
+      expect(await S.deliberationRepo.get(honest.id)).toMatchObject({ step: 9, electionNo: 1, outcome: 'none' });
     } finally { said.mockRestore(); }
   });
 

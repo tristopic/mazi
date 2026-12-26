@@ -210,16 +210,23 @@ export function countBallots(election: number, sizes: readonly number[], counts:
 export interface ChangeResult {
   /** Winning option of each paragraph: 'cur', an improvement code or a package id. */
   winners: Record<string, string>;
+  /** Sections that stay because too few members ranked them. */
+  few?: string[];
   /** Packages that won in some of their paragraphs only, and what the members chose for them. */
   split: { pkg: string; kept: boolean }[];
 }
 
-export function decideChanges(ballot: ChangeBallot, counts: readonly QuestionCount[]): ChangeResult {
+/** `minAnswers`: with fewer ballots that rank a question, nothing changes there. */
+export function decideChanges(ballot: ChangeBallot, counts: readonly QuestionCount[], minAnswers = 0): ChangeResult {
   const sections = ballot.questions.map((q, i) => ({ q, count: counts[i] })).filter((x): x is { q: SectionQuestion; count: QuestionCount } => x.q.kind === 'section');
   const touches = (pkg: string) => Object.keys(ballot.packages[pkg]);
   const fixed = new Map<string, string>();
   const out = new Set<string>();
   const split: ChangeResult['split'] = [];
+  const few = sections.filter(({ count }) => count.answered < minAnswers).map(({ q }) => q.paragraph);
+  const done = (winners: Record<string, string>): ChangeResult => ({ winners, split, ...(few.length ? { few } : {}) });
+  // A package enters whole or not at all: it needs every one of its sections.
+  for (const pkg of Object.keys(ballot.packages)) if (touches(pkg).some((p) => few.includes(p))) out.add(pkg);
 
   /** The package takes all its paragraphs; any other package on one of them can no longer enter whole. */
   const enter = (pkg: string) => {
@@ -232,8 +239,9 @@ export function decideChanges(ballot: ChangeBallot, counts: readonly QuestionCou
   for (;;) {
     const winners: Record<string, string> = {};
     for (const { q, count } of sections) {
-      const done = fixed.get(q.paragraph);
-      if (done) { winners[q.paragraph] = done; continue; }
+      const taken = fixed.get(q.paragraph);
+      if (taken) { winners[q.paragraph] = taken; continue; }
+      if (few.includes(q.paragraph)) { winners[q.paragraph] = CURRENT; continue; }
       const among = q.options.map((_, i) => i).filter((i) => !out.has(q.options[i]));
       winners[q.paragraph] = q.options[schulzeWinner(count.pairs, 0, among)];
     }
@@ -241,10 +249,10 @@ export function decideChanges(ballot: ChangeBallot, counts: readonly QuestionCou
     const whole = open.find((pkg) => touches(pkg).every((p) => winners[p] === pkg));
     if (whole) { enter(whole); continue; }
     const partly = open.find((pkg) => touches(pkg).some((p) => winners[p] === pkg));
-    if (!partly) return { winners, split };
+    if (!partly) return done(winners);
     const i = ballot.questions.findIndex((q) => q.kind === 'package' && q.pkg === partly);
-    const { pairs } = counts[i];
-    const kept = pairs[0][1] > pairs[1][0];
+    const { pairs, answered } = counts[i];
+    const kept = answered >= minAnswers && pairs[0][1] > pairs[1][0];
     split.push({ pkg: partly, kept });
     if (kept) enter(partly); else out.add(partly);
   }
@@ -283,7 +291,7 @@ export type FollowUp = 'round' | 'archive';
 
 export interface FinalQuestionText { kind: 'text'; options: FinalOption[] }
 export interface FinalQuestionFollowUp { kind: 'followup'; options: ['round', 'archive'] }
-/** Two paragraphs whose changes do not stand together, confirmed by the drawn members. */
+/** Two paragraphs whose changes do not stand together, as enough members (or a drawn one) said. */
 export interface FinalQuestionConflict { kind: 'conflict'; a: string; b: string; options: ['both', 'a', 'b'] }
 export type FinalQuestion = FinalQuestionText | FinalQuestionFollowUp | FinalQuestionConflict;
 export interface FinalBallot { questions: FinalQuestion[] }
@@ -315,7 +323,7 @@ export interface FinalResult {
   turnoutPct: number;
   quorumMet: boolean;
   majorityMet: boolean;
-  /** For and against the first text, one to one with «no text». */
+  /** For and against one to one with «no text»: of the adopted text, or of the first when none is. */
   versusReject: [number, number];
   conflicts: { a: string; b: string; keep: 'both' | 'a' | 'b' }[];
 }
@@ -323,21 +331,28 @@ export interface FinalResult {
 export function decideFinal(
   ballot: FinalBallot,
   counted: { questions: readonly QuestionCount[]; ballots: number },
-  terms: { eligible: number; quorumPct: number; majority: MajorityRule },
+  terms: { eligible: number; quorumPct: number; majority: MajorityRule; majorityFirst?: boolean },
 ): FinalResult {
   const q = ballot.questions[0] as FinalQuestionText;
   const { pairs, answered } = counted.questions[0];
   const fallback = q.options.indexOf(LEAST_CHANGE.find((o) => q.options.includes(o))!);
   // No single winner: of those tied, the one that changes least.
   const tied = answered === 0 ? [] : schulzeWinners(pairs);
-  const w = tied.length === 0 ? fallback : q.options.indexOf(LEAST_CHANGE.find((o) => tied.includes(q.options.indexOf(o)))!);
+  const leastOf = (among: readonly number[]) => q.options.indexOf(LEAST_CHANGE.find((o) => among.includes(q.options.indexOf(o)))!);
+  const w = tied.length === 0 ? fallback : leastOf(tied);
   const first = q.options[w];
   const r = q.options.indexOf('reject');
-  const versusReject: [number, number] = first === 'reject' ? [0, answered] : [pairs[w][r], pairs[r][w]];
+  const against = (i: number): [number, number] => (i === r ? [0, answered] : [pairs[i][r], pairs[r][i]]);
   const turnoutPct = terms.eligible > 0 ? (counted.ballots * 100) / terms.eligible : 0;
   const quorumMet = counted.ballots > 0 && turnoutPct >= terms.quorumPct;
-  const majorityMet = first !== 'reject' && meetsMajority(versusReject[0], versusReject[1], terms.majority);
-  const adopted = quorumMet && majorityMet ? first : 'reject';
+  const passes = (i: number) => i !== r && meetsMajority(...against(i), terms.majority);
+  // The first text may lack a raised majority that another one has: those
+  // without it leave first, and the ranking picks among the rest.
+  const able = q.options.map((_, i) => i).filter(passes);
+  const best = !terms.majorityFirst ? (passes(w) ? w : r) : able.length ? leastOf(schulzeWinners(pairs, able)) : r;
+  const majorityMet = best !== r;
+  const adopted = quorumMet && majorityMet ? q.options[best] : 'reject';
+  const versusReject = against(best === r ? w : best);
 
   const conflicts: FinalResult['conflicts'] = [];
   let again = false;

@@ -65,16 +65,16 @@ const STATE_GUIDE: Record<string, { el: string; en: string }> = {
     en: 'The author is reviewing the submitted amendments.',
   },
   community_signal: {
-    el: 'Συνδιαμόρφωση σε εξέλιξη: τα μέλη προτείνουν τροπολογίες και αντιπροτάσεις, ο συγγραφέας αποφασίζει, και το τελικό κείμενο του AI ενημερώνεται ζωντανά. Στη λήξη ανοίγει αυτόματα η ψηφοφορία.',
-    en: 'Deliberation in progress: members propose amendments and counter-proposals, the author decides, and the AI final text updates live. Voting opens automatically at the deadline.',
+    el: 'Συνδιαμόρφωση σε εξέλιξη: τα μέλη προτείνουν τροπολογίες και αντιπροτάσεις, ο συγγραφέας αποφασίζει, και το τελικό κείμενο ενημερώνεται ζωντανά. Στη λήξη ανοίγει αυτόματα η ψηφοφορία.',
+    en: 'Deliberation in progress: members propose amendments and counter-proposals, the author decides, and the final text updates live. Voting opens automatically at the deadline.',
   },
   sortition_synthesis: {
-    el: 'Κληρωτό σώμα μελών συνθέτει το τελικό κείμενο.',
-    en: 'A randomly selected jury of members is composing the final text.',
+    el: 'Μέλη που κληρώθηκαν, όπως έχει επιλέξει η κοινότητα, γράφουν το τελικό κείμενο.',
+    en: 'Members drawn by lot, as the community has chosen, are writing the final text.',
   },
   final_review: {
-    el: 'Ο συγγραφέας εγκρίνει το τελικό κείμενο που συνέθεσε το AI — μετά ανοίγει η ψηφοφορία.',
-    en: 'The author is approving the AI-composed final text — then the vote opens.',
+    el: 'Ο συγγραφέας εγκρίνει το τελικό κείμενο — μετά ανοίγει η ψηφοφορία.',
+    en: 'The author is approving the final text — then the vote opens.',
   },
   voting: {
     el: 'Η κάλπη είναι ανοιχτή. Ψηφίστε στην ενότητα της ψηφοφορίας — το αποτέλεσμα οριστικοποιείται αυτόματα στη λήξη.',

@@ -10,13 +10,13 @@ import { enqueueJurorEmail } from '../utils/email-service';
 import { createNotifications, type NotificationType } from '../utils/notifications';
 
 export type LivingNotice =
-  & { to: number[] | 'members'; itemId?: number; code?: string; on?: string; at?: Date; version?: string; inWindow?: boolean; final?: boolean; count?: number; outcome?: string; except?: number; reason?: 'supports' | 'rebase' | 'package' | 'room' }
+  & { to: number[] | 'members'; itemId?: number; code?: string; on?: string; at?: Date; version?: string; inWindow?: boolean; needsBacker?: boolean; final?: boolean; count?: number; outcome?: string; except?: number; reason?: 'supports' | 'rebase' | 'package' | 'room' }
   & { kind:
-    | 'published' | 'windowStarted' | 'diverted' | 'merged' | 'needsRebase' | 'expired' | 'missed' | 'voteOpened' | 'changesCounted' | 'newRound' | 'closed' | 'stopped' | 'drawn' | 'won' | 'lost'
+    | 'published' | 'windowStarted' | 'diverted' | 'seated' | 'repeated' | 'merged' | 'needsRebase' | 'expired' | 'missed' | 'voteOpened' | 'changesCounted' | 'newRound' | 'closed' | 'stopped' | 'drawn' | 'won' | 'lost'
     | 'objection' | 'question' | 'answer' | 'reply' | 'solutionProposed' | 'confirmSupport' | 'withdrawn' | 'sourceChallenged' | 'objectedStarted' | 'objectedChanged' };
 
 /** What those who follow an item hear about, next to the people it concerns. */
-const FOLLOWED = new Set<LivingNotice['kind']>(['windowStarted', 'diverted', 'merged', 'missed', 'won', 'lost', 'withdrawn', 'answer', 'needsRebase']);
+const FOLLOWED = new Set<LivingNotice['kind']>(['windowStarted', 'diverted', 'seated', 'merged', 'missed', 'won', 'lost', 'withdrawn', 'answer', 'needsRebase']);
 
 const when = (d: Date | undefined) => (d ? new Intl.DateTimeFormat('el-GR', { timeZone: 'Europe/Athens', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d) : '');
 
@@ -26,13 +26,15 @@ export function noticeWords(n: LivingNotice, title: string): { type: Notificatio
   switch (n.kind) {
     case 'published': return { type: 'new_proposal', title: 'Νέο σχέδιο για διαβούλευση', message: `«${title}»: διάβασε, πρότεινε βελτιώσεις ή φέρε ένσταση ως ${when(n.at)}.` };
     case 'windowStarted': return personal(`Η ${c} μπήκε στις 3 μέρες`, n.inWindow
-      ? `Υπάρχει ένσταση που ισχύει ακόμα. Αν δεν αποσυρθεί ως ${when(n.at)}, η ${c} συνεχίζει προς την ψηφοφορία.`
+      ? n.needsBacker ? `Υπάρχει ένσταση που ισχύει ακόμα. Αν τη στηρίξει κι άλλο μέλος ως ${when(n.at)}, η ${c} συνεχίζει προς την ψηφοφορία.` : `Υπάρχει ένσταση που ισχύει ακόμα. Αν δεν αποσυρθεί ως ${when(n.at)}, η ${c} συνεχίζει προς την ψηφοφορία.`
       : `Μπαίνει στο κείμενο ${when(n.at)}, εκτός αν γίνει ένσταση.`);
     case 'objectedStarted': return personal(`Η ${n.on} μπήκε στις 3 μέρες`, n.inWindow
-      ? `Η ένστασή σου ${c} ισχύει ακόμα. Αν δεν την αποσύρεις ως ${when(n.at)}, η ${n.on} συνεχίζει προς την ψηφοφορία.`
+      ? n.needsBacker ? `Η ένστασή σου ${c} ισχύει ακόμα. Για να μετρήσει χρειάζεται να τη στηρίξει ένα ακόμα μέλος ως ${when(n.at)}.` : `Η ένστασή σου ${c} ισχύει ακόμα. Αν δεν την αποσύρεις ως ${when(n.at)}, η ${n.on} συνεχίζει προς την ψηφοφορία.`
       : `Έκανες την ένσταση ${c} νωρίτερα ή σε άλλη μορφή της. Πες ως ${when(n.at)} ότι ισχύει ακόμα, αλλιώς δεν θα μετρήσει.`);
     case 'objectedChanged': return personal(`Άλλαξε το κείμενο της ${n.on}`, `Η ένστασή σου ${c} έγινε στην προηγούμενη μορφή της. Δες τη νέα. Αν μπει ξανά στις 3 μέρες, πες τότε αν η ένσταση ισχύει ακόμα.`);
     case 'diverted': return personal(`Η ${c} συνεχίζει προς την ψηφοφορία`, 'Έγινε ένσταση μέσα στις 3 μέρες. Μπαίνει στο ψηφοδέλτιο αν φτάσει το όριο στηρίξεων.');
+    case 'seated': return personal(`Η ${c} πάει στην ψηφοφορία`, 'Πέρασε τις 3 μέρες, αλλά μια άλλη βελτίωση αλλάζει τις ίδιες λέξεις και έχει κι αυτή πολλές στηρίξεις. Θα διαλέξουν τα μέλη με ψήφο.');
+    case 'repeated': return { type: 'vote_started', title: 'Η τελική ψηφοφορία γίνεται ξανά', message: `«${title}»: ο έλεγχος της κάλπης βρήκε πρόβλημα στην καταμέτρηση. Χρειάζεται να ψηφίσεις ξανά.` };
     case 'merged': return personal(`Η ${c} μπήκε στο κείμενο`, `Το κείμενο «${title}» είναι τώρα στην έκδοση ${n.version}.`);
     case 'needsRebase': return personal(`Η ${c} χρειάζεται προσαρμογή`, `Άλλαξαν οι ίδιες λέξεις στην ενότητα. Προσάρμοσέ τη ως ${when(n.at)}, αλλιώς δεν θα συνεχίσει.`);
     case 'expired': return personal(`Η ${c} αποσύρθηκε`, `Δεν προσαρμόστηκε στο νέο κείμενο εγκαίρως.${n.at ? ` Ως ${when(n.at)} μπορεί να την αναλάβει άλλο μέλος.` : ''}`);
@@ -50,11 +52,11 @@ export function noticeWords(n: LivingNotice, title: string): { type: Notificatio
     };
     case 'changesCounted': return personal('Μετρήθηκαν οι αλλαγές', n.count ? `«${title}»: ${n.count === 1 ? 'μπήκε 1 αλλαγή' : `μπήκαν ${n.count} αλλαγές`}. Δες το νέο κείμενο.` : `«${title}»: το κείμενο μένει όπως είναι.`);
     case 'newRound': return personal('Νέος γύρος διαβούλευσης', `«${title}»: τα μέλη ζήτησαν έναν ακόμα γύρο.`);
-    case 'closed': return personal('Η διαβούλευση ολοκληρώθηκε', n.outcome === 'reject' ? `«${title}»: δεν εγκρίθηκε κείμενο.` : `«${title}»: το τελικό κείμενο επικυρώθηκε.`);
+    case 'closed': return personal('Η διαβούλευση ολοκληρώθηκε', n.outcome === 'reject' ? `«${title}»: δεν εγκρίθηκε κείμενο.` : n.outcome === 'kept' ? `«${title}»: δεν εγκρίθηκε νέο κείμενο και ισχύει αυτό που είχε εγκριθεί.` : `«${title}»: το τελικό κείμενο επικυρώθηκε.`);
     case 'stopped': return personal('Η διαβούλευση σταμάτησε', `«${title}»: αποσύρθηκε χωρίς απόφαση.`);
     // A kind of its own: nobody should miss it by switching off the ordinary news of proposals.
     case 'drawn': return { type: 'sortition_assigned', title: 'Κληρώθηκες για έλεγχο', message: `«${title}»: έλεγξε το αποτέλεσμα ως ${when(n.at)}. Αν δεν μπορείς, θα κληρωθεί άλλο μέλος.` };
-    case 'objection': return personal(`Ένσταση στη ${n.on}`, n.inWindow ? `Η ${c} έγινε μέσα στις 3 μέρες. Αν δεν αποσυρθεί, η ${n.on} συνεχίζει προς την ψηφοφορία.` : `Δες την ${c} και αν χρειάζεται, διόρθωσε τη ${n.on}.`);
+    case 'objection': return personal(`Ένσταση στη ${n.on}`, n.inWindow ? n.needsBacker ? `Η ${c} έγινε μέσα στις 3 μέρες. Αν τη στηρίξει ένα ακόμα μέλος, η ${n.on} συνεχίζει προς την ψηφοφορία.` : `Η ${c} έγινε μέσα στις 3 μέρες. Αν δεν αποσυρθεί, η ${n.on} συνεχίζει προς την ψηφοφορία.` : `Δες την ${c} και αν χρειάζεται, διόρθωσε τη ${n.on}.`);
     case 'question': return personal(`Ερώτηση για τη ${n.on}`, `Η ${c} περιμένει απάντηση.`);
     case 'answer': return personal(`Απαντήθηκε η ${c}`, 'Αν σε καλύπτει η απάντηση, σημείωσέ το.');
     case 'reply': return personal('Απάντηση στη συζήτηση', `Νέο σχόλιο στο «${title}».`);

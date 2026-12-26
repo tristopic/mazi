@@ -249,9 +249,15 @@ export function registerProposalLifecycleRoutes(app: Express): void {
       const alternatives = rows
         .filter(a => a.type === 'counter_proposal' && a.restyledText)
         .map(a => ({ id: a.id, optionId: `counter_${a.id}`, text: a.restyledText }));
+      // Amendments the author rejected and the members support: questions of the vote.
+      const asked = rows.filter(a => a.type !== 'counter_proposal' && a.restyledText).map(a => ({ id: a.id, text: a.text }));
+      const community = await communityRepo.getCommunity(proposal.communityId);
+      const { isLlmConfigured } = await import('../utils/llm-client');
       res.json({
         proposalId,
         status: proposal.status,
+        asked,
+        mayRefine: community?.synthesisMode !== 'vote' && isLlmConfigured(),
         finalText: proposal.finalText,
         ballotOptions: proposal.ballotOptions ?? null,
         alternatives,

@@ -97,10 +97,17 @@ describe.skipIf(!hasDatabase)('living text', () => {
     await back(b.id, 2, 7);
     const o = await L.visit(id, (s) => L.acts.object(s, c.actor(20), { targetId: b.id, title: 'Πολύ συχνά', body: '', issues: ['Τα μέλη δεν προλαβαίνουν'] }));
     expect(o.inWindowNo).toBe(1);
+    // One member alone does not stop it: a second one has to agree.
+    expect(await state(b.id)).toBe('3d');
+    // Their own support does not make two.
+    await back(o.id, 20, 21);
+    expect(await state(b.id)).toBe('3d');
+    await back(o.id, 22, 23);
     expect(await state(b.id)).toBe('tovote');
     await L.visit(id, (s) => L.acts.withdraw(s, c.actor(20), o.id));
     expect(await state(b.id)).toBe('3d');
     const again = await L.visit(id, (s) => L.acts.object(s, c.actor(21), { targetId: b.id, title: 'Κόστος', body: '', issues: ['Κοστίζει'] }));
+    await back(again.id, 22, 23);
     clock.pass(3.1); await tick();
     expect(await state(b.id)).toBe('tovote');
     await L.visit(id, (s) => L.acts.withdraw(s, c.actor(21), again.id));
@@ -115,6 +122,8 @@ describe.skipIf(!hasDatabase)('living text', () => {
     await back(b.id, 2, 7);
     expect(await state(b.id)).toBe('3d');
     await L.visit(id, (s) => L.acts.confirmObjection(s, c.actor(20), o.id));
+    expect(await state(b.id)).toBe('3d');
+    await back(o.id, 22, 23);
     expect(await state(b.id)).toBe('tovote');
     expect(await refusal(L.visit(id, (s) => L.acts.confirmObjection(s, c.actor(21), o.id)))).toBe('notOwn');
   });

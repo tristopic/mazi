@@ -26,10 +26,12 @@ export function governanceModelForType(type: CommunityType): CommunityGovernance
 export const COMMUNITY_SORTITION_MODES = ['absolute', 'percentage'] as const;
 export type CommunitySortitionMode = typeof COMMUNITY_SORTITION_MODES[number];
 
-// Who synthesizes the final text after deliberation. 'ai' is the default;
-// 'sortition' draws a jury but always falls back to AI when the jury cannot
-// form or does not respond in time.
-export const COMMUNITY_SYNTHESIS_MODES = ['ai', 'sortition'] as const;
+// What happens to an amendment the author rejected and many members support
+// when co-drafting closes. 'vote', the default: the members decide on it with
+// a question of its own, and the text is put together without AI. 'ai': it
+// enters the text, which an AI merges when one is set up. 'sortition': a drawn
+// jury writes the text, with 'ai' in its place when it cannot.
+export const COMMUNITY_SYNTHESIS_MODES = ['vote', 'ai', 'sortition'] as const;
 export type CommunitySynthesisMode = typeof COMMUNITY_SYNTHESIS_MODES[number];
 
 /**
@@ -113,6 +115,9 @@ export interface CommunitySettingsInput {
   sortitionMode?: unknown;
   sortitionResponseHours?: unknown;
   synthesisMode?: unknown;
+  drawTextCheck?: unknown;
+  drawCountCheck?: unknown;
+  drawGroups?: unknown;
   amendmentThreshold?: unknown;
   amendmentInclusionThreshold?: unknown;
   maxAmendmentsPerProposal?: unknown;
@@ -160,6 +165,9 @@ export interface CommunityCreateSettings {
   sortitionMode: CommunitySortitionMode;
   sortitionResponseHours: number;
   synthesisMode: CommunitySynthesisMode;
+  drawTextCheck: boolean;
+  drawCountCheck: boolean;
+  drawGroups: boolean;
   amendmentThreshold: string;
   amendmentInclusionThreshold: string;
   maxAmendmentsPerProposal: number;
@@ -203,7 +211,11 @@ const DEFAULT_COMMUNITY_SETTINGS = {
   sortitionSize: 12,
   sortitionMode: 'absolute',
   sortitionResponseHours: 72,
-  synthesisMode: 'ai',
+  synthesisMode: 'vote',
+  // Drawing members by lot is off unless a community switches it on.
+  drawTextCheck: false,
+  drawCountCheck: false,
+  drawGroups: false,
   amendmentThreshold: '0.5',
   amendmentInclusionThreshold: '0.6',
   maxAmendmentsPerProposal: -1,
@@ -243,6 +255,11 @@ const DEFAULT_COMMUNITY_SETTINGS = {
  * Kept in step with the column default in `communities`.
  */
 export const DEFAULT_AMENDMENT_INCLUSION_THRESHOLD = Number(DEFAULT_COMMUNITY_SETTINGS.amendmentInclusionThreshold);
+
+/** Whether a community draws members by lot anywhere. */
+export function drawsMembers(c: { synthesisMode?: string | null; drawTextCheck?: boolean | null; drawCountCheck?: boolean | null; drawGroups?: boolean | null }): boolean {
+  return c.synthesisMode === 'sortition' || !!c.drawTextCheck || !!c.drawCountCheck || !!c.drawGroups;
+}
 
 /**
  * The jury a community's settings call for when it writes a final text.
@@ -384,6 +401,9 @@ export function sanitizeCommunityCreateInput(input: CommunitySettingsInput): Com
     sortitionMode: enumValue(input.sortitionMode, COMMUNITY_SORTITION_MODES, DEFAULT_COMMUNITY_SETTINGS.sortitionMode ?? 'absolute', 'Invalid sortition mode'),
     sortitionResponseHours: integerValue(input.sortitionResponseHours, DEFAULT_COMMUNITY_SETTINGS.sortitionResponseHours ?? 72, 1, 720, 'sortitionResponseHours must be between 1 and 720'),
     synthesisMode: enumValue(input.synthesisMode, COMMUNITY_SYNTHESIS_MODES, DEFAULT_COMMUNITY_SETTINGS.synthesisMode, 'Invalid synthesis mode'),
+    drawTextCheck: booleanValue(input.drawTextCheck, DEFAULT_COMMUNITY_SETTINGS.drawTextCheck),
+    drawCountCheck: booleanValue(input.drawCountCheck, DEFAULT_COMMUNITY_SETTINGS.drawCountCheck),
+    drawGroups: booleanValue(input.drawGroups, DEFAULT_COMMUNITY_SETTINGS.drawGroups),
     amendmentThreshold: decimalString(input.amendmentThreshold, DEFAULT_COMMUNITY_SETTINGS.amendmentThreshold ?? '0.5', 0, 1, 'amendmentThreshold must be between 0 and 1'),
     amendmentInclusionThreshold: decimalString(input.amendmentInclusionThreshold, DEFAULT_COMMUNITY_SETTINGS.amendmentInclusionThreshold, 0, 1, 'amendmentInclusionThreshold must be between 0 and 1'),
     maxAmendmentsPerProposal: unlimitedOrPositiveInteger(input.maxAmendmentsPerProposal, DEFAULT_COMMUNITY_SETTINGS.maxAmendmentsPerProposal ?? -1, 'maxAmendmentsPerProposal must be -1 or greater than 0'),
@@ -537,7 +557,7 @@ export function sanitizeCommunityUpdateInput(input: CommunitySettingsInput): Com
     const value = optionalEnumValue(input[key], MAJORITY_RULES, `Invalid ${key}`);
     if (value !== undefined) updates[key] = value;
   }
-  for (const key of ['statuteEnabled', 'electionEnabled', 'pollEnabled', 'electionNominationsEnabled', 'pollSuggestionsEnabled'] as const) {
+  for (const key of ['drawTextCheck', 'drawCountCheck', 'drawGroups', 'statuteEnabled', 'electionEnabled', 'pollEnabled', 'electionNominationsEnabled', 'pollSuggestionsEnabled'] as const) {
     const value = optionalBoolean(input[key]);
     if (value !== undefined) updates[key] = value;
   }

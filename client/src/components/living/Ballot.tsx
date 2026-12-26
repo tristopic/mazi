@@ -226,7 +226,7 @@ function Question({ q, ballot, answer, onAnswer, seed }: { q: AnyQuestion; ballo
     <div className="space-y-3">
       {unanswered.map((i) => <Notice key={i.id} tone="info" title={t('living.ballot.unanswered', { code: i.code, n: i.metooCount })}>{titleOf(i, 160)}</Notice>)}
       {q.kind === 'section' && q.options.some((o) => packages[o]) && <Notice tone="info" title={t('living.ballot.pkg.title')}>{t('living.ballot.pkg.note')}</Notice>}
-      <p className="ag-reading-notice text-ink">{t(q.kind === 'text' ? 'living.ballot.how.final' : 'living.ballot.how')}</p>
+      <p className="ag-reading-notice text-ink">{t(q.kind === 'text' ? 'living.ballot.how.final' : 'living.ballot.how')}{q.kind === 'section' && !!l.rules.minAnswers && l.rules.minAnswers > 1 && ` ${t('living.ballot.minAnswers', { n: l.rules.minAnswers })}`}</p>
       <ol className="space-y-2.5">
         {order.map((i) => (
           <li key={i} className={cn('flex flex-wrap items-start gap-3 rounded-sm border p-3', ranks[i] > 0 ? 'border-2 border-ag-vote-solid p-[11px]' : 'border-line', q.kind === 'section' && packages[q.options[i]] && 'border-l-[5px] border-l-ag-vote-solid', answer === null && 'opacity-60')}>

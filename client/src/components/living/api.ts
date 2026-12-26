@@ -23,32 +23,38 @@ export interface Block { id: number; kind: 'title' | 'chapter' | 'article' | 'he
 export interface Item {
   id: number; type: ItemType; code: string; blockId: number | null; targetId: number | null; parentId: number | null; authorId: number; ownerId: number; path: Path;
   title: string | null; excerpt: string; supportCount: number; metooCount: number; answerCount: number; commentCount: number; issues: string[]; needs: number[];
+  /** Members behind an objection besides its maker. */
+  backers?: number; seatedAt?: string | null;
   windowNo: number; windowEndsAt: string | null; divertedAt: string | null; inWindowNo: number | null; needsRebaseSince: string | null; withdrawnAt: string | null; mergedAt: string | null;
   outcome: 'won' | 'lost' | null; solvedAt: string | null; createdAt: string; rev: number;
   state: ItemState; limit: number; issueStates: IssueState[]; strong: boolean; objections: number;
 }
 
+export interface BoxCheck { at: string; ok: boolean; enough: boolean; ballots: number; signatures: number; chain: boolean; recount: boolean }
+
 export interface Election {
   no: number; kind: 'change' | 'final'; cycle: number; ballot: ChangeBallot | FinalBallot; eligible: number; membersUntil: string; opensAt: string; closesAt: string; closedAt: string | null;
-  result: { questions: QuestionCount[]; ballots: number; invalid: number; issued?: number; change?: ChangeResult; final?: FinalResult } | null;
+  result: { questions: QuestionCount[]; ballots: number; invalid: number; issued?: number; box?: BoxCheck; change?: ChangeResult; final?: FinalResult } | null;
   cast: number | null; mayVote: boolean;
 }
 export interface Check { id: number; userId: number; dueAt: string; doneAt: string | null; replacedAt: string | null; verdict: 'ok' | 'problem' | null; note: string | null }
-export interface Flag { id: number; kind: 'conflict' | 'dispute'; authorId: number; blockA: string | null; blockB: string | null; reason: string; status: 'open' | 'confirmed' | 'rejected'; answer: string | null }
+export interface Flag { id: number; kind: 'conflict' | 'dispute'; authorId: number; blockA: string | null; blockB: string | null; reason: string; status: 'open' | 'confirmed' | 'rejected'; answer: string | null; supports?: number }
 export type Stance = 'pos' | 'neu' | 'neg';
-export type MarkKind = 'metoo' | 'useful' | 'follow' | 'save';
+export type MarkKind = 'metoo' | 'useful' | 'follow' | 'save' | 'agree';
 
 export interface Overview {
   proposalId: number; communityId: number; step: number; cycle: number; rules: LivingRules; testPace: boolean;
   openedAt: string | null; tidyAt: string | null; quietAt: string | null; freezeAt: string | null; lockAt: string | null; lockedAt: string | null; stepDueAt: string | null;
-  outcome: 'new' | 'fast' | 'none' | 'reject' | 'withdrawn' | null; closedAt: string | null; phase: Phase; version: { major: number; minor: number };
+  outcome: 'new' | 'fast' | 'none' | 'reject' | 'withdrawn' | 'kept' | null; closedAt: string | null; phase: Phase; version: { major: number; minor: number };
+  /** What an earlier round adopted: in force while this one runs. */
+  kept?: { electionNo: number; option: 'fast' | 'none'; major: number; minor: number; at: string } | null;
   blocks: Block[]; items: Item[]; talkCounts: Record<number, number>;
   versions: { major: number; minor: number; cycle: number; kind: 'published' | 'fast' | 'ballot' | 'conflict' | 'final'; itemId: number | null; textHash: string; createdAt: string }[];
   elections: Election[]; review: { checks: Check[]; flags: Flag[] } | null;
   /** The confirmed inconsistencies the running final ballot asks about, from a server that sends them. */
   conflicts?: Flag[];
   viewer: {
-    id: number | null; member: boolean; supports: { itemId: number; rev: number }[]; marks: { kind: MarkKind; target: 'item' | 'comment' | 'argument'; targetId: number }[];
+    id: number | null; member: boolean; supports: { itemId: number; rev: number }[]; marks: { kind: MarkKind; target: 'item' | 'comment' | 'argument' | 'flag'; targetId: number }[];
     opinions: { itemId: number; stance: Stance }[]; checks: { electionNo: number; doneAt: string | null; replacedAt: string | null; dueAt: string }[];
   };
   people: People;
@@ -154,7 +160,7 @@ export interface Living extends Overview {
   /** Supported once, in words that have changed since: that support no longer counts. */
   supportedBefore: Set<number>;
   opinionOn: Map<number, Stance>;
-  marked: (kind: MarkKind, target: 'item' | 'comment' | 'argument', id: number) => boolean;
+  marked: (kind: MarkKind, target: 'item' | 'comment' | 'argument' | 'flag', id: number) => boolean;
   /** Why an act is not possible now, '' when it is. The server asks the same function. */
   why: (act: Act, item?: Item | null) => Refusal;
   election: Election | null;
@@ -179,9 +185,12 @@ export function useLiving(id: number): { data: Living | undefined; error: Error 
     const supportedBefore = new Set(o.viewer.supports.map((s) => s.itemId).filter((x) => itemById.has(x) && !supports.has(x)));
     const marks = new Set(o.viewer.marks.map((m) => `${m.kind}/${m.target}/${m.targetId}`));
     const openObjections = o.items.filter((i) => i.type === 'objection' && i.ownerId === me && (i.state === 'oOpen' || i.state === 'oPart')).length;
+    const openImprovements = o.items.filter((i) => i.type === 'improvement' && i.ownerId === me && !i.withdrawnAt && !i.mergedAt && !i.outcome).length;
+    const openQuestions = o.items.filter((i) => i.type === 'question' && i.ownerId === me && !i.withdrawnAt && !i.solvedAt && i.answerCount === 0).length;
+    const inWindow = (it: Item) => { const on = it.type === 'objection' && it.targetId ? itemById.get(it.targetId) : undefined; return !!on?.windowEndsAt && it.inWindowNo === on.windowNo; };
     const viewerOf = (it?: Item | null): Viewer => ({
       member: o.viewer.member, isMaker: !!it && it.ownerId === me, supports: !!it && supports.has(it.id),
-      objects: !!it && (against.get(it.id) ?? []).some((x) => x.ownerId === me), openObjections,
+      objects: !!it && (against.get(it.id) ?? []).some((x) => x.ownerId === me), openObjections, openImprovements, openQuestions,
     });
     return {
       ...o, id, me, clock, itemById, itemByCode: new Map(o.items.map((i) => [i.code, i])), blockById: new Map(o.blocks.map((b) => [b.id, b])),
@@ -189,7 +198,7 @@ export function useLiving(id: number): { data: Living | undefined; error: Error 
       supports, supportedBefore, opinionOn: new Map(o.viewer.opinions.map((x) => [x.itemId, x.stance])), marked: (k, target, x) => marks.has(`${k}/${target}/${x}`),
       why: (act, it) => why(
         act, { step: o.step, now: clock(), quietAt: at(o.quietAt), freezeAt: at(o.freezeAt), lockAt: at(o.lockAt) } satisfies Clock, viewerOf(it),
-        it ? { type: it.type, state: it.state, withdrawnAt: at(it.withdrawnAt) } : null, o.rules, !!o.closedAt,
+        it ? { type: it.type, state: it.state, withdrawnAt: at(it.withdrawnAt), inWindow: inWindow(it) } : null, o.rules, !!o.closedAt,
       ),
       election: o.elections[o.elections.length - 1] ?? null,
       nameOf: (x, extra) => { const p = x ? extra?.[x] ?? o.people[x] : undefined; return p?.name || p?.username || '—'; },

@@ -13,6 +13,9 @@ import { users } from "./users";
 // Every write locks the deliberation's row first (see
 // server/storage/deliberations.ts), so each one sees a settled picture.
 
+/** What was adopted in an earlier round: which election, which version of the text, and when it took effect. */
+export interface KeptText { electionNo: number; option: 'fast' | 'none'; major: number; minor: number; at: string }
+
 export const deliberations = pgTable("deliberations", {
   proposalId: integer("proposal_id").primaryKey().references(() => proposals.id, { onDelete: "cascade" }),
   communityId: integer("community_id").notNull().references(() => communities.id, { onDelete: "cascade" }),
@@ -38,7 +41,9 @@ export const deliberations = pgTable("deliberations", {
   sourceSeq: integer("source_seq").notNull().default(0),
   commentSeq: integer("comment_seq").notNull().default(0),
   electionNo: smallint("election_no").notNull().default(0),
-  outcome: text("outcome").$type<'new' | 'fast' | 'none' | 'reject' | 'withdrawn'>(),
+  outcome: text("outcome").$type<'new' | 'fast' | 'none' | 'reject' | 'withdrawn' | 'kept'>(),
+  // The text a final vote adopted before another round began. It is in force meanwhile, and stays if that round adopts none.
+  kept: jsonb("kept").$type<KeptText>(),
   closedAt: timestamp("closed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (t) => ({
@@ -115,6 +120,10 @@ export const deliberationItems = pgTable("deliberation_items", {
   windowEndsAt: timestamp("window_ends_at"),
   queuedAt: timestamp("queued_at"),
   divertedAt: timestamp("diverted_at"),
+  // Its 3 days ended on the same words as one with the ballot limit: both are voted on.
+  seatedAt: timestamp("seated_at"),
+  // The 3-day period that was given a day more, so that it is given once.
+  extendedNo: integer("extended_no"),
   // On an objection: the 3-day period of its target it was made (or confirmed) in.
   inWindowNo: integer("in_window_no"),
   needsRebaseSince: timestamp("needs_rebase_since"),
@@ -217,8 +226,8 @@ export const deliberationOpinions = pgTable("deliberation_opinions", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (t) => ({ pk: primaryKey({ columns: [t.itemId, t.userId] }) }));
 
-export type MarkKind = 'metoo' | 'useful' | 'follow' | 'save';
-export type MarkTarget = 'item' | 'comment' | 'argument';
+export type MarkKind = 'metoo' | 'useful' | 'follow' | 'save' | 'agree';
+export type MarkTarget = 'item' | 'comment' | 'argument' | 'flag';
 export const deliberationMarks = pgTable("deliberation_marks", {
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   kind: text("kind").$type<MarkKind>().notNull(),
@@ -228,6 +237,20 @@ export const deliberationMarks = pgTable("deliberation_marks", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (t) => ({ pk: primaryKey({ columns: [t.userId, t.kind, t.target, t.targetId] }) }));
 
+/** What anyone can check about a ballot box, checked. `ok` when all of it holds. */
+export interface BoxCheck {
+  at: string;
+  ok: boolean;
+  /** Not more ballots than signatures given out. */
+  enough: boolean;
+  ballots: number;
+  signatures: number;
+  /** The chain of ballots is unbroken: none was changed, added or taken out. */
+  chain: boolean;
+  /** Counting the box again gives the same numbers. */
+  recount: boolean;
+}
+
 /** What a closed election holds: the count per question and what it decided. */
 export interface ElectionResult {
   questions: QuestionCount[];
@@ -235,6 +258,8 @@ export interface ElectionResult {
   invalid: number;
   /** Signatures given out, only when there are more ballots than that: something is wrong with the count. */
   issued?: number;
+  /** The automatic check of the ballot box: after the count, and again when certification ends. */
+  box?: BoxCheck;
   change?: ChangeResult;
   final?: FinalResult;
 }

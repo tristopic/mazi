@@ -25,6 +25,8 @@ const REASONS: Record<string, Record<Lang, string>> = {
   objecting: { el: 'Έχεις κάνει ένσταση σε αυτή. Απόσυρέ την πρώτα.', en: 'You have objected to it. Withdraw your objection first.' },
   objectedAlready: { el: 'Έχεις ήδη ανοιχτή ένσταση εδώ.', en: 'You already have an open objection here.' },
   objectionCap: { el: 'Έχεις ήδη 5 ανοιχτές ενστάσεις, το όριο κάθε μέλους. Απόσυρε μία ή περίμενε να κλείσει.', en: 'You already have 5 open objections, the limit for each member. Withdraw one or wait for one to close.' },
+  improvementCap: { el: 'Έχεις ήδη 10 ανοιχτές βελτιώσεις, το όριο κάθε μέλους. Απόσυρε μία ή περίμενε να κλείσει.', en: 'You already have 10 open improvements, the limit for each member. Withdraw one or wait until one is settled.' },
+  questionCap: { el: 'Έχεις ήδη 10 ερωτήσεις χωρίς απάντηση. Περίμενε να απαντηθεί κάποια ή απόσυρε μία.', en: 'You already have 10 unanswered questions. Wait for an answer or withdraw one.' },
   adoptWindow: { el: 'Πέρασαν οι 7 ημέρες που μπορούσε να την αναλάβει άλλο μέλος.', en: 'The 7 days in which another member could take it over have passed.' },
   answered: { el: 'Η ερώτηση έχει κλείσει.', en: 'The question is closed.' },
   notFound: { el: 'Δεν βρέθηκε.', en: 'Not found.' },

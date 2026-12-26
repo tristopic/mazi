@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq, sql } from 'drizzle-orm';
 import { hasDatabase } from '../helpers/database';
-import { TEXT, handClock, makeCommunity, makeText, removeCommunity, type TestCommunity } from '../helpers/living';
+import { TEXT, handClock, makeCommunity, makeText, removeCommunity, sign, type TestCommunity } from '../helpers/living';
 import { ballotSizes, encodeBallot } from '../../shared/living';
 
 describe.skipIf(!hasDatabase)('a living text under pressure', () => {
@@ -27,7 +27,12 @@ describe.skipIf(!hasDatabase)('a living text under pressure', () => {
     return run((s) => L.acts.improve(s, c.actor(who), { blockId: b.id, text: b.text.replace(from, to), baseRev: b.rev, body: 'Γιατί', path: 'fast', ...extra }));
   };
   const back = async (item: number, from: number, to: number) => { for (let i = from; i < to; i++) await run((s) => L.acts.support(s, c.actor(i), item, true)); };
-  const object = (who: number, targetId: number, issues = ['α']) => run((s) => L.acts.object(s, c.actor(who), { targetId, title: 'Όχι', body: '', issues }));
+  /** An objection, with the second member it needs to count in the 3 days. */
+  const object = async (who: number, targetId: number, second: number | null = 39) => {
+    const o = await run((s) => L.acts.object(s, c.actor(who), { targetId, title: 'Όχι', body: '', issues: ['α'] }));
+    if (second !== null) await run((s) => L.acts.support(s, c.actor(second), o.id, true));
+    return o;
+  };
   const edit = async (who: number, item: number, change: (t: string) => string) => {
     const it = (await S.deliberationRepo.itemsById(id, [item]))[0];
     return run((s) => L.acts.edit(s, c.actor(who), item, { text: change(it.text!), baseRev: it.baseRev! }));
@@ -50,6 +55,7 @@ describe.skipIf(!hasDatabase)('a living text under pressure', () => {
     const e = (await S.deliberationRepo.election(id, (await get()).electionNo))!;
     const questions = e.ballot.questions as any[];
     const choice = encodeBallot(e.no, ballotSizes(questions), questions.map((q) => { const w = pick(q); return w ? q.options.map((o: string) => w.indexOf(o) + 1) : null; }));
+    await sign(c, id, e.no, n);
     for (let i = 0; i < n; i++) await S.proposalRepo.castAnonymousBallot(id, Buffer.from(`stands-${id}-${token++}`).toString('base64'), choice, { replace: true });
   };
 
@@ -275,9 +281,10 @@ describe.skipIf(!hasDatabase)('a living text under pressure', () => {
     await pass(7);
     return { q, p, x };
   };
-  const drawn = async () => (await S.deliberationRepo.checksAndFlags(id, (await get()).electionNo)).checks.filter((k) => !k.replacedAt).map((k) => ({ id: k.userId, member: true }));
+  const drawn = async () => (await S.deliberationRepo.checksAndFlags(await get(), (await get()).electionNo)).checks.filter((k) => !k.replacedAt).map((k) => ({ id: k.userId, member: true }));
 
   it('takes only conflicts that can be, answered by someone else, and never cuts a package in half', async () => {
+    id = await makeText(c, { drawnText: true });
     const { q, p, x } = await newText();
     expect((await told('% κέρδισε στην ψηφοφορία')).map((n) => n.title).sort()).toEqual([q, p, x].map((i) => `Η ${i.code} κέρδισε στην ψηφοφορία`).sort());
     const flag = (who: { id: number; member: boolean }, a: string, b: string) => run((s) => L.acts.flagConflict(s, who, a, b, 'x'));
@@ -309,6 +316,7 @@ describe.skipIf(!hasDatabase)('a living text under pressure', () => {
   });
 
   it('draws those who were members at the lock, tells them whatever they switched off, and hears a problem with its reason', async () => {
+    id = await makeText(c, { drawnText: true });
     const { communityMembers, jobs } = await import('../../shared/schema') as any;
     const x = await improve(0, '3.2', '30', '15', { path: 'vote' });
     await back(x.id, 10, 25);
@@ -347,7 +355,7 @@ describe.skipIf(!hasDatabase)('a living text under pressure', () => {
     const o = await object(20, old.id);
     const x = await improve(3, '3.3', '1/5', '1/9', { path: 'vote' });
     await back(x.id, 10, 25);
-    await pass(21); await cast(9, () => [x.code]); await pass(7); await pass(2);
+    await pass(21); await cast(10, () => [x.code]); await pass(7); await pass(2);
     await cast(9, (q) => (q.kind === 'text' ? ['none', 'reject'] : ['round']));
     await pass(7);
     expect(await pass(3)).toMatchObject({ cycle: 2, step: 3 });

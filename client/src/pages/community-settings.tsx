@@ -42,6 +42,9 @@ interface CommunitySettingsForm extends VoteRulesForm {
   sortitionMode: CommunitySortitionMode;
   sortitionResponseHours: number;
   synthesisMode: CommunitySynthesisMode;
+  drawTextCheck: boolean;
+  drawCountCheck: boolean;
+  drawGroups: boolean;
   amendmentThreshold: string;
   amendmentInclusionThreshold: string;
   maxAmendmentsPerProposal: number;
@@ -74,7 +77,10 @@ function toForm(community: Community): CommunitySettingsForm {
     sortitionSize: community.sortitionSize ?? 12,
     sortitionMode: (community.sortitionMode as CommunitySortitionMode) || 'absolute',
     sortitionResponseHours: community.sortitionResponseHours ?? 72,
-    synthesisMode: ((community as any).synthesisMode as CommunitySynthesisMode) || 'ai',
+    synthesisMode: ((community as any).synthesisMode as CommunitySynthesisMode) || 'vote',
+    drawTextCheck: !!community.drawTextCheck,
+    drawCountCheck: !!community.drawCountCheck,
+    drawGroups: !!community.drawGroups,
     amendmentThreshold: String(community.amendmentThreshold ?? '0.5'),
     amendmentInclusionThreshold: String((community as any).amendmentInclusionThreshold ?? '0.6'),
     maxAmendmentsPerProposal: community.maxAmendmentsPerProposal ?? -1,
@@ -395,36 +401,49 @@ export default function CommunitySettingsPage() {
                     <Select value={form.synthesisMode} onValueChange={(value) => update('synthesisMode', value as CommunitySynthesisMode)}>
                       <SelectTrigger id="synthesisMode"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="ai">{t('community.synthesis_mode_ai') || 'AI (προεπιλογή)'}</SelectItem>
-                        <SelectItem value="sortition">{t('community.synthesis_mode_sortition') || 'Κληρωτό σώμα (με AI ως εφεδρεία)'}</SelectItem>
+                        <SelectItem value="vote">{t('community.synthesis_mode_vote')}</SelectItem>
+                        <SelectItem value="ai">{t('community.synthesis_mode_ai')}</SelectItem>
+                        <SelectItem value="sortition">{t('community.synthesis_mode_sortition')}</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-xs text-muted-foreground">
-                      {t('community.synthesis_mode_help')
-                        || 'Ποιος γράφει το τελικό κείμενο όταν κλείνει η συνδιαμόρφωση. Με «Κληρωτό σώμα», σώμα κληρώνεται μόνο όταν τα μέλη στηρίζουν έντονα μια τροποποίηση που απέρριψε ο συντάκτης (βλ. «Όριο σήματος τροπολογίας»)· τις άλλες προτάσεις τις συνθέτει το AI. Αν το σώμα δεν σχηματιστεί ή δεν υποβάλει κείμενο εγκαίρως, τη σύνθεση αναλαμβάνει το AI ώστε η πρόταση να μην κολλήσει.'}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{t('community.synthesis_mode_help')}</p>
                   </div>
 
-                  <div className="grid gap-4 md:grid-cols-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="sortitionSize">{t('community.sortition_size')}</Label>
-                      <Input id="sortitionSize" type="number" min="3" max="500" value={form.sortitionSize} onChange={(e) => update('sortitionSize', Number(e.target.value))} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="sortitionMode">{t('community.sortition_mode')}</Label>
-                      <Select value={form.sortitionMode} onValueChange={(value) => update('sortitionMode', value as CommunitySortitionMode)}>
-                        <SelectTrigger id="sortitionMode"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="absolute">{t('community.sortition_mode_absolute')}</SelectItem>
-                          <SelectItem value="percentage">{t('community.sortition_mode_percentage')}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="sortitionResponseHours">{t('community.sortition_response_hours')}</Label>
-                      <Input id="sortitionResponseHours" type="number" min="1" max="720" value={form.sortitionResponseHours} onChange={(e) => update('sortitionResponseHours', Number(e.target.value))} />
-                    </div>
+                  <div className="space-y-4 rounded-lg border border-line p-4">
+                    {([['drawTextCheck', 'draw_text_check'], ['drawCountCheck', 'draw_count_check'], ['drawGroups', 'draw_groups']] as const).map(([key, label]) => (
+                      <div key={key} className="flex items-start justify-between gap-4">
+                        <Label htmlFor={key} className="flex-1 cursor-pointer font-normal">
+                          <span className="block text-sm text-ink">{t(`community.${label}`)}</span>
+                          <span className="mt-0.5 block text-xs text-ink-faint">{t(`community.${label}_help`)}</span>
+                        </Label>
+                        <Switch id={key} data-testid={`toggle-${key}`} checked={form[key]} onCheckedChange={(on) => update(key, on)} />
+                      </div>
+                    ))}
                   </div>
+
+                  {/* How many are drawn, and how long they have: only where a drawn body is asked for. */}
+                  {(form.synthesisMode === 'sortition' || form.drawGroups) && (
+                    <div className="grid gap-4 md:grid-cols-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="sortitionSize">{t('community.sortition_size')}</Label>
+                        <Input id="sortitionSize" type="number" min="3" max="500" value={form.sortitionSize} onChange={(e) => update('sortitionSize', Number(e.target.value))} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="sortitionMode">{t('community.sortition_mode')}</Label>
+                        <Select value={form.sortitionMode} onValueChange={(value) => update('sortitionMode', value as CommunitySortitionMode)}>
+                          <SelectTrigger id="sortitionMode"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="absolute">{t('community.sortition_mode_absolute')}</SelectItem>
+                            <SelectItem value="percentage">{t('community.sortition_mode_percentage')}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="sortitionResponseHours">{t('community.sortition_response_hours')}</Label>
+                        <Input id="sortitionResponseHours" type="number" min="1" max="720" value={form.sortitionResponseHours} onChange={(e) => update('sortitionResponseHours', Number(e.target.value))} />
+                      </div>
+                    </div>
+                  )}
                 </section>
 
                 <section className="space-y-4">

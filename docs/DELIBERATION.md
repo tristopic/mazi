@@ -7,7 +7,7 @@ and how the final text and the ballot options are produced.
 
 ```
 draft → review (LLM validation) → community_signal (deliberation) → voting → decided
-                                        └→ sortition_synthesis → voting   (opt-in, see Synthesis modes)
+                                        └→ sortition_synthesis → voting   (off unless a community turns it on, see Synthesis modes)
 ```
 
 - **review** — the LLM scores the proposal. Low confidence returns it to the
@@ -28,8 +28,8 @@ Any community member can submit either during deliberation:
 |---|---|---|
 | Intent | improve/change the proposal text | a competing alternative vision |
 | Reviewed by | the **proposal author** (accept / reject with justification) | the proposal author (accept / reject) |
-| If accepted | AI merges it into the final text | it is restyled by AI and becomes a **separate ballot option** |
-| If rejected | members vote ⬆️ disagree / ⬇️ agree with the rejection; ≥ max(threshold, 70%) disagreement = community override → included anyway | same override rule → stands on the ballot anyway |
+| If accepted | it is merged into the final text | it becomes a **separate ballot option** |
+| If rejected | members vote ⬆️ disagree / ⬇️ agree with the rejection; with enough disagreement it becomes a question of the vote (mode `vote`), or enters anyway (≥ max(threshold, 70%), other modes) | same rule → stands on the ballot anyway |
 | UI colour | default card | **violet accent** (`antip` design token), in the deliberation panel and on the ballot |
 
 Unreviewed (pending) amendments are dropped when the phase ends, unless the
@@ -66,7 +66,14 @@ When deliberation ends, `buildBallotOptions` freezes the ballot:
 
 Who produces the final text after deliberation:
 
-- **`ai` (default for every community).** The AI merges accepted +
+- **`vote` (default).** No AI and nobody drawn. The accepted amendments are
+  put into the text as written. One that the author rejected and members
+  support (net support ≥ `amendmentThreshold`, at least 3 votes on it) goes on
+  the ballot: as another version of its article in a statute, or as a yes/no
+  question of its own under the whole text (`buildAmendmentBallot` in
+  `shared/article-ballot.ts`). Where the ballot has no place for it (it names
+  no article, or counter-proposals already stand on the ballot) it enters the text.
+- **`ai`.** Where an AI is set up, it merges accepted +
   community-overridden amendments into the vote-ready text and restyles
   qualifying counter-proposals; the vote opens immediately at phase end.
 - **`sortition` (opt-in).** When flagged amendments exist, a drawn jury
@@ -78,9 +85,13 @@ Who produces the final text after deliberation:
     the AI-prefilled text stands and the vote opens. A silent jury can no
     longer archive a proposal.
 
+Migration 0083 moved every community that had `sortition` to `vote`; a
+proposal that already had a drawn body finishes with it. Admin groups by lot
+have a switch of their own (`drawGroups`), off by default.
+
 The setting lives in community settings (managed communities: admin edit;
 autonomous communities: liquid member vote like every governable setting).
-Requests to enter `sortition_synthesis` in an `ai`-mode community are
+Requests to enter `sortition_synthesis` in any other community are
 transparently routed to `voting`.
 
 ## Advancing the phase manually

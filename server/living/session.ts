@@ -13,7 +13,7 @@
 import { deliberationRepo } from '../storage';
 import type { DeliberationTx } from '../storage/deliberations';
 import type { DeliberationItem } from '@shared/schema';
-import { improvementState, offeredCodes, onVotePath, phaseOf, type ChangeBallot, type Clock, type ImprovementFacts, type ImprovementState, type Phase, type Refusal } from '@shared/living';
+import { ballotNeed, improvementState, offeredCodes, onVotePath, phaseOf, type ChangeBallot, type Clock, type ImprovementFacts, type ImprovementState, type Phase, type Refusal } from '@shared/living';
 import { advance } from './clock';
 import { deliver, type LivingNotice } from './notices';
 import { followUpsDone } from '../utils/notifications';
@@ -55,7 +55,7 @@ export class Session {
 
   /** After the lock: enough supports and still not on the ballot that was made. */
   private async leftOut(it: DeliberationItem): Promise<boolean> {
-    if (!this.d.lockedAt || it.supportCount < this.rules.limits.ballot) return false;
+    if (!this.d.lockedAt || it.supportCount < ballotNeed(it, this.rules.limits)) return false;
     const e = (await this.t.elections()).find((x) => x.kind === 'change' && x.cycle === it.cycle);
     return !e || !offeredCodes(e.ballot as ChangeBallot).has(it.code);
   }

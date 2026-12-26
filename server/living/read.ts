@@ -49,7 +49,7 @@ export async function cards(d: Deliberation, now = livingNow()): Promise<ItemCar
     const against = objectionsOn.get(f.id) ?? [];
     const common = { ...f, issueStates: [] as ItemCard['issueStates'], strong: false, objections: against.length };
     if (f.type === 'improvement') {
-      const windowObjection = !!f.windowEndsAt && against.some((o) => o.inWindowNo === f.windowNo && o.ownerId !== f.ownerId && issuesOf(o).some((x) => x !== 'ok'));
+      const windowObjection = !!f.windowEndsAt && against.some((o) => o.inWindowNo === f.windowNo && o.ownerId !== f.ownerId && o.backers >= (d.rules.objectionBackers ?? 0) && issuesOf(o).some((x) => x !== 'ok'));
       const it = { ...f, windowObjection, leftOut: !!d.lockedAt && !offered.has(f.code) };
       return { ...common, state: improvementState(it, limits, phase), limit: supportLimit(it, limits, phase) };
     }
@@ -80,13 +80,13 @@ async function makeShared(d: Deliberation, now: Date) {
     deliberationRepo.blocks(d), cards(d, now), deliberationRepo.versions(d.proposalId), deliberationRepo.elections(d.proposalId), deliberationRepo.talkCounts(d.proposalId),
   ]);
   const last = elections[elections.length - 1];
-  const review = last?.closedAt ? await deliberationRepo.checksAndFlags(d.proposalId, last.no) : null;
+  const review = last?.closedAt ? await deliberationRepo.checksAndFlags(d, last.no) : null;
   // The final ballot asks about paragraphs that do not fit: who votes needs the reason too, and it was given after the vote before.
   const asked = last?.kind === 'final' ? elections.find((e) => e.kind === 'change' && e.cycle === last.cycle) : undefined;
-  const conflicts = asked ? (await deliberationRepo.checksAndFlags(d.proposalId, asked.no)).flags.filter((f) => f.kind === 'conflict' && f.status === 'confirmed') : [];
-  const { proposalId, communityId, step, cycle, rules, testPace, openedAt, tidyAt, quietAt, freezeAt, lockAt, lockedAt, stepDueAt, versionMajor, versionMinor, outcome, closedAt } = d;
+  const conflicts = asked ? (await deliberationRepo.checksAndFlags(d, asked.no)).flags.filter((f) => f.kind === 'conflict' && f.status === 'confirmed') : [];
+  const { proposalId, communityId, step, cycle, rules, testPace, openedAt, tidyAt, quietAt, freezeAt, lockAt, lockedAt, stepDueAt, versionMajor, versionMinor, outcome, closedAt, kept: keptText } = d;
   const page = {
-    proposalId, communityId, step, cycle, rules, testPace, openedAt, tidyAt, quietAt, freezeAt, lockAt, lockedAt, stepDueAt, outcome, closedAt,
+    proposalId, communityId, step, cycle, rules, testPace, openedAt, tidyAt, quietAt, freezeAt, lockAt, lockedAt, stepDueAt, outcome, closedAt, kept: keptText,
     phase: phaseOf(clockOf(d, now)) as Phase, version: { major: versionMajor, minor: versionMinor },
     blocks: blocks.map(({ id, kind, code, article, marker, text, rev }) => ({ id, kind, code, article, marker, text, rev })),
     items, talkCounts,

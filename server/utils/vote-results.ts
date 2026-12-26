@@ -20,9 +20,11 @@ import { communityRepo, deliberationRepo } from '../storage';
 export async function computeVoteResults(
   proposal: { id: number; track?: string | null; communityId: number; ballotOptions?: unknown; articleBallot?: unknown; kind?: string | null },
   view: VoterView,
+  /** What is in force now: a living text in another round reads as what an earlier one adopted. */
+  inForce = false,
 ) {
   const kind = proposalKindOf(proposal.kind);
-  if (proposal.track === 'living') return livingResults(proposal.id, kind, view);
+  if (proposal.track === 'living') return livingResults(proposal.id, kind, view, inForce);
   const community = await communityRepo.getCommunity(proposal.communityId);
   // The community's terms for this kind of vote. Quorum is stored as a
   // percentage of members (0–100) and compared as a share: comparing the
@@ -103,11 +105,12 @@ export async function computeVoteResults(
  * vote is counted only how many voted is known: a running count would tell
  * the last voters how the first ones voted.
  */
-async function livingResults(proposalId: number, kind: ReturnType<typeof proposalKindOf>, view: VoterView) {
+async function livingResults(proposalId: number, kind: ReturnType<typeof proposalKindOf>, view: VoterView, inForce: boolean) {
   const elections = await deliberationRepo.elections(proposalId);
-  const last = elections[elections.length - 1];
   const d = await deliberationRepo.get(proposalId);
-  const final = last?.closedAt && d?.closedAt ? last.result?.final ?? null : null;
+  const kept = d?.kept && (d.closedAt ? d.outcome === 'kept' || d.outcome === 'withdrawn' : inForce) ? d.kept : null;
+  const last = kept ? elections.find((e) => e.no === kept.electionNo) : elections[elections.length - 1];
+  const final = last?.closedAt && (d?.closedAt || kept) ? last.result?.final ?? null : null;
   const { majority, quorumPct } = d?.rules ?? { majority: 'simple' as const, quorumPct: 0 };
   const [yes, no] = final?.versusReject ?? [0, 0];
   const participants = !last ? 0 : last.closedAt ? last.result?.ballots ?? 0 : await deliberationRepo.ballotsCast(proposalId, last.no);

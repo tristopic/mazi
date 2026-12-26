@@ -8,12 +8,13 @@
  */
 import { createHash } from 'node:crypto';
 import {
-  STEP, buildChangeBallot, buildFinalBallot, ballotSizes, composeText, countBallots, decideChanges, decideFinal, goesWith, improvementState, mergeWords, offeredCodes, pairRefusal,
+  STEP, ballotNeed, buildChangeBallot, buildFinalBallot, composeText, decideChanges, decideFinal, goesWith, improvementState, mergeWords, offeredCodes, pairRefusal,
   plusDays, scheduleFrom, splitText, statusOfStep, winningImprovements,
   type ChangeBallot, type FinalBallot,
 } from '@shared/living';
-import type { DeliberationBlock, DeliberationItem } from '@shared/schema';
+import type { DeliberationBlock, DeliberationItem, KeptText } from '@shared/schema';
 import { cryptoShuffle } from '../utils/crypto-shuffle';
+import { openBox } from './box';
 import type { Session } from './session';
 
 export const hashText = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
@@ -79,9 +80,24 @@ async function startWindow(s: Session, next: DeliberationItem): Promise<void> {
   await s.t.event('window_started', { itemId: it.id, blockId: it.blockId, data: { endsAt: endsAt.toISOString() } });
   const objections = (await s.t.standingObjections(it.id)).filter((o) => o.ownerId !== it.ownerId);
   const counts = (o: (typeof objections)[number]) => o.inWindowNo === it.windowNo;
-  s.tell({ kind: 'windowStarted', to: [it.ownerId], itemId: it.id, code: it.code, at: endsAt, inWindow: objections.some(counts) });
-  for (const o of objections) s.tell({ kind: 'objectedStarted', to: [o.ownerId], itemId: o.id, code: o.code, on: it.code, at: endsAt, inWindow: counts(o) });
+  const alone = (o: (typeof objections)[number]) => o.backers < (s.rules.objectionBackers ?? 0);
+  s.tell({ kind: 'windowStarted', to: [it.ownerId], itemId: it.id, code: it.code, at: endsAt, inWindow: objections.some(counts), needsBacker: !objections.some((o) => counts(o) && !alone(o)) });
+  for (const o of objections) s.tell({ kind: 'objectedStarted', to: [o.ownerId], itemId: o.id, code: o.code, on: it.code, at: endsAt, inWindow: counts(o), needsBacker: alone(o) });
   await dueBy(s, endsAt);
+}
+
+/**
+ * An objection that needs a second member and comes on the last day would
+ * have no time to find one: the 3 days last one more, once, and never past
+ * the lock.
+ */
+export async function moreTime(s: Session, it: DeliberationItem): Promise<void> {
+  const { extraDays, objectionBackers } = s.rules;
+  if (!extraDays || !objectionBackers || !it.windowEndsAt || it.extendedNo === it.windowNo || it.windowEndsAt > s.days(1)) return;
+  const endsAt = new Date(Math.min(it.windowEndsAt.getTime() + extraDays * s.rules.dayMs, s.d.lockAt!.getTime()));
+  if (endsAt <= it.windowEndsAt) return;
+  await s.t.patchItem(it.id, { windowEndsAt: endsAt, extendedNo: it.windowNo });
+  await s.t.event('window_extended', { itemId: it.id, blockId: it.blockId, data: { endsAt: endsAt.toISOString() } });
 }
 
 /** Bring one improvement's 3 days in line with its supports. */
@@ -106,10 +122,24 @@ async function endWindow(s: Session, id: number): Promise<void> {
     await s.t.patchItem(id, { windowEndsAt: null, divertedAt: s.t.now });
     await s.t.event('diverted', { itemId: id, blockId: it.blockId });
     s.tell({ kind: 'diverted', to: [it.ownerId], itemId: id, code: it.code });
+  } else if (s.rules.sideBySide && await meetsRival(s, it)) {
+    await s.t.patchItem(id, { windowEndsAt: null, divertedAt: s.t.now, seatedAt: s.t.now });
+    await s.t.event('seated', { itemId: id, blockId: it.blockId });
+    s.tell({ kind: 'seated', to: [it.ownerId], itemId: id, code: it.code });
   } else {
     await merge(s, it);
   }
   await startNextWindow(s, it.blockId!);
+}
+
+/** Whether entering now would take the words from under another that has already earned its place on the ballot. */
+async function meetsRival(s: Session, it: DeliberationItem): Promise<boolean> {
+  const block = (await s.t.block(it.blockId!))!;
+  for (const other of await s.t.liveImprovements(block.id)) {
+    if (other.id === it.id || other.needsRebaseSince || other.text === it.text || mergeWords(block.text, it.text!, other.text!) !== null) continue;
+    if ((await s.t.recountSupports(other.id)).supportCount >= ballotNeed(other, s.rules.limits)) return true;
+  }
+  return false;
 }
 
 // ─── Into the text ───────────────────────────────────────────────────────
@@ -251,15 +281,10 @@ async function openElection(s: Session): Promise<void> {
   s.tell({ kind: 'voteOpened', to: 'members', at: e.closesAt, final: false });
 }
 
-/** Count an election's ballots. More of them than signatures means some were not cast by members: said out loud, and left for the check of the count to judge. */
+/** Count an election's ballots. More of them than signatures means some were not cast by members: said out loud, and the check of the box says so too. */
 async function count(s: Session, no: number, ballot: ChangeBallot | FinalBallot) {
-  const boxes = await s.t.ballotCounts(no);
-  const counted = countBallots(no, ballotSizes(ballot.questions), boxes);
-  const issued = await s.t.signaturesIssued(no);
-  const inBox = Object.values(boxes).reduce((a, b) => a + b, 0);
-  if (inBox <= issued) return counted;
-  console.error(`[living] proposal ${s.d.proposalId}, election ${no}: ${inBox} ballots for ${issued} signatures`);
-  return { ...counted, issued };
+  const counted = await openBox(s, { no, ballot });
+  return counted.box.enough ? counted : { ...counted, issued: counted.box.signatures };
 }
 
 async function closeChangeVote(s: Session): Promise<void> {
@@ -267,7 +292,7 @@ async function closeChangeVote(s: Session): Promise<void> {
   const e = (await t.election(t.d.electionNo))!;
   const ballot = e.ballot as ChangeBallot;
   const counted = await count(s, e.no, ballot);
-  const change = decideChanges(ballot, counted.questions);
+  const change = decideChanges(ballot, counted.questions, s.rules.minAnswers);
   await t.patchElection(e.no, { closedAt: t.now, result: { ...counted, change } });
   const winners = winningImprovements(ballot, change);
   const won = new Set(Object.values(winners));
@@ -295,7 +320,7 @@ async function closeChangeVote(s: Session): Promise<void> {
   s.tell({ kind: 'changesCounted', to: 'members', count: won.size });
   if (won.size === 0) return openFinalVote(s);
   await toStep(s, STEP.NEW_TEXT, s.days(s.rules.verifyDays));
-  await drawCheckers(s, s.rules.checkers, s.rules.verifyDays);
+  if (s.rules.drawnText) await drawCheckers(s, s.rules.checkers, s.rules.verifyDays);
 }
 
 async function openFinalVote(s: Session, repeat = false): Promise<void> {
@@ -309,7 +334,10 @@ async function openFinalVote(s: Session, repeat = false): Promise<void> {
     const flags = previous && previous.cycle === t.d.cycle ? await t.flags(previous.no) : [];
     const seen = new Set<string>();
     const change = previous?.result?.change;
-    const conflicts = flags.filter((f) => f.kind === 'conflict' && f.status === 'confirmed' && f.blockA && f.blockB)
+    const asked = flags.filter((f) => f.kind === 'conflict' && f.blockA && f.blockB && (f.status === 'confirmed' || f.supports >= s.rules.limits.ballot));
+    // What became of each is part of the record.
+    for (const f of flags) if (f.kind === 'conflict' && f.status === 'open') await t.patchFlag(f.id, { status: asked.includes(f) ? 'confirmed' : 'rejected' });
+    const conflicts = asked.sort((x, y) => y.supports - x.supports || x.id - y.id)
       .map((f) => ({ a: f.blockA!, b: f.blockB! }))
       .filter((c) => !change || !pairRefusal(previous!.ballot as ChangeBallot, change, c.a, c.b))
       // A paragraph can be asked about once: two questions could give it two answers.
@@ -333,23 +361,30 @@ async function closeFinalVote(s: Session): Promise<void> {
   const e = (await t.election(t.d.electionNo))!;
   const ballot = e.ballot as FinalBallot;
   const counted = await count(s, e.no, ballot);
-  const final = decideFinal(ballot, counted, { eligible: e.eligible, quorumPct: s.rules.quorumPct, majority: s.rules.majority });
+  const final = decideFinal(ballot, counted, { eligible: e.eligible, quorumPct: s.rules.quorumPct, majority: s.rules.majority, majorityFirst: s.rules.majorityFirst });
   await t.patchElection(e.no, { closedAt: t.now, result: { ...counted, final } });
   await t.event('final_vote_closed', { data: { electionNo: e.no, ballots: counted.ballots, adopted: final.adopted } });
   await toStep(s, STEP.CERTIFY, s.days(s.rules.certifyDays));
-  await drawCheckers(s, s.rules.checkers, s.rules.certifyDays);
+  if (s.rules.drawnCount) await drawCheckers(s, s.rules.checkers, s.rules.certifyDays);
 }
 
-/** The count stands unless the drawn members say it does not; then the final vote is held once more. */
+/**
+ * The count stands unless the ballot box does not hold, or the members drawn
+ * by a community that draws say it is wrong. Then the final vote is held once
+ * more, and once only.
+ */
 async function certify(s: Session): Promise<void> {
   const { t } = s;
   const e = (await t.election(t.d.electionNo))!;
-  const verdicts = (await t.checks(e.no)).filter((c) => c.doneAt);
+  const again = await openBox(s, e, e.result!);
+  await t.patchElection(e.no, { result: { ...e.result!, box: again.box } });
+  const verdicts = !s.rules.drawnCount ? [] : (await t.checks(e.no)).filter((c) => c.doneAt);
   const problems = verdicts.filter((c) => c.verdict === 'problem').length;
   const finals = (await t.elections()).filter((x) => x.kind === 'final' && x.cycle === t.d.cycle).length;
   await t.closeChecks(e.no);
-  if (problems * 2 > verdicts.length && finals < 2) {
-    await t.event('vote_repeated', { data: { electionNo: e.no } });
+  if ((!again.box.ok || problems * 2 > verdicts.length) && finals < 2) {
+    await t.event('vote_repeated', { data: { electionNo: e.no, box: again.box.ok } });
+    s.tell({ kind: 'repeated', to: 'members' });
     return openFinalVote(s, true);
   }
   const final = e.result!.final!;
@@ -377,16 +412,24 @@ async function certify(s: Session): Promise<void> {
   if (final.next === 'round') {
     const base = inForce ?? versionOf.fast ?? versionOf.none!;
     const text = composeText(await t.textAt(base.major, base.minor));
+    // Asking for more work on a text does not take back that it was adopted.
+    if (inForce && s.rules.keepAdopted) {
+      await t.patch({ kept: { electionNo: e.no, option: final.adopted as KeptText['option'], major: inForce.major, minor: inForce.minor, at: t.now.toISOString() } });
+      await t.setProposal({ finalText: text });
+    }
     await t.patch({ cycle: t.d.cycle + 1 });
     await t.event('new_round', { data: { cycle: t.d.cycle } });
     s.tell({ kind: 'newRound', to: 'members' });
     return openRound(s, text);
   }
-  await t.patch({ step: STEP.CERTIFY, stepDueAt: null, closedAt: t.now, outcome: final.adopted });
-  const text = inForce ? composeText(await t.textAt(inForce.major, inForce.minor)) : null;
-  await t.setProposal({ status: inForce ? 'decided' : 'archived', phaseDeadline: null, finalText: text, winningOption: final.adopted });
-  await t.event('closed', { data: { outcome: final.adopted, version: inForce ? `${inForce.major}.${inForce.minor}` : null } });
-  s.tell({ kind: 'closed', to: 'members', outcome: final.adopted });
+  // No text this time: the one an earlier round adopted stays.
+  const stands = inForce ?? t.d.kept;
+  const outcome = inForce || !t.d.kept ? final.adopted : 'kept';
+  await t.patch({ step: STEP.CERTIFY, stepDueAt: null, closedAt: t.now, outcome });
+  const text = stands ? composeText(await t.textAt(stands.major, stands.minor)) : null;
+  await t.setProposal({ status: stands ? 'decided' : 'archived', phaseDeadline: null, finalText: text, winningOption: inForce ? final.adopted : t.d.kept?.option ?? final.adopted });
+  await t.event('closed', { data: { outcome, version: stands ? `${stands.major}.${stands.minor}` : null } });
+  s.tell({ kind: 'closed', to: 'members', outcome });
 }
 
 // ─── Drawn members ───────────────────────────────────────────────────────
