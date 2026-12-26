@@ -15,7 +15,7 @@ Mazi is derived from [AgoraX](https://github.com/miltosdoc/agorax-platform), the
 
 - **Four kinds of vote.** A *decision*, a *statute* (voted article by article if the community wants), an *election* with candidacies, and a *poll*. Each kind has the majority, quorum and duration the community sets for itself.
 - **Co-drafting before the vote.** Members propose amendments and counter-proposals; the author accepts or rejects them, and the community can override a rejection. For elections and polls the same phase collects candidates and answers.
-- **Sortition.** A community can have a randomly drawn jury of its members write the final text. The draw is unbiased and auditable.
+- **Sortition, only if a community wants it.** Nobody is drawn by lot unless the community turns it on, for each use separately. The draw is unbiased and auditable.
 - **A ballot box that can be checked.** Ballots are anonymous: the server signs a token it cannot see (blind signatures, RFC 9474) and cannot link a ballot to a member. Every ballot is chained to the one before, so removing or altering one breaks every later seal. Fingerprints of open ballot boxes can be published to a public repository and timestamped on Bitcoin. Anyone can check a receipt at `/verify`. Details: [docs/VOTE_CHAIN_ANCHORING.md](docs/VOTE_CHAIN_ANCHORING.md).
 - **Self-government or administrators.** A community is *managed* (founder and admins change settings) or *autonomous* (every setting is itself a standing vote of the members). Joining is open, by approval, or by invitation.
 - **A constitution that writes itself.** The community's current rules and everything it has decided, assembled into one document with a fingerprint.

@@ -91,6 +91,28 @@ describe('charter: final text', () => {
   });
 });
 
+describe('charter: a community that draws nobody', () => {
+  const article = (title: string, over: Record<string, unknown>, lang: 'el' | 'en' = 'el') =>
+    buildArticles({ id: 1, name: 'Test', type: 'autonomous', synthesisMode: 'vote', amendmentThreshold: '0.5', amendmentInclusionThreshold: '0.6', ...over } as any, lang).find((a) => a.title === title)!.body;
+
+  it('says that the members decide on what the author rejected', () => {
+    const el = finalTextArticle({ synthesisMode: 'vote' });
+    expect(el).toContain('75%');
+    expect(el).toContain('γίνεται ερώτημα στην ψηφοφορία και αποφασίζουν όλα τα μέλη');
+    expect(el).not.toContain('κληρών');
+    expect(article('Τροποποιήσεις', {})).not.toContain('70%');
+    expect(article('Τροποποιήσεις', { synthesisMode: 'ai' })).toContain('70%');
+  });
+
+  it('states where members are drawn, and that they are drawn nowhere else', () => {
+    expect(article('Κλήρωση μελών', {})).toContain('Δεν κληρώνονται μέλη πουθενά');
+    const some = article('Κλήρωση μελών', { drawCountCheck: true });
+    expect(some).toContain('καταμέτρησης');
+    expect(some).not.toContain('διαχειριστικές');
+    expect(article('Drawing members by lot', { synthesisMode: 'sortition', drawTextCheck: true, drawGroups: true }, 'en')).toMatch(/final text.*new text.*admin groups/);
+  });
+});
+
 describe('the draw does what the charter says', () => {
   it('draws with the community settings, not a fixed size', () => {
     const handlers = source('server/utils/job-handlers.ts');

@@ -47,8 +47,12 @@ export interface ImprovementFacts {
   windowEndsAt: Date | null;
   /** Set for good when the 3 days ended with an objection standing. */
   divertedAt: Date | null;
-  /** An open objection made inside the 3 days that run, by someone other than the maker. */
+  /** An open objection that counts in the 3 days that run, by someone other than the maker. */
   windowObjection: boolean;
+  /** Had the supports at the lock and still is not on the ballot: its package was not complete, or there was no room. */
+  leftOut?: boolean;
+  /** It had passed its 3 days when it met one on the same words with the ballot limit: it is on the ballot while it keeps the fast limit. */
+  seatedAt?: Date | null;
   needsRebaseSince: Date | null;
   withdrawnAt: Date | null;
   mergedAt: Date | null;
@@ -64,6 +68,9 @@ export function onVotePath(it: ImprovementFacts, phase: Phase): boolean {
   return phase !== 'before' && phase !== 'open';
 }
 
+/** The supports an improvement needs to be on the ballot. */
+export const ballotNeed = (it: Pick<ImprovementFacts, 'seatedAt'>, limits: Limits): number => (it.seatedAt ? limits.fast : limits.ballot);
+
 export function improvementState(it: ImprovementFacts, limits: Limits, phase: Phase): ImprovementState {
   if (it.withdrawnAt) return 'withdrawn';
   if (it.mergedAt) return 'merged';
@@ -71,7 +78,7 @@ export function improvementState(it: ImprovementFacts, limits: Limits, phase: Ph
   if (it.needsRebaseSince) return phase === 'open' || phase === 'quiet' || phase === 'frozen' ? 'needsRebase' : 'missed';
   if (onVotePath(it, phase)) {
     // Σ1: an objection never carries an item to the ballot by itself; it needs the ballot limit like every other.
-    if (it.supportCount >= limits.ballot) return 'onballot';
+    if (it.supportCount >= ballotNeed(it, limits)) return it.leftOut ? 'missed' : 'onballot';
     if (phase === 'locked' || phase === 'vote' || phase === 'after') return 'missed';
     return it.path === 'fast' && (it.divertedAt || it.windowEndsAt) ? 'tovote' : 'collect';
   }
@@ -82,7 +89,7 @@ export function improvementState(it: ImprovementFacts, limits: Limits, phase: Ph
 /** The number of supports an item is trying to reach. */
 export function supportLimit(it: { type: ItemType } & Partial<ImprovementFacts>, limits: Limits, phase: Phase): number {
   if (it.type === 'objection') return limits.objection;
-  return onVotePath(it as ImprovementFacts, phase) ? limits.ballot : limits.fast;
+  return onVotePath(it as ImprovementFacts, phase) ? ballotNeed(it, limits) : limits.fast;
 }
 
 // ─── Objections and questions ────────────────────────────────────────────
@@ -117,17 +124,17 @@ export const mustAnswer = (q: { withdrawnAt: Date | null; solvedAt: Date | null;
 // ─── What may be done ────────────────────────────────────────────────────
 
 export type Act =
-  | 'support' | 'unsupport' | 'improve' | 'object' | 'adopt' | 'withdraw' | 'edit' | 'adapt'
+  | 'support' | 'unsupport' | 'improve' | 'object' | 'confirm' | 'adopt' | 'withdraw' | 'edit' | 'adapt'
   | 'comment' | 'question' | 'answer' | 'argue' | 'source' | 'opinion' | 'metoo' | 'solve' | 'flag' | 'dispute';
 
 /** Why not. '' means yes. The words for each are in shared/living/words.ts. */
 export type Refusal =
   | '' | 'notMember' | 'notOpenYet' | 'locked' | 'frozen' | 'byVote' | 'over'
   | 'notNewText' | 'notCertify' | 'own' | 'notOwn' | 'gone' | 'inText' | 'settled' | 'mustRebase' | 'nothingToAdapt'
-  | 'supporting' | 'objecting' | 'objectedAlready' | 'objectionCap' | 'adoptWindow' | 'answered';
+  | 'supporting' | 'objecting' | 'objectedAlready' | 'objectionCap' | 'improvementCap' | 'questionCap' | 'adoptWindow' | 'answered';
 
 /** Acts that change or judge the text. Everything else is «Συζήτηση» and stays open in every step (Κ15). */
-const TEXT_ACTS: readonly Act[] = ['support', 'unsupport', 'improve', 'object', 'adopt', 'withdraw', 'edit', 'adapt'];
+export const TEXT_ACTS: readonly Act[] = ['support', 'unsupport', 'improve', 'object', 'confirm', 'adopt', 'withdraw', 'edit', 'adapt'];
 
 export function stepRefusal(act: Act, phase: Phase, step: number): Refusal {
   if (act === 'flag') return step === STEP.NEW_TEXT ? '' : 'notNewText';
@@ -138,7 +145,7 @@ export function stepRefusal(act: Act, phase: Phase, step: number): Refusal {
   if (phase === 'vote' || phase === 'after') return 'byVote';
   // Between Λ−48h and the lock nothing new can reach a limit, but a 3-day
   // period that still runs can be objected to, and one's own work taken back.
-  if (phase === 'frozen' && act !== 'object' && act !== 'withdraw' && act !== 'adapt') return 'frozen';
+  if (phase === 'frozen' && act !== 'object' && act !== 'confirm' && act !== 'withdraw' && act !== 'adapt') return 'frozen';
   return '';
 }
 
@@ -151,12 +158,17 @@ export interface Viewer {
   objects: boolean;
   /** Open objections in the whole deliberation. */
   openObjections: number;
+  /** Their improvements that can still enter, and their questions nobody has answered. */
+  openImprovements?: number;
+  openQuestions?: number;
 }
 
 export interface TargetFacts {
   type: ItemType;
   state: ItemState;
   withdrawnAt: Date | null;
+  /** An objection on an improvement whose 3 days run: whoever stands behind it is heard until they end. */
+  inWindow?: boolean;
 }
 
 export function why(
@@ -164,17 +176,23 @@ export function why(
   clock: Clock,
   viewer: Viewer,
   target: TargetFacts | null,
-  rules: Pick<LivingRules, 'objectionCap' | 'adoptDays' | 'dayMs'>,
+  rules: Pick<LivingRules, 'objectionCap' | 'improvementCap' | 'questionCap' | 'adoptDays' | 'dayMs'>,
   over = false,
 ): Refusal {
   if (!viewer.member) return 'notMember';
   if (over) return 'over';
   const phase = phaseOf(clock);
-  const step = stepRefusal(act, phase, clock.step);
+  const backing = act === 'support' && phase === 'frozen' && target?.type === 'objection' && target.inWindow;
+  const step = backing ? '' : stepRefusal(act, phase, clock.step);
   if (step) return step;
   const s = target?.state;
   const settled = s === 'won' || s === 'lost' || s === 'missed' || s === 'oDone' || s === 'oMoot';
   switch (act) {
+    case 'improve':
+      return rules.improvementCap && (viewer.openImprovements ?? 0) >= rules.improvementCap ? 'improvementCap' : '';
+    case 'question':
+      if (s === 'withdrawn') return 'gone';
+      return rules.questionCap && (viewer.openQuestions ?? 0) >= rules.questionCap ? 'questionCap' : '';
     case 'support':
       if (!target || target.type === 'question') return 'settled';
       if (s === 'withdrawn') return 'gone';
@@ -193,6 +211,9 @@ export function why(
       if (viewer.isMaker) return 'own';
       if (viewer.supports) return 'supporting';
       return viewer.objects ? 'objectedAlready' : '';
+    case 'confirm':
+      if (!viewer.isMaker) return 'notOwn';
+      return s === 'withdrawn' ? 'gone' : settled ? 'settled' : '';
     case 'withdraw':
     case 'edit':
       if (!viewer.isMaker) return 'notOwn';

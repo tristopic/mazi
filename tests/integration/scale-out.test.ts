@@ -56,6 +56,40 @@ describe('notification bus across instances', () => {
     expect(decodeFromNotify(wire)?.event.title).toBe('t');
   });
 
+  it('tells ten thousand members with a few NOTIFYs, one at a time', async () => {
+    vi.resetModules();
+    const { notificationBus, NOTIFY_CHANNEL } = await import('../../server/utils/notification-bus');
+    const client = Object.assign(new EventEmitter(), { connect: async () => {}, query: async () => {}, end: async () => {} });
+    const sent: string[] = [];
+    let now = 0;
+    let most = 0;
+    const stop = notificationBus.bridge(async (p) => { most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 1)); now--; sent.push(p); }, () => client as any);
+    const ids = Array.from({ length: 10_000 }, (_, i) => 1_000_000 + i);
+    const got: any[] = [];
+    const off = notificationBus.subscribe(1_000_009, (e) => got.push(e));
+    const { userId: _, ...common } = event(0, 'μ'.repeat(2000));
+    notificationBus.publishMany(ids, common);
+    notificationBus.publish(event(5));
+    expect(got).toEqual([{ ...common, userId: 1_000_009 }]);
+    await notificationBus.sent();
+    expect(most).toBe(1);
+    expect(sent.length).toBeLessThan(40);
+    expect(Math.max(...sent.map((p) => Buffer.byteLength(p)))).toBeLessThan(8000);
+    const told = sent.flatMap((p) => { const x = JSON.parse(p); return x.userIds ?? [x.event.userId]; });
+    expect(told).toEqual([...ids, 5]);
+    // The other instance hands each to its own member.
+    for (const p of sent) client.emit('notification', { channel: NOTIFY_CHANNEL, payload: p.replace(notificationBus.instanceId, 'another-instance') });
+    expect(got).toHaveLength(2);
+    off(); stop();
+  });
+
+  it('writes what is still to be told before the database closes', () => {
+    const src = read('server/index.ts');
+    // Steps run in reverse order of registration.
+    expect(src.indexOf("onShutdown('living notices'")).toBeGreaterThan(src.indexOf("onShutdown('database pool'"));
+    expect(src.indexOf("onShutdown('living notices'")).toBeLessThan(src.indexOf('lifecycle.install(server)'));
+  });
+
   it('reconnects when the listening connection is lost', async () => {
     vi.resetModules();
     const { notificationBus } = await import('../../server/utils/notification-bus');

@@ -13,7 +13,8 @@ import { Key } from '@/components/agora/primitives';
 import { STEP } from '@shared/living';
 import { useActs } from './acts';
 import type { Item } from './api';
-import { FACES, ItemChip, titleOf, useL, useWords } from './parts';
+import { votedHere } from './TextColumn';
+import { FACES, ItemChip, titleOf, useL, useTick, useWords } from './parts';
 
 const SHORT: Record<string, string> = { write: 'v4.console.comment', ask: 'living.console.ask', improve: 'v4.console.proposeChangeShort', object: 'living.console.object' };
 
@@ -85,7 +86,7 @@ function useConsole(): Group[] {
   const hasBallot = voting || (!l.closedAt && l.items.some((i) => i.state === 'onballot'));
   const vote: Do[] = hasBallot ? [{
     ...from('vote'), id: 'vote', key: ['KeyV', 'Ω'], solid: true, no: '', testid: 'living-do-vote',
-    label: t(voting ? (e.mayVote ? 'living.vote' : 'living.ballot.see') : 'living.ballot.preview'), run: () => v.openFocus('ballot'),
+    label: t(voting ? (votedHere(l) ? 'living.vote.mine' : e.mayVote ? 'living.vote' : 'living.ballot.see') : 'living.ballot.preview'), run: () => v.openFocus('ballot'),
   }] : l.elections.some((x) => x.closedAt) ? [{ id: 'results', icon: w('decision').icon, label: t('living.results'), help: t('living.results.help'), no: '', run: () => v.openFocus('results') }] : [];
 
   const me: Do[] = [
@@ -115,6 +116,7 @@ function useMedia(query: string) {
 
 export function Console() {
   const { l, v } = useL();
+  useTick(60_000); // some acts end at an hour, with nobody doing anything
   const { t, w } = useWords();
   const { toast } = useToast();
   const groups = useConsole();
@@ -124,6 +126,9 @@ export function Console() {
   const narrow = useMedia('(max-width: 1023px)');
   // Between a phone and a wide screen the acts stay on one line with shorter names.
   const tight = useMedia('(max-width: 1439px)') || !v.simple || groups.some((g) => g.zone === 'proposal' && g.acts.filter((x) => !x.more).length > 3);
+  // On a tablet held sideways one row is all the text can spare: the faces and
+  // «Για μένα» wait behind «⋯», and nothing opens by itself.
+  const snug = useMedia('(max-width: 1279px)');
   const item = v.itemId ? l.itemById.get(v.itemId) : undefined;
   const block = v.section ? l.blockById.get(v.section) : undefined;
 
@@ -198,16 +203,18 @@ export function Console() {
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-stretch gap-2">
           {groups.map((g) => {
-            const first = g.acts.filter((x) => !x.more);
-            const rest = g.acts.filter((x) => x.more);
+            const waits = (x: Do) => !!x.more || (snug && (g.zone === 'me' || x.id.startsWith('opinion-')));
+            const folds = v.simple || snug;
+            const first = g.acts.filter((x) => !waits(x));
+            const rest = g.acts.filter(waits);
             const open = more === g.zone;
             const faces = first.filter((x) => x.id.startsWith('opinion-'));
             return (
               <ConsoleGroup key={g.zone} zone={g.zone} title={g.title} hint={g.hint}>
                 {faces.length > 0 && <span className="flex gap-1.5" role="group" aria-label={w('opinion').word}>{faces.map(button)}</span>}
                 {first.filter((x) => !faces.includes(x)).map((x) => button(tight && SHORT[x.id] ? { ...x, face: t(SHORT[x.id]) } : x))}
-                {rest.length > 0 && (open || !v.simple) && rest.map(button)}
-                {rest.length > 0 && v.simple && <Button variant="ghost" className="w-[30px] px-0" aria-expanded={open} aria-label={t('living.moreActs', { list: rest.map((x) => x.label).join(', ') })} title={rest.map((x) => x.label).join(' · ')} onClick={() => setMore(open ? null : g.zone)}>{open ? <X aria-hidden /> : <Ellipsis aria-hidden />}</Button>}
+                {rest.length > 0 && (open || !folds) && rest.map(button)}
+                {rest.length > 0 && folds && <Button variant="ghost" className="w-[30px] px-0" aria-expanded={open} aria-label={t('living.moreActs', { list: rest.map((x) => x.label).join(', ') })} title={rest.map((x) => x.label).join(' · ')} onClick={() => setMore(open ? null : g.zone)}>{open ? <X aria-hidden /> : <Ellipsis aria-hidden />}</Button>}
               </ConsoleGroup>
             );
           })}

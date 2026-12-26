@@ -5,12 +5,14 @@
  */
 
 import { db } from '../db';
+import { refuseLiving } from './living-guard';
 import { proposalAmendments, proposals, amendmentComments, amendmentRejectionVotes, users, type ProposalAmendment, type InsertProposalAmendment } from '../../shared/schema';
 import { eq, and, asc, desc, sql, count, isNull, inArray } from 'drizzle-orm';
 
 export class AmendmentRepository {
 
 async createAmendment(insertAmendment: InsertProposalAmendment): Promise<ProposalAmendment> {
+  await refuseLiving(insertAmendment.proposalId);
   const [amendment] = await db
     .insert(proposalAmendments)
     .values(insertAmendment)

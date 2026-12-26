@@ -1,7 +1,7 @@
 /**
  * Seed script for Mazi demo data.
  *
- * Creates: communities, users, proposals, sortition bodies, amendments, debates.
+ * Creates: communities, users, proposals, amendments, debates.
  * Run with: npx tsx server/seed-demo.ts
  */
 
@@ -15,8 +15,6 @@ import {
   proposalAmendments,
   proposalVotes,
   debateArguments,
-  sortitionBodies,
-  sortitionMembers,
   adminActions,
 } from '../shared/schema';
 import { eq } from 'drizzle-orm';
@@ -242,7 +240,7 @@ async function seed() {
   // server/utils/proposal-state-machine.ts so the demo dashboard exercises
   // every branch of the UI:
   //   draft → review → author_review → community_signal →
-  //     sortition_synthesis → voting → decided / archived
+  //     final_review → voting → decided / archived
 
   await db.insert(proposals).values({
     communityId: community1.id,
@@ -299,7 +297,7 @@ async function seed() {
       authorId: user3.id,
       question: 'Δημιουργία ποδηλατοδρόμων στη Θεσσαλονίκη',
       solution: 'Δημιουργία δικτύου 120 χλμ ποδηλατοδρόμων στη Θεσσαλονίκη με προϋπολογισμό 15 εκατ. ευρώ.',
-      status: 'sortition_synthesis',
+      status: 'final_review',
       llmScore: '85',
       llmFeedback: 'Εξαιρετικά τεκμηριωμένη πρόταση με συγκεκριμένο προϋπολογισμό και έκταση. Απαιτείται επιπλέον τεκμηρίωση για τις πηγές χρηματοδότησης.',
       llmValidatedAt: new Date(Date.now() - 2 * day),
@@ -410,29 +408,6 @@ async function seed() {
   await voting.castSignedBallot({ proposalId: proposal3.id, userId: user2.id, choice: 'yes' });
 
   console.log(`  ✅ 4 proposal votes recorded via ${voting.name} backend`);
-
-  // ─── Sortition Bodies ─────────────────────────────────────────────────────
-  const [sortition1] = await db
-    .insert(sortitionBodies)
-    .values({
-      communityId: community1.id,
-      purpose: 'scoring',
-      proposalId: proposal2.id,
-      size: 5,
-      responseHours: 72,
-      status: 'active',
-      selectedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
-      createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-    })
-    .returning();
-
-  await db.insert(sortitionMembers).values([
-    { bodyId: sortition1.id, userId: user1.id, responded: true, score: '7', scoredAt: new Date() },
-    { bodyId: sortition1.id, userId: user2.id, responded: false },
-    { bodyId: sortition1.id, userId: user3.id, responded: true, score: '9', scoredAt: new Date() },
-  ]);
-
-  console.log(`  ✅ 1 sortition body with 3 members created`);
 
   // ─── Admin Actions (skipped — table not in migrations yet) ────────────────
   // await db.insert(adminActions).values([...]);

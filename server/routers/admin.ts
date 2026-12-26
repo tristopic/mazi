@@ -8,6 +8,7 @@ import type { Express, Request, Response } from 'express';
 import multer from 'multer';
 import { userRepo } from '../storage';
 import { requireAdmin } from '../auth';
+import { notificationBus } from '../utils/notification-bus';
 import { reportRouteError } from '../utils/route-error';
 
 export function registerAdminRoutes(app: Express): void {
@@ -45,6 +46,7 @@ export function registerAdminRoutes(app: Express): void {
         return res.status(400).json({ message: "Μη έγκυρο αναγνωριστικό χρήστη" });
       }
       const updatedUser = await userRepo.updateAccountStatus(userId, 'banned');
+      notificationBus.signOut(userId);
       res.json({
         success: true,
         message: "Ο λογαριασμός χρήστη έχει αποκλειστεί επιτυχώς",

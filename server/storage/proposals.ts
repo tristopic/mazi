@@ -6,10 +6,12 @@
  */
 
 import { db, voteDb } from '../db';
-import { proposals, proposalSupport, proposalVotes, proposalOptionSuggestions, communities, users, validationResults, blindSigIssuance, proposalAmendments, debateThreads, debateArguments, type Proposal, type InsertProposal, type ProposalSupport, type ProposalVote } from '../../shared/schema';
+import { dayOf } from '../utils/coarse-time';
+import { proposals, proposalSupport, proposalVotes, proposalOptionSuggestions, communities, users, validationResults, blindSigIssuance, proposalAmendments, debateThreads, debateArguments, deliberations, type Proposal, type InsertProposal, type ProposalSupport, type ProposalVote } from '../../shared/schema';
 import { createHash } from 'node:crypto';
 import { eq, ne, or, and, asc, desc, getTableColumns, ilike, isNull, isNotNull, lt, sql, count, inArray, notInArray } from 'drizzle-orm';
 import { isProposalState } from '../../shared/proposal-lifecycle';
+import { refuseLiving } from './living-guard';
 import { castProposalVoteWithChain, castAnonymousVoteWithChain, type VoteReceipt } from '../voting/vote-chain';
 
 /**
@@ -66,6 +68,13 @@ export class ProposalRepository {
       .where(eq(proposals.id, id))
       .returning();
     if (!proposal) throw new Error("Proposal not found");
+    return proposal;
+  }
+
+  /** Change a draft. Undefined when it is no longer one: what was published stays as it was published. */
+  async updateDraft(id: number, updates: Partial<Proposal>): Promise<Proposal | undefined> {
+    const [proposal] = await db.update(proposals).set({ ...updates, updatedAt: new Date() })
+      .where(and(eq(proposals.id, id), eq(proposals.status, 'draft'))).returning();
     return proposal;
   }
 
@@ -129,6 +138,7 @@ export class ProposalRepository {
 
   /** A member supports or opposes a proposal: one of the two, the last one they said. */
   async setProposalSupport(proposalId: number, userId: number, type: 'support' | 'oppose'): Promise<void> {
+    await refuseLiving(proposalId);
     await db.transaction(async (tx) => {
       await tx.delete(proposalSupport).where(and(eq(proposalSupport.proposalId, proposalId), eq(proposalSupport.userId, userId), ne(proposalSupport.type, type)));
       await tx.insert(proposalSupport).values({ proposalId, userId, type }).onConflictDoNothing();
@@ -357,13 +367,16 @@ export class ProposalRepository {
    * first one still gets its ballot. A different second request is refused
    * with null: one member, one ballot.
    *
+   * Only the day is kept: the exact time, next to that of the ballots, would
+   * tell which one is theirs.
+   *
    * `sign` must not touch the database: it runs while the transaction holds
    * a connection, and waiting for a second one is how the pool ran dry.
    */
   async issueBlindSignature(proposalId: number, userId: number, blinded: string, sign: () => string | Promise<string>, round = 1): Promise<string | null> {
     const requestHash = createHash('sha256').update(blinded).digest('hex');
     return db.transaction(async (tx) => {
-      const [first] = await tx.insert(blindSigIssuance).values({ proposalId, userId, round, requestHash }).onConflictDoNothing().returning({ id: blindSigIssuance.id });
+      const [first] = await tx.insert(blindSigIssuance).values({ proposalId, userId, round, requestHash, issuedAt: dayOf(new Date()) }).onConflictDoNothing().returning({ id: blindSigIssuance.id });
       if (!first) {
         const [before] = await tx.select({ requestHash: blindSigIssuance.requestHash }).from(blindSigIssuance)
           .where(and(eq(blindSigIssuance.proposalId, proposalId), eq(blindSigIssuance.round, round), eq(blindSigIssuance.userId, userId)));
@@ -377,8 +390,8 @@ export class ProposalRepository {
    * Cast an anonymous ballot on the vote connection: a database role that
    * cannot read identity tables when VOTE_DATABASE_URL is set.
    */
-  async castAnonymousBallot(proposalId: number, voteToken: string, choice: string, options: { replace?: boolean } = {}) {
-    return castAnonymousVoteWithChain({ proposalId, voteToken, choice, replace: options.replace, database: voteDb });
+  async castAnonymousBallot(proposalId: number, voteToken: string, choice: string, options: { replace?: boolean; election?: number; keep?: boolean; now?: Date } = {}) {
+    return castAnonymousVoteWithChain({ proposalId, voteToken, choice, ...options, database: voteDb });
   }
 
   /** Whether a ballot with this row hash is in the proposal's chain. Never the choice. */
@@ -471,17 +484,25 @@ export class ProposalRepository {
     });
   }
 
-  /** Decided proposals of a community, oldest decision first: the order its rules were made in. */
+  /**
+   * What a community has decided, oldest decision first: the order its rules
+   * were made in. A living text that is in another round counts with what an
+   * earlier round adopted, which stays in force meanwhile.
+   */
   async listDecided(communityId: number): Promise<Proposal[]> {
     return db.select().from(proposals)
-      .where(and(eq(proposals.communityId, communityId), eq(proposals.status, 'decided')))
+      .where(and(eq(proposals.communityId, communityId), or(
+        eq(proposals.status, 'decided'),
+        inArray(proposals.id, db.select({ id: deliberations.proposalId }).from(deliberations)
+          .where(and(eq(deliberations.communityId, communityId), isNotNull(deliberations.kept)))),
+      )))
       .orderBy(asc(proposals.updatedAt), asc(proposals.id));
   }
 
   /** A proposal's community and that community's content visibility, in one read. */
-  async getVisibilityScope(proposalId: number): Promise<{ communityId: number; contentVisibility: string | null } | undefined> {
+  async getVisibilityScope(proposalId: number): Promise<{ communityId: number; contentVisibility: string | null; status: string; authorId: number } | undefined> {
     const [row] = await db
-      .select({ communityId: proposals.communityId, contentVisibility: communities.contentVisibility })
+      .select({ communityId: proposals.communityId, status: proposals.status, authorId: proposals.authorId, contentVisibility: communities.contentVisibility })
       .from(proposals)
       .innerJoin(communities, eq(proposals.communityId, communities.id))
       .where(eq(proposals.id, proposalId));

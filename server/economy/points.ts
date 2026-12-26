@@ -15,6 +15,7 @@
 
 import { pointsRepo } from '../storage';
 import type { pointTransactions } from '@shared/schema';
+import { dayOf } from '../utils/coarse-time';
 import { POINT_SCHEDULE } from './schedule';
 
 export interface AwardArgs {
@@ -26,6 +27,8 @@ export interface AwardArgs {
   /** The id of that thing — the idempotency anchor. */
   refId: number;
   note?: string;
+  /** Keep only the day: for an anonymous vote, whose moment would point to the ballot. */
+  dayOnly?: boolean;
 }
 
 export interface AwardResult {
@@ -55,7 +58,7 @@ export async function awardPoints(args: AwardArgs): Promise<AwardResult> {
       refType: args.refType,
       refId: args.refId,
       note: args.note ?? null,
-    });
+    }, args.dayOnly ? dayOf(new Date()) : undefined);
 
     return credited
       ? { awarded: true, points: rule.points, reason: 'awarded' }

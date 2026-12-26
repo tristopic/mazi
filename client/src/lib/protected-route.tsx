@@ -1,10 +1,14 @@
 import type { ComponentType } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Redirect, Route } from "wouter";
+import { signInPath } from "@/lib/auth-return";
 import { LogoLoader } from "@/components/brand/LogoLoader";
 
 // DEMO MODE: Set to true to bypass auth for all pages
 const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
+
+// Read when it is drawn: `path` is the pattern of the route («/proposals/:id»), not the page someone asked for.
+const ToSignIn = () => <Redirect to={signInPath(window.location)} />;
 
 export function ProtectedRoute({
   path,
@@ -33,7 +37,7 @@ export function ProtectedRoute({
   if (!user) {
     return (
       <Route path={path}>
-        <Redirect to={`/auth?returnTo=${encodeURIComponent(path)}`} />
+        <ToSignIn />
       </Route>
     );
   }

@@ -266,7 +266,7 @@ const el: FaqCopy = {
         {
           id: 'sortition',
           q: '',
-          short: 'Μόνο σε κοινότητες που το έχουν επιλέξει, και μόνο όταν τα μέλη στηρίζουν έντονα μια τροπολογία που απέρριψε ο συντάκτης. Τότε ένα σώμα μελών, που βγαίνει με κλήρο, γράφει το τελικό κείμενο.',
+          short: 'Όχι, εκτός αν το επιλέξει η κοινότητά σας. Από προεπιλογή αποφασίζουν όλα τα μέλη με ψήφο.',
           keys: { q: 'faq.q11_title', body: 'faq.q11_answer' },
         },
       ],
@@ -604,7 +604,7 @@ const en: FaqCopy = {
         {
           id: 'sortition',
           q: '',
-          short: 'Only in communities that have chosen it, and only when members strongly back an amendment the author rejected. Then a body of members, drawn by lot, writes the final text.',
+          short: 'No, unless your community chooses it. By default all members decide by vote.',
           keys: { q: 'faq.q11_title', body: 'faq.q11_answer' },
         },
       ],

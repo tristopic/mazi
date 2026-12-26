@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { hasDatabase } from '../helpers/database';
-import { handClock, makeCommunity, makeText, removeCommunity, type TestCommunity } from '../helpers/living';
+import { handClock, makeCommunity, makeText, removeCommunity, sign, type TestCommunity } from '../helpers/living';
 import { ballotSizes, encodeBallot, type ChangeBallot, type FinalBallot } from '../../shared/living';
 
 type Living = typeof import('../../server/living');
@@ -33,7 +33,8 @@ describe.skipIf(!hasDatabase)('a living text from start to end', () => {
     const e = (await S.deliberationRepo.election(id, (await get()).electionNo))!;
     const { questions } = e.ballot as ChangeBallot | FinalBallot;
     const choice = encodeBallot(e.no, ballotSizes(questions as any), (questions as any[]).map((q) => { const w = pick(q); return w ? q.options.map((o: string) => w.indexOf(o) + 1) : null; }));
-    const tokens = replace ? [replace] : Array.from({ length: n }, () => `test-token-${id}-${token++}`);
+    const tokens = replace ? [replace] : Array.from({ length: n }, () => Buffer.from(`test-token-${id}-${token++}`).toString('base64'));
+    if (!replace) await sign(c, id, e.no, n);
     await Promise.all(tokens.map((t) => S.proposalRepo.castAnonymousBallot(id, t, choice, { replace: true })));
     return tokens;
   };
@@ -68,6 +69,7 @@ describe.skipIf(!hasDatabase)('a living text from start to end', () => {
   });
 
   it('adopts the text the members made', async () => {
+    id = await makeText(c, { drawnText: true, drawnCount: true });
     const x = await toBallot();
     expect(await proposal()).toMatchObject({ status: 'community_signal' });
     expect((await pass(14)).step).toBe(4);
@@ -103,10 +105,12 @@ describe.skipIf(!hasDatabase)('a living text from start to end', () => {
     expect(await Promise.all([x.a, x.b, x.p, x.q].map(async (i) => (await read(i.id)).outcome))).toEqual(['won', 'lost', 'won', 'won']);
 
     // Two members who wrote none of it are drawn.
-    const drawn = (await S.deliberationRepo.checksAndFlags(id, 1)).checks;
+    const drawn = (await S.deliberationRepo.checksAndFlags(await get(), 1)).checks;
     expect(drawn).toHaveLength(2);
     expect(drawn.every((k) => c.ids.indexOf(k.userId) > 6)).toBe(true);
-    const flag = await L.visit(id, (s) => L.acts.flagConflict(s, c.actor(30), '3.4', '3.1', 'Δεν στέκουν μαζί'));
+    // The two parts of the package stand together by its nature; what the vote changed apart from it may not fit.
+    await expect(L.visit(id, (s) => L.acts.flagConflict(s, c.actor(0), '3.4', '3.1', 'x'))).rejects.toMatchObject({ code: 'samePackage' });
+    const flag = await L.visit(id, (s) => L.acts.flagConflict(s, c.actor(0), '3.4', '3.2', 'Δεν στέκουν μαζί'));
     await L.visit(id, (s) => L.acts.answerFlag(s, { id: drawn[0].userId, member: true }, flag, true, 'Σωστά'));
     await L.visit(id, (s) => L.acts.verdict(s, { id: drawn[0].userId, member: true }, 'ok', ''));
 
@@ -179,11 +183,12 @@ describe.skipIf(!hasDatabase)('a living text from start to end', () => {
   });
 
   it('repeats the final vote once when the drawn members say the count is wrong', async () => {
+    id = await makeText(c, { drawnCount: true });
     await pass(21);
     await cast(9, () => ['none']);
     await pass(7);
     const say = async () => {
-      const { checks } = await S.deliberationRepo.checksAndFlags(id, (await get()).electionNo);
+      const { checks } = await S.deliberationRepo.checksAndFlags(await get(), (await get()).electionNo);
       for (const k of checks) await L.visit(id, (s) => L.acts.verdict(s, { id: k.userId, member: true }, 'problem', 'Δεν βγαίνει'));
     };
     await say();
@@ -195,11 +200,12 @@ describe.skipIf(!hasDatabase)('a living text from start to end', () => {
   });
 
   it('replaces a drawn member who does not answer, and never waits for them', async () => {
+    id = await makeText(c, { drawnCount: true });
     await pass(21);
     await cast(3, () => ['none']);
     await pass(7);
     await pass(1.6);
-    const { checks } = await S.deliberationRepo.checksAndFlags(id, 1);
+    const { checks } = await S.deliberationRepo.checksAndFlags(await get(), 1);
     expect(checks).toHaveLength(4);
     expect(checks.filter((k) => k.replacedAt)).toHaveLength(2);
     const gone = checks.find((k) => k.replacedAt)!;
@@ -213,8 +219,9 @@ describe.skipIf(!hasDatabase)('a living text from start to end', () => {
       await pass(21);
       const e = (await S.deliberationRepo.election(id, 1))!;
       const choice = encodeBallot(1, ballotSizes(e.ballot.questions as any), [[1, 0]]);
+      await sign(c, id, 1, 30);
       clock.pass(7);
-      const casts = Array.from({ length: 30 }, (_, i) => S.proposalRepo.castAnonymousBallot(id, `race-${id}-${i}`, choice).then(() => 1, (err) => { expect(err.message).toMatch(/voting phase/); return 0; }));
+      const casts = Array.from({ length: 30 }, (_, i) => S.proposalRepo.castAnonymousBallot(id, Buffer.from(`race-${id}-${i}`).toString('base64'), choice).then(() => 1, (err) => { expect(err.message).toMatch(/voting phase/); return 0; }));
       const [accepted] = await Promise.all([Promise.all(casts), L.visit(id, async () => {})]);
       const counted = (await S.deliberationRepo.election(id, 1))!.result!.ballots;
       expect(counted).toBe(accepted.reduce<number>((a, b) => a + b, 0));

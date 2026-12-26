@@ -9,6 +9,8 @@ import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { proposalRepo, communityRepo, platformRepo, surveyRepo, jobRepo } from '../storage';
 import { requireAuth, requireAdmin } from '../auth';
+import { canViewProposal } from '../utils/community-visibility';
+import { parseId } from '../utils/parse-id';
 import { reportRouteError } from '../utils/route-error';
 
 const SOCIAL_BOT_RE = /facebookexternalhit|twitterbot|linkedinbot|whatsapp|telegrambot|skypeuripreview|slackbot|discordbot|viber|pinterest|redditbot|mastodon/i;
@@ -61,9 +63,11 @@ export function registerMiscRoutes(app: Express): void {
   app.get('/proposals/:id', async (req, res, next) => {
     if (!SOCIAL_BOT_RE.test(req.get('User-Agent') || '')) return next();
     try {
-      const id = parseInt(req.params.id, 10);
+      const id = parseId(req.params.id);
+      // Anyone can call themselves a crawler: it sees what a visitor sees.
+      if (!id || !(await canViewProposal(id))) return next();
       const proposal = await proposalRepo.getProposal(id);
-      if (!proposal) return next();
+      if (!proposal || proposal.status === 'draft') return next();
       const community = await communityRepo.getCommunity(proposal.communityId);
       const base = `${req.protocol}://${req.get('host')}`;
       const description = `${(proposal.solution ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180)} — Πρόταση στην κοινότητα ${community?.name ?? 'Agora X'}. Συμμετοχή στη συνδιαμόρφωση στο Agora X.`;

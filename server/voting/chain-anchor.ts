@@ -261,9 +261,14 @@ function getPublisher(): AnchorPublisher | null {
 
 // ─── Anchoring ──────────────────────────────────────────────────────────────
 
-function phaseFor(status: string): AnchorPhase | null {
-  if (status === 'voting') return 'open';
-  if (status === 'decided') return 'final';
+/**
+ * A living text is not over when its last ballot is in: members may dispute
+ * the count while it is certified ('final_review'), and one that ends without
+ * a text is 'archived'. Its box is sealed then too.
+ */
+function phaseFor(status: string, living: boolean): AnchorPhase | null {
+  if (status === 'voting' || (living && status === 'final_review')) return 'open';
+  if (status === 'decided' || (living && status === 'archived')) return 'final';
   return null;
 }
 
@@ -307,11 +312,11 @@ export async function anchorProposal(proposalId: number, opts: AnchorOptions = {
   if (!publisher) return null;
 
   const [proposal] = await db
-    .select({ status: proposals.status })
+    .select({ status: proposals.status, living: sql<boolean>`EXISTS (SELECT 1 FROM deliberations d WHERE d.proposal_id = ${proposalId})` })
     .from(proposals)
     .where(eq(proposals.id, proposalId));
   if (!proposal) return null;
-  const phase = phaseFor(proposal.status);
+  const phase = phaseFor(proposal.status, proposal.living);
   if (!phase) return null;
 
   const head = await getChainHead(proposalId);
@@ -499,7 +504,9 @@ export async function runOtsSweep(opts: AnchorOptions & { stampLimit?: number; u
 
 /**
  * Proposals whose chain moved since their last anchor: open votes whose head
- * changed, and decided proposals without a final anchor yet.
+ * changed, and decided proposals without a final anchor yet. Living texts also
+ * while the count is certified and when they end without a text (see phaseFor),
+ * if anyone has voted.
  */
 export async function selectProposalsNeedingAnchor(limit = 10): Promise<number[]> {
   const rows = await db.execute<{ id: number }>(sql`
@@ -511,6 +518,9 @@ export async function selectProposalsNeedingAnchor(limit = 10): Promise<number[]
                         ORDER BY v.id DESC LIMIT 1), ${GENESIS_PREV_HASH}) AS head_hash
         FROM proposals p
        WHERE p.status IN ('voting', 'decided')
+          OR (p.status IN ('final_review', 'archived')
+              AND EXISTS (SELECT 1 FROM deliberations d WHERE d.proposal_id = p.id)
+              AND EXISTS (SELECT 1 FROM proposal_votes v WHERE v.proposal_id = p.id))
     ),
     last_anchor AS (
       SELECT DISTINCT ON (a.proposal_id) a.proposal_id, a.head_hash, a.phase
@@ -522,7 +532,7 @@ export async function selectProposalsNeedingAnchor(limit = 10): Promise<number[]
       LEFT JOIN last_anchor a ON a.proposal_id = h.id
      WHERE a.proposal_id IS NULL
         OR a.head_hash <> h.head_hash
-        OR (h.status = 'decided' AND a.phase <> 'final')
+        OR (h.status IN ('decided', 'archived') AND a.phase <> 'final')
      ORDER BY (h.status = 'voting') DESC, h.id
      LIMIT ${limit}
   `);

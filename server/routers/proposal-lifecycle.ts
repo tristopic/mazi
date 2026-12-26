@@ -7,7 +7,7 @@
  */
 import type { Express } from 'express';
 import { amendmentRepo, communityRepo, proposalRepo } from '../storage';
-import { requireAuth } from '../auth';
+import { requireAuth, requireConsent } from '../auth';
 import { isProposalState } from '@shared/proposal-lifecycle';
 import { kindCollectsOptions, proposalKindOf, voteRulesFor } from '@shared/proposal-kinds';
 import { reasonWords } from '@shared/living';
@@ -18,7 +18,7 @@ import { reportRouteError } from '../utils/route-error';
 import { proposalGate } from './proposals';
 
 export function registerProposalLifecycleRoutes(app: Express): void {
-  app.post("/api/proposals/:id/submit", requireAuth, async (req: any, res) => {
+  app.post("/api/proposals/:id/submit", requireAuth, requireConsent, async (req: any, res) => {
     try {
       const proposalId = parseInt(req.params.id);
       const proposal = await proposalRepo.getProposal(proposalId);
@@ -28,7 +28,7 @@ export function registerProposalLifecycleRoutes(app: Express): void {
       // Re-checked here and not only on create: a draft written while anyone
       // could propose must not become submittable after the community closed
       // proposal-writing.
-      const submitGate = await proposalGate(proposal.communityId, req.user.id);
+      const submitGate = await proposalGate(proposal.communityId, req.user.id, req.user.locale === 'en' ? 'en' : 'el');
       if (submitGate) return res.status(403).json({ message: submitGate });
       // Same for the kind: a draft written before the community switched
       // this kind of vote off must not open a ballot anyway.
@@ -249,9 +249,15 @@ export function registerProposalLifecycleRoutes(app: Express): void {
       const alternatives = rows
         .filter(a => a.type === 'counter_proposal' && a.restyledText)
         .map(a => ({ id: a.id, optionId: `counter_${a.id}`, text: a.restyledText }));
+      // Amendments the author rejected and the members support: questions of the vote.
+      const asked = rows.filter(a => a.type !== 'counter_proposal' && a.restyledText).map(a => ({ id: a.id, text: a.text }));
+      const community = await communityRepo.getCommunity(proposal.communityId);
+      const { isLlmConfigured } = await import('../utils/llm-client');
       res.json({
         proposalId,
         status: proposal.status,
+        asked,
+        mayRefine: (proposal.synthesisMode ?? community?.synthesisMode) !== 'vote' && isLlmConfigured(),
         finalText: proposal.finalText,
         ballotOptions: proposal.ballotOptions ?? null,
         alternatives,

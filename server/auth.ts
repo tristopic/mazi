@@ -140,6 +140,10 @@ export const requireConsent = (req: any, res: any, next: any) => {
   next();
 };
 
+/** A banned or erased account holds no session, however it signed in and however long ago. */
+export const mayHoldSession = (user: { accountStatus?: string | null }): boolean =>
+  user.accountStatus !== 'banned' && user.accountStatus !== 'erased';
+
 export const requireAuth = (req: any, res: any, next: any) => {
   // Demo mode: bypass auth, use user 3 (maria) as demo user
   if (process.env.DEMO_MODE === 'true') {
@@ -381,7 +385,7 @@ export function setupAuth(app: Express) {
   passport.deserializeUser(async (id: number, done) => {
     try {
       const user = await userRepo.getUser(id);
-      done(null, user);
+      done(null, user && mayHoldSession(user) ? user : false);
     } catch (error) {
       done(error);
     }

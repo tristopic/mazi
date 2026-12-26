@@ -74,7 +74,7 @@ function CommentView({ c, under, people }: { c: Comment; under: Map<number, Comm
           {own && <Button size="sm" variant="ghost" onClick={() => acts.act.mutate({ method: 'delete', path: `/comments/${c.id}` })}><Undo2 aria-hidden />{t('living.talk.takeBack')}</Button>}
         </div>
       )}
-      {replying && <Composer className="mt-2" />}
+      {replying && <Composer key={v.draftNo} className="mt-2" />}
       {replies.length > 0 && <ul className="mt-2 space-y-2">{replies.map((r) => <CommentView key={r.id} c={r} under={under} people={people} />)}</ul>}
     </li>
   );

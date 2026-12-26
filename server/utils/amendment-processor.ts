@@ -16,6 +16,7 @@
  */
 
 import { amendmentRepo, communityRepo, proposalRepo } from '../storage';
+import { refuseLiving } from '../storage/living-guard';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -179,10 +180,10 @@ export async function calculateCommunitySignals(
  * who closes the phase does not change the outcome.
  */
 export async function shouldDrawSynthesisJury(
-  proposal: { id: number; communityId: number },
+  proposal: { id: number; communityId: number; synthesisMode?: string | null },
 ): Promise<boolean> {
-  const community = await communityRepo.getCommunity(proposal.communityId);
-  if (community?.synthesisMode !== 'sortition') return false;
+  const mode = proposal.synthesisMode ?? (await communityRepo.getCommunity(proposal.communityId))?.synthesisMode;
+  if (mode !== 'sortition') return false;
   const signals = await calculateCommunitySignals(proposal.id, proposal.communityId);
   return signals.some(s => s.flagged);
 }
@@ -278,6 +279,7 @@ export async function saveFinalText(
   proposalId: number,
   finalText: string,
 ): Promise<void> {
+  await refuseLiving(proposalId);
   // Update the proposal with the final synthesized text
   const proposal = await proposalRepo.updateProposal(proposalId, { finalText });
 

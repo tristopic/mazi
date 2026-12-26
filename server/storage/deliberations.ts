@@ -10,10 +10,12 @@
  * decided in server/living/engine.ts, which never touches the database
  * itself.
  */
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { db } from '../db';
+import { verifyChain } from '../voting/vote-chain';
 import {
-  communityMembers, deliberationArguments, deliberationBlockRevisions, deliberationBlocks, deliberationChecks, deliberationComments,
+  blindSigIssuance, communityMembers, deliberationArguments, deliberationBlockRevisions, deliberationBlocks, deliberationChecks, deliberationComments,
   deliberationElections, deliberationEvents, deliberationFlags, deliberationItemRevisions, deliberationItems, deliberationMarks,
   deliberationOpinions, deliberationSolutions, deliberationSourceChallenges, deliberationSources, deliberationSupports, deliberationVersions,
   deliberations, proposalVotes, proposals, users,
@@ -24,6 +26,15 @@ import {
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type ItemPatch = Partial<typeof deliberationItems.$inferInsert>;
 export type NewItem = typeof deliberationItems.$inferInsert;
+
+/**
+ * Whether the member in `userId` is one now: in the community, and not
+ * banned or erased. Supports and objections of others stay in the record and
+ * count for nothing.
+ */
+const present = (userId: SQL | AnyPgColumn, communityId: number) => sql`EXISTS (
+  SELECT 1 FROM community_members pm JOIN users pu ON pu.id = pm.user_id
+  WHERE pm.user_id = ${userId} AND pm.community_id = ${communityId} AND coalesce(pu.account_status, 'active') NOT IN ('banned', 'erased'))`;
 
 const openObjection = and(eq(deliberationItems.type, 'objection'), isNull(deliberationItems.withdrawnAt));
 
@@ -37,6 +48,20 @@ export class DeliberationTx {
     const [row] = await this.tx.update(deliberations).set(values).where(eq(deliberations.proposalId, this.id)).returning();
     this.d = row;
   }
+
+  /** The text its author last saved. The row is locked: from here until publication nobody can change it. */
+  async draftText(): Promise<string> {
+    const [row] = await this.tx.select({ text: proposals.solution }).from(proposals).where(eq(proposals.id, this.id)).for('update');
+    return row?.text ?? '';
+  }
+
+  /** As in the repository, under the lock, and with no ballot arriving meanwhile. */
+  async votingRecorded(): Promise<boolean> {
+    await this.tx.execute(sql`SELECT id FROM proposals WHERE id = ${this.id} FOR UPDATE`);
+    return votingRecorded(this.tx, this.id);
+  }
+
+  async othersInvolved(authorId: number): Promise<number> { return othersInvolved(this.tx, this.id, authorId); }
 
   /** The proposal this deliberation belongs to: what lists and feeds read. */
   async setProposal(values: Partial<Pick<typeof proposals.$inferInsert, 'status' | 'phaseDeadline' | 'finalText' | 'winningOption'>>): Promise<void> {
@@ -136,13 +161,31 @@ export class DeliberationTx {
     )).orderBy(asc(deliberationItems.id));
   }
 
-  /** Whether an objection made in the 3 days that run stands, by someone other than the makers of the improvement. */
+  /** The objections on an improvement that still say something: not taken back, not solved, and their maker is still a member. */
+  async standingObjections(targetId: number) {
+    return this.tx.select({ id: deliberationItems.id, code: deliberationItems.code, ownerId: deliberationItems.ownerId, inWindowNo: deliberationItems.inWindowNo, backers: backers(this.d.communityId) })
+      .from(deliberationItems).where(and(
+        eq(deliberationItems.targetId, targetId), openObjection, present(deliberationItems.ownerId, this.d.communityId),
+        sql`jsonb_array_length(${deliberationItems.issues}) > (
+          SELECT count(DISTINCT s.issue_no) FROM deliberation_solutions s JOIN deliberation_items i ON i.id = s.improvement_id
+          WHERE s.objection_id = "deliberation_items"."id" AND i.withdrawn_at IS NULL AND (i.merged_at IS NOT NULL OR i.outcome = 'won'))`,
+      )).orderBy(asc(deliberationItems.id));
+  }
+
+  /**
+   * Whether an objection counts in the 3 days that run: made or confirmed in
+   * them, with as many members behind it as the rules ask. Whoever answers
+   * for the improvement now does not object to it.
+   */
   async windowObjection(item: DeliberationItem): Promise<boolean> {
-    const [row] = await this.tx.select({ id: deliberationItems.id }).from(deliberationItems).where(and(
-      eq(deliberationItems.targetId, item.id), openObjection, eq(deliberationItems.inWindowNo, item.windowNo),
-      notInArray(deliberationItems.authorId, [item.authorId, item.ownerId]),
-    )).limit(1);
-    return !!row;
+    const need = this.d.rules.objectionBackers ?? 0;
+    return (await this.standingObjections(item.id)).some((o) => o.inWindowNo === item.windowNo && o.ownerId !== item.ownerId && o.backers >= need);
+  }
+
+  /** The open objections that counted in one period (`from`, or any) of an improvement count in another, or in none until confirmed. */
+  async moveObjections(targetId: number, from: number | null, to: number | null): Promise<void> {
+    await this.tx.update(deliberationItems).set({ inWindowNo: to })
+      .where(and(eq(deliberationItems.targetId, targetId), openObjection, from === null ? isNotNull(deliberationItems.inWindowNo) : eq(deliberationItems.inWindowNo, from)));
   }
 
   async hasOpenObjection(targetId: number, userId: number): Promise<boolean> {
@@ -163,6 +206,22 @@ export class DeliberationTx {
           SELECT count(DISTINCT s.issue_no) FROM deliberation_solutions s JOIN deliberation_items i ON i.id = s.improvement_id
           WHERE s.objection_id = o.id AND i.withdrawn_at IS NULL AND (i.merged_at IS NOT NULL OR i.outcome = 'won'))`);
     return Number(result.rows[0]?.n ?? 0);
+  }
+
+  /** How many improvements a member has that can still enter. */
+  async openImprovementCount(userId: number): Promise<number> {
+    const [row] = await this.tx.select({ n: count() }).from(deliberationItems).where(and(
+      eq(deliberationItems.proposalId, this.id), eq(deliberationItems.cycle, this.d.cycle), eq(deliberationItems.type, 'improvement'), eq(deliberationItems.ownerId, userId),
+      isNull(deliberationItems.withdrawnAt), isNull(deliberationItems.mergedAt), isNull(deliberationItems.outcome)));
+    return Number(row?.n ?? 0);
+  }
+
+  /** How many questions a member has asked that nobody has answered. */
+  async openQuestionCount(userId: number): Promise<number> {
+    const [row] = await this.tx.select({ n: count() }).from(deliberationItems).where(and(
+      eq(deliberationItems.proposalId, this.id), eq(deliberationItems.cycle, this.d.cycle), eq(deliberationItems.type, 'question'), eq(deliberationItems.ownerId, userId),
+      eq(deliberationItems.answerCount, 0), isNull(deliberationItems.withdrawnAt), isNull(deliberationItems.solvedAt)));
+    return Number(row?.n ?? 0);
   }
 
   async addSolutions(improvementId: number, points: { objectionId: number; issueNo: number }[]): Promise<void> {
@@ -200,17 +259,35 @@ export class DeliberationTx {
     await this.tx.update(deliberationSupports).set({ rev: to }).where(and(eq(deliberationSupports.itemId, itemId), eq(deliberationSupports.rev, from)));
   }
 
-  /** Count again from the rows, so the number can never drift from who supports. */
+  /** Count again from the rows, so the number can never drift from who supports. Only who is a member now counts. */
   async recountSupports(itemId: number): Promise<DeliberationItem> {
     const [row] = await this.tx.update(deliberationItems).set({
-      supportCount: sql`(SELECT count(*)::int FROM deliberation_supports s WHERE s.item_id = ${itemId} AND s.rev = ${deliberationItems.rev})`,
+      supportCount: sql`(SELECT count(*)::int FROM deliberation_supports s WHERE s.item_id = ${itemId} AND s.rev = ${deliberationItems.rev} AND ${present(sql`s.user_id`, this.d.communityId)})`,
       updatedAt: this.now,
     }).where(eq(deliberationItems.id, itemId)).returning();
     return row;
   }
 
-  async supporterIds(itemId: number): Promise<number[]> {
-    return (await this.tx.select({ id: deliberationSupports.userId }).from(deliberationSupports).where(eq(deliberationSupports.itemId, itemId))).map((r) => r.id);
+  /** The same for every contribution of the round that can still be supported, in one go: at the lock. */
+  async recountAllSupports(): Promise<void> {
+    await this.tx.execute(sql`
+      UPDATE deliberation_items i SET support_count = c.n, updated_at = ${this.now.toISOString()}
+      FROM (
+        SELECT x.id, count(m.id)::int AS n FROM deliberation_items x
+        LEFT JOIN deliberation_supports s ON s.item_id = x.id AND s.rev = x.rev
+        LEFT JOIN (
+          SELECT u.id FROM community_members cm JOIN users u ON u.id = cm.user_id
+          WHERE cm.community_id = ${this.d.communityId} AND coalesce(u.account_status, 'active') NOT IN ('banned', 'erased')
+        ) m ON m.id = s.user_id
+        WHERE x.proposal_id = ${this.id} AND x.cycle = ${this.d.cycle} AND x.withdrawn_at IS NULL AND x.merged_at IS NULL AND x.outcome IS NULL
+        GROUP BY x.id
+      ) c WHERE i.id = c.id AND i.support_count <> c.n`);
+  }
+
+  /** Who has supported an item: in any of its wordings, or in one. */
+  async supporterIds(itemId: number, rev?: number): Promise<number[]> {
+    return (await this.tx.select({ id: deliberationSupports.userId }).from(deliberationSupports)
+      .where(and(eq(deliberationSupports.itemId, itemId), rev === undefined ? undefined : eq(deliberationSupports.rev, rev)))).map((r) => r.id);
   }
 
   // ── discussion ─────────────────────────────────────────────────────────
@@ -346,14 +423,38 @@ export class DeliberationTx {
     return Object.fromEntries(rows.map((r) => [r.choice, Number(r.n)]));
   }
 
+  /** Signatures given for one election: there can be no more ballots than these. */
+  async signaturesIssued(electionNo: number): Promise<number> {
+    const [row] = await this.tx.select({ n: count() }).from(blindSigIssuance).where(and(eq(blindSigIssuance.proposalId, this.id), eq(blindSigIssuance.round, electionNo)));
+    return Number(row?.n ?? 0);
+  }
+
+  /**
+   * Whether the ballots of an election are as they were cast: the chain holds
+   * over them, and one that was replaced was replaced by the same voter.
+   */
+  async chainHolds(electionNo: number): Promise<boolean> {
+    const result = await this.tx.execute(sql`
+      SELECT coalesce(max(v.id), 0)::int AS last,
+        (SELECT count(*)::int FROM proposal_votes o LEFT JOIN proposal_votes n ON n.id = o.superseded_by_id AND n.proposal_id = o.proposal_id
+          WHERE o.proposal_id = ${this.id} AND starts_with(o.choice, ${`e${electionNo}_`}) AND o.superseded_by_id IS NOT NULL
+            AND (n.id IS NULL OR n.id <= o.id OR n.vote_token IS DISTINCT FROM o.vote_token)) AS lost
+      FROM proposal_votes v WHERE v.proposal_id = ${this.id} AND substring(v.choice from '^e([0-9]+)_')::int < ${electionNo}`);
+    const { last, lost } = result.rows[0] as { last: number; lost: number };
+    // Ballots of the elections before are theirs to answer for: holding this vote again would not mend them.
+    return Number(lost) === 0 && (await verifyChain(this.id, { on: this.tx, after: Number(last) })).ok;
+  }
+
   async memberCount(until: Date): Promise<number> {
     const [row] = await this.tx.select({ n: count() }).from(communityMembers)
       .where(and(eq(communityMembers.communityId, this.d.communityId), lte(communityMembers.joinedAt, until)));
     return Number(row?.n ?? 0);
   }
 
-  async memberIds(): Promise<number[]> {
-    return (await this.tx.select({ id: communityMembers.userId }).from(communityMembers).where(eq(communityMembers.communityId, this.d.communityId))).map((r) => r.id);
+  /** The members of now who had joined by `until`. */
+  async memberIds(until: Date): Promise<number[]> {
+    return (await this.tx.select({ id: communityMembers.userId }).from(communityMembers)
+      .where(and(eq(communityMembers.communityId, this.d.communityId), lte(communityMembers.joinedAt, until), present(communityMembers.userId, this.d.communityId)))).map((r) => r.id);
   }
 
   /** The proposal's author and everyone who has written an improvement: they do not check their own work. */
@@ -386,8 +487,7 @@ export class DeliberationTx {
   }
 
   async flags(electionNo: number) {
-    return this.tx.select().from(deliberationFlags)
-      .where(and(eq(deliberationFlags.proposalId, this.id), eq(deliberationFlags.electionNo, electionNo))).orderBy(asc(deliberationFlags.id));
+    return flagsOf(this.tx, this.d, electionNo);
   }
 
   async insertFlag(values: Omit<typeof deliberationFlags.$inferInsert, 'proposalId' | 'createdAt'>): Promise<number> {
@@ -412,6 +512,21 @@ export class DeliberationTx {
   }
 }
 
+/** Members of now who stand behind an objection, besides its maker. */
+const backers = (communityId: number) => sql<number>`(
+  SELECT count(*)::int FROM deliberation_supports b
+  WHERE b.item_id = "deliberation_items"."id" AND b.rev = "deliberation_items"."rev" AND b.user_id <> "deliberation_items"."owner_id" AND ${present(sql`b.user_id`, communityId)})`;
+
+/** The flags raised after an election, each with how many members of now see the same. */
+async function flagsOf(on: Pick<Tx, 'select'>, d: Pick<Deliberation, 'proposalId' | 'communityId'>, electionNo: number) {
+  return on.select({
+    ...getTableColumns(deliberationFlags),
+    supports: sql<number>`(SELECT count(*)::int FROM deliberation_marks m
+      WHERE m.target = 'flag' AND m.kind = 'agree' AND m.target_id = "deliberation_flags"."id" AND ${present(sql`m.user_id`, d.communityId)})`,
+  }).from(deliberationFlags)
+    .where(and(eq(deliberationFlags.proposalId, d.proposalId), eq(deliberationFlags.electionNo, electionNo))).orderBy(asc(deliberationFlags.id));
+}
+
 async function textAt(on: Pick<Tx, 'execute'>, proposalId: number, major: number, minor: number) {
   const result = await on.execute(sql`
     SELECT b.id, b.kind, b.marker, b.position, b.code, b.article, r.text, r.rev
@@ -424,6 +539,30 @@ async function textAt(on: Pick<Tx, 'execute'>, proposalId: number, major: number
     WHERE v.proposal_id = ${proposalId} AND v.major = ${major} AND v.minor = ${minor}
     ORDER BY b.position`);
   return result.rows as unknown as (Pick<DeliberationBlock, 'id' | 'kind' | 'marker' | 'text' | 'position' | 'code' | 'article' | 'rev'>)[];
+}
+
+/** Whether anyone has begun to vote in any election of it, or one has already been closed. */
+async function votingRecorded(on: Pick<Tx, 'execute'>, proposalId: number): Promise<boolean> {
+  const { rows } = await on.execute(sql`SELECT
+    EXISTS (SELECT 1 FROM proposal_votes WHERE proposal_id = ${proposalId})
+    OR EXISTS (SELECT 1 FROM blind_sig_issuance WHERE proposal_id = ${proposalId})
+    OR EXISTS (SELECT 1 FROM deliberation_elections WHERE proposal_id = ${proposalId} AND closed_at IS NOT NULL) AS yes`);
+  return rows[0].yes === true;
+}
+
+/** What others have put into it. A saved item is a private bookmark and does not count. */
+async function othersInvolved(on: Pick<Tx, 'execute'>, proposalId: number, authorId: number): Promise<number> {
+  const { rows } = await on.execute(sql`SELECT
+    (SELECT count(*) FROM deliberation_items WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_comments WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_sources WHERE proposal_id = ${proposalId} AND added_by <> ${authorId})
+    + (SELECT count(*) FROM deliberation_source_challenges x JOIN deliberation_sources s ON s.id = x.source_id WHERE s.proposal_id = ${proposalId} AND x.user_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_supports x JOIN deliberation_items i ON i.id = x.item_id WHERE i.proposal_id = ${proposalId} AND x.user_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_arguments x JOIN deliberation_items i ON i.id = x.item_id WHERE i.proposal_id = ${proposalId} AND x.author_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_opinions x JOIN deliberation_items i ON i.id = x.item_id WHERE i.proposal_id = ${proposalId} AND x.user_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_flags WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
+    + (SELECT count(*) FROM deliberation_marks WHERE proposal_id = ${proposalId} AND user_id <> ${authorId} AND kind <> 'save') AS n`);
+  return Number(rows[0].n);
 }
 
 const person = { id: users.id, name: users.name, username: users.username, avatar: users.profilePicture };
@@ -472,12 +611,18 @@ export class DeliberationRepository {
 
   /** What members other than `authorId` have put into it. */
   async othersInvolved(proposalId: number, authorId: number): Promise<number> {
-    const { rows } = await db.execute(sql`SELECT
-      (SELECT count(*) FROM deliberation_items WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
-      + (SELECT count(*) FROM deliberation_comments WHERE proposal_id = ${proposalId} AND author_id <> ${authorId})
-      + (SELECT count(*) FROM deliberation_sources WHERE proposal_id = ${proposalId} AND added_by <> ${authorId})
-      + (SELECT count(*) FROM deliberation_supports x JOIN deliberation_items i ON i.id = x.item_id WHERE i.proposal_id = ${proposalId} AND x.user_id <> ${authorId}) AS n`);
-    return Number(rows[0].n);
+    return othersInvolved(db, proposalId, authorId);
+  }
+
+  async votingRecorded(proposalId: number): Promise<boolean> { return votingRecorded(db, proposalId); }
+
+  /** Which of these people are members today. */
+  async membersAmong(communityId: number, ids: number[]): Promise<number[]> {
+    if (ids.length === 0) return [];
+    const rows = await db.select({ id: communityMembers.userId }).from(communityMembers)
+      .where(and(eq(communityMembers.communityId, communityId), inArray(communityMembers.userId, ids)));
+    const here = new Set(rows.map((r) => r.id));
+    return ids.filter((id) => here.has(id));
   }
 
   /** Deliberations where a moment has passed that nobody acted on yet. */
@@ -526,9 +671,15 @@ export class DeliberationRepository {
     return row?.at ?? undefined;
   }
 
-  /** All the improvements, objections and questions of a round, without their long texts: what the map and the counters need. */
+  /** Those of a round's open objections whose maker is no longer a member: they are shown and do not count. */
+  async absentObjections(d: Pick<Deliberation, 'proposalId' | 'cycle' | 'communityId'>): Promise<Set<number>> {
+    const rows = await db.select({ id: deliberationItems.id }).from(deliberationItems)
+      .where(and(eq(deliberationItems.proposalId, d.proposalId), eq(deliberationItems.cycle, d.cycle), openObjection, sql`NOT ${present(deliberationItems.ownerId, d.communityId)}`));
+    return new Set(rows.map((r) => r.id));
+  }
+
   /** All the improvements, objections and questions of a round, without their long texts: what the lists, the map and the counters need. */
-  async itemFacts(d: Pick<Deliberation, 'proposalId' | 'cycle'>) {
+  async itemFacts(d: Pick<Deliberation, 'proposalId' | 'cycle' | 'communityId'>) {
     return db.select({
       id: deliberationItems.id, type: deliberationItems.type, code: deliberationItems.code, blockId: deliberationItems.blockId, targetId: deliberationItems.targetId,
       authorId: deliberationItems.authorId, ownerId: deliberationItems.ownerId, path: deliberationItems.path, supportCount: deliberationItems.supportCount,
@@ -536,7 +687,8 @@ export class DeliberationRepository {
       windowNo: deliberationItems.windowNo, windowEndsAt: deliberationItems.windowEndsAt, divertedAt: deliberationItems.divertedAt, inWindowNo: deliberationItems.inWindowNo,
       needsRebaseSince: deliberationItems.needsRebaseSince, withdrawnAt: deliberationItems.withdrawnAt, mergedAt: deliberationItems.mergedAt,
       outcome: deliberationItems.outcome, solvedAt: deliberationItems.solvedAt, createdAt: deliberationItems.createdAt, rev: deliberationItems.rev,
-      parentId: deliberationItems.parentId, commentCount: deliberationItems.commentCount, title: deliberationItems.title,
+      parentId: deliberationItems.parentId, commentCount: deliberationItems.commentCount, title: deliberationItems.title, seatedAt: deliberationItems.seatedAt,
+      backers: sql<number>`CASE WHEN ${deliberationItems.type} = 'objection' THEN ${backers(d.communityId)} ELSE 0 END`,
       excerpt: sql<string>`left(coalesce(nullif(${deliberationItems.text}, ''), ${deliberationItems.body}), 220)`,
     }).from(deliberationItems).where(and(eq(deliberationItems.proposalId, d.proposalId), eq(deliberationItems.cycle, d.cycle))).orderBy(asc(deliberationItems.id));
   }
@@ -581,8 +733,11 @@ export class DeliberationRepository {
     return db.select().from(deliberationItemRevisions).where(eq(deliberationItemRevisions.itemId, itemId)).orderBy(desc(deliberationItemRevisions.rev));
   }
 
-  async blockRevisions(blockId: number) {
-    return db.select().from(deliberationBlockRevisions).where(eq(deliberationBlockRevisions.blockId, blockId)).orderBy(desc(deliberationBlockRevisions.rev));
+  /** The wordings of a paragraph, if it is one of this text. */
+  async blockRevisions(proposalId: number, blockId: number) {
+    return db.select(getTableColumns(deliberationBlockRevisions)).from(deliberationBlockRevisions)
+      .innerJoin(deliberationBlocks, eq(deliberationBlocks.id, deliberationBlockRevisions.blockId))
+      .where(and(eq(deliberationBlockRevisions.blockId, blockId), eq(deliberationBlocks.proposalId, proposalId))).orderBy(desc(deliberationBlockRevisions.rev));
   }
 
   async argumentsOf(itemId: number) {
@@ -657,10 +812,11 @@ export class DeliberationRepository {
     return { supports, marks, opinions, checks };
   }
 
-  async checksAndFlags(proposalId: number, electionNo: number) {
+  async checksAndFlags(d: Pick<Deliberation, 'proposalId' | 'communityId'>, electionNo: number) {
+    const { proposalId } = d;
     const [checks, flags] = await Promise.all([
       db.select().from(deliberationChecks).where(and(eq(deliberationChecks.proposalId, proposalId), eq(deliberationChecks.electionNo, electionNo))).orderBy(asc(deliberationChecks.id)),
-      db.select().from(deliberationFlags).where(and(eq(deliberationFlags.proposalId, proposalId), eq(deliberationFlags.electionNo, electionNo))).orderBy(asc(deliberationFlags.id)),
+      flagsOf(db, d, electionNo),
     ]);
     return { checks, flags };
   }

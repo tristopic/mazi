@@ -23,6 +23,10 @@ import { UnreadableDocumentError, documentText } from '../utils/document-text';
 import { safeDecodeHeader } from '../utils/media-rules';
 import { isLlmConfigured } from '../utils/llm-client';
 import { reportRouteError } from '../utils/route-error';
+import { visibleText } from '@shared/visible-text';
+
+/** English for whoever uses the site in English, Greek for everyone else. */
+const langOf = (req: any): 'el' | 'en' => (req.user?.locale === 'en' ? 'en' : 'el');
 
 const greekNumber = (n: number) => n.toLocaleString('el-GR');
 
@@ -46,13 +50,17 @@ function tooLongMessage(question: string, solution: string, kind: ProposalKind):
  *
  * A managed community can reserve proposal-writing for its admin team or
  * for the founder alone. Nothing else narrows: the same member still
- * debates, amends and votes on whatever is proposed.
+ * debates, amends and votes on whatever is proposed. Whoever has left the
+ * community proposes nothing in it, a draft written earlier included.
  *
  * Returns null when allowed, or the message to refuse with.
  */
-export async function proposalGate(communityId: number, userId: number): Promise<string | null> {
+export async function proposalGate(communityId: number, userId: number, lang: 'el' | 'en' = 'el'): Promise<string | null> {
   const community = await communityRepo.getCommunity(communityId);
   if (!community) return "Community not found";
+  if (!(await communityRepo.isCommunityMember(communityId, userId))) {
+    return lang === 'en' ? 'You need to be a member of the community to propose something.' : 'Χρειάζεται να είσαι μέλος της κοινότητας για να προτείνεις κάτι.';
+  }
   const policy = effectiveProposalPolicy(community as any);
   if (policy === 'all_members') return null;
   const role = await communityRepo.getCommunityMemberRole(communityId, userId);
@@ -134,22 +142,22 @@ export function registerProposalsRoutes(app: Express): void {
     try {
       const communityId = parseInt(req.params.communityId);
       const userId = req.user!.id;
-      // Check membership
-      const isMember = await communityRepo.isCommunityMember(communityId, userId);
-      if (!isMember) {
-        return res.status(403).json({ message: "Must be a community member to submit proposals" });
-      }
-      const gate = await proposalGate(communityId, userId);
+      const gate = await proposalGate(communityId, userId, langOf(req));
       if (gate) return res.status(403).json({ message: gate });
-      const { question, category, track, votingDurationHours, deliberationDurationHours, ballotOptions, thumbnailKey } = req.body;
+      const { category, track, votingDurationHours, deliberationDurationHours, ballotOptions, thumbnailKey } = req.body;
       if (req.body.kind !== undefined && !isProposalKind(req.body.kind)) {
         return res.status(400).json({ message: "kind must be 'decision', 'statute', 'election' or 'poll'" });
       }
       const kind = proposalKindOf(req.body.kind ?? DEFAULT_PROPOSAL_KIND);
+      const question = typeof req.body.question === 'string' ? visibleText(req.body.question) : req.body.question;
+      const written = typeof req.body.solution === 'string' ? visibleText(req.body.solution) : req.body.solution;
       // An election or a poll may be nothing but its question and options.
-      const solution = req.body.solution ?? (kindRequiresText(kind) ? undefined : '');
+      const solution = written ?? (kindRequiresText(kind) ? undefined : '');
       if (!question || (kindRequiresText(kind) && !solution)) {
-        return res.status(400).json({ message: "Question and solution are required" });
+        const en = langOf(req) === 'en';
+        return res.status(400).json({ message: !question
+          ? (en ? 'Write a title.' : 'Γράψε έναν τίτλο.')
+          : (en ? 'Write the text of the proposal.' : 'Γράψε το κείμενο της πρότασης.') });
       }
       if (track !== undefined && !PROPOSAL_TRACKS.includes(track)) {
         return res.status(400).json({ message: "track must be 'deliberation', 'vote' or 'living'" });
@@ -317,7 +325,7 @@ export function registerProposalsRoutes(app: Express): void {
       res.status(500).json({ message: "Failed to fetch proposal" });
     }
   });
-  app.patch("/api/proposals/:id", requireAuth, async (req: any, res) => {
+  app.patch("/api/proposals/:id", requireAuth, requireConsent, requireProposalContentAccess(), async (req: any, res) => {
     try {
       const proposalId = parseInt(req.params.id);
       const proposal = await proposalRepo.getProposal(proposalId);
@@ -325,7 +333,10 @@ export function registerProposalsRoutes(app: Express): void {
       if (proposal.authorId !== req.user.id) return res.status(403).json({ message: "Not the author" });
       if (proposal.status !== 'draft') return res.status(409).json({ message: "Can only edit drafts" });
       // Only content fields are author-editable; same limits as create.
-      const { question, solution, category } = req.body ?? {};
+      const { category } = req.body ?? {};
+      const clean = (v: unknown) => (typeof v === 'string' ? visibleText(v) : v);
+      const question = clean(req.body?.question);
+      const solution = clean(req.body?.solution);
       const updates: Record<string, string> = {};
       if (question !== undefined) {
         if (typeof question !== "string" || question.length === 0) {
@@ -351,7 +362,9 @@ export function registerProposalsRoutes(app: Express): void {
       if (Object.keys(updates).length === 0) {
         return res.status(400).json({ message: "Nothing to update" });
       }
-      const updated = await proposalRepo.updateProposal(proposalId, updates);
+      // Published in the same moment: what everyone has been shown stays.
+      const updated = await proposalRepo.updateDraft(proposalId, updates);
+      if (!updated) return res.status(409).json({ message: "Can only edit drafts" });
       res.json(updated);
     } catch (error) {
       reportRouteError(req, error);
@@ -461,6 +474,9 @@ export function registerProposalsRoutes(app: Express): void {
       if (proposal.status === 'voting' && await votingHasBegun(proposalId)) {
         return res.status(409).json({ message: "Έχουν ήδη ψηφίσει μέλη, οπότε η ψηφοφορία δεν διαγράφεται — αποτελεί δημοκρατικό αρχείο." });
       }
+      if (proposal.track === 'living' && !isAdmin && await deliberationRepo.votingRecorded(proposalId)) {
+        return res.status(409).json({ message: reasonWords('votingBegun', langOf(req)), code: 'votingBegun' });
+      }
       const eng = await proposalEngagement(proposalId);
       if (eng.votes > 0) {
         return res.status(409).json({ message: "Η πρόταση έχει ψήφους και δεν διαγράφεται." });
@@ -504,7 +520,7 @@ export function registerProposalsRoutes(app: Express): void {
         try {
           await stop(proposal, { id: req.user.id, isAdmin: !!req.user.isAdmin });
         } catch (error) {
-          if (error instanceof Refused) return res.status(409).json({ message: reasonWords(error.code), code: error.code });
+          if (error instanceof Refused) return res.status(409).json({ message: reasonWords(error.code, langOf(req)), code: error.code });
           throw error;
         }
         return res.json(await proposalRepo.getProposal(proposalId));

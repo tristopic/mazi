@@ -2,7 +2,7 @@
 
 Generated from the routers by `node scripts/list-routes.mjs`. Do not edit by hand; a test fails when this file is out of date.
 
-287 endpoints. "Who may call" is read from the middleware on the route line: **anyone**, a signed-in **member**, a member who has **given consent** to the current privacy text, or a **platform admin**. It is the first gate only: most routes then check community membership or role inside the handler, and some "anyone" routes still answer 401 or 403 from inside. Every state-changing request also needs the CSRF token from `GET /api/csrf`.
+289 endpoints. "Who may call" is read from the middleware on the route line: **anyone**, a signed-in **member**, a member who has **given consent** to the current privacy text, or a **platform admin**. It is the first gate only: most routes then check community membership or role inside the handler, and some "anyone" routes still answer 401 or 403 from inside. Every state-changing request also needs the CSRF token from `GET /api/csrf`.
 
 Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/api` path is a 404 in the same form.
 
@@ -173,7 +173,7 @@ Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/a
 
 ## deliberations
 
-`server/routers/deliberations.ts` — 32 endpoints
+`server/routers/deliberations.ts` — 33 endpoints
 
 | Method | Path | Who may call |
 |---|---|---|
@@ -203,6 +203,7 @@ Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/a
 | `POST` | `/api/deliberations/:id/items/:item/opinion` | member, consent given |
 | `POST` | `/api/deliberations/:id/marks` | member, consent given |
 | `POST` | `/api/deliberations/:id/conflicts` | member, consent given |
+| `POST` | `/api/deliberations/:id/conflicts/:flag/support` | member, consent given |
 | `POST` | `/api/deliberations/:id/disputes` | member, consent given |
 | `POST` | `/api/deliberations/:id/flags/:flag` | member, consent given |
 | `POST` | `/api/deliberations/:id/verdict` | member, consent given |
@@ -370,7 +371,7 @@ Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/a
 
 | Method | Path | Who may call |
 |---|---|---|
-| `POST` | `/api/proposals/:id/submit` | member |
+| `POST` | `/api/proposals/:id/submit` | member, consent given |
 | `POST` | `/api/proposals/:id/final-review/accept` | member |
 | `POST` | `/api/proposals/:id/final-review/refine` | member |
 | `GET` | `/api/proposals/:id/final-review` | anyone |
@@ -402,7 +403,7 @@ Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/a
 
 ## proposal-voting
 
-`server/routers/proposal-voting.ts` — 12 endpoints
+`server/routers/proposal-voting.ts` — 13 endpoints
 
 | Method | Path | Who may call |
 |---|---|---|
@@ -414,6 +415,7 @@ Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/a
 | `POST` | `/api/proposals/:id/anonymous-vote` | anyone |
 | `GET` | `/api/proposals/:id/receipt-inclusion` | anyone |
 | `GET` | `/api/proposals/:id/verify-receipt` | anyone |
+| `POST` | `/api/proposals/:id/verify-receipt` | anyone |
 | `GET` | `/api/proposals/:id/election/proof` | anyone |
 | `GET` | `/api/proposals/:id/election/anchors` | anyone |
 | `GET` | `/api/proposals/:id/election/verify` | anyone |
@@ -429,7 +431,7 @@ Errors are JSON: `{ "message": "…" }` with a 4xx or 5xx status. An unknown `/a
 | `GET` | `/api/communities/:communityId/proposals` | anyone |
 | `POST` | `/api/communities/:communityId/proposals` | member, consent given |
 | `GET` | `/api/proposals/:id` | anyone |
-| `PATCH` | `/api/proposals/:id` | member |
+| `PATCH` | `/api/proposals/:id` | member, consent given |
 | `POST` | `/api/proposals/document-text` | member |
 | `POST` | `/api/proposals/statute-structure` | member |
 | `POST` | `/api/proposals/compile` | member |

@@ -9,7 +9,7 @@ import passport from "passport";
 import session from "express-session";
 import { userRepo } from "../storage";
 import { User } from "@shared/schema";
-import { issueMobileAuthCode, consumeMobileAuthCode, sanitizeUser } from "../auth";
+import { issueMobileAuthCode, consumeMobileAuthCode, mayHoldSession, sanitizeUser } from "../auth";
 import { loginLimiter, sensitiveLimiter } from "../utils/auth-rate-limits";
 
 export function registerSessionRoutes(app: Express): void {
@@ -29,6 +29,8 @@ export function registerSessionRoutes(app: Express): void {
       if (user.accountStatus === 'banned') {
         return res.status(403).send("Ο λογαριασμός σας έχει αποκλειστεί");
       }
+
+      if (!mayHoldSession(user)) return res.status(401).json({ message: "Authentication failed" });
 
       // Update last login IP
       try {
@@ -96,7 +98,7 @@ export function registerSessionRoutes(app: Express): void {
         return res.redirect('/?error=authentication_failed');
       }
 
-      if (!user) {
+      if (!user || !mayHoldSession(user)) {
         return res.redirect('/?error=authentication_failed');
       }
 
@@ -169,7 +171,7 @@ export function registerSessionRoutes(app: Express): void {
       return res.status(401).json({ message: 'Invalid or expired code' });
     }
     const user = await userRepo.getUser(entry.userId);
-    if (!user) {
+    if (!user || !mayHoldSession(user)) {
       return res.status(401).json({ message: 'Invalid or expired code' });
     }
     req.login(user, (err) => {

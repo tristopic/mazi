@@ -11,6 +11,7 @@
  */
 
 import { communityRepo, proposalRepo } from '../storage';
+import { parseId } from './parse-id';
 
 type CommunityLike = { id: number; contentVisibility?: string | null };
 
@@ -41,10 +42,18 @@ export async function canViewCommunityContentById(
   return canViewCommunityContent(community, userId);
 }
 
-/** Can this viewer read the given proposal (via its community's visibility)? */
+/**
+ * A draft is there only for its author and the platform's administrators.
+ * To anyone else, a community's administrators included, it does not exist.
+ */
+export function isHiddenDraft(proposal: { status: string; authorId: number }, user?: { id: number; isAdmin?: boolean | null }): boolean {
+  return proposal.status === 'draft' && proposal.authorId !== user?.id && !user?.isAdmin;
+}
+
+/** Can this viewer read the given proposal (via its community's visibility)? A draft only its author can. */
 export async function canViewProposal(proposalId: number, userId?: number): Promise<boolean> {
   const row = await proposalRepo.getVisibilityScope(proposalId);
-  if (!row) return false;
+  if (!row || isHiddenDraft(row, userId ? { id: userId } : undefined)) return false;
   return canViewCommunityContent({ id: row.communityId, contentVisibility: row.contentVisibility }, userId);
 }
 
@@ -52,18 +61,21 @@ export async function canViewProposal(proposalId: number, userId?: number): Prom
  * Route middleware: block access to a proposal-scoped endpoint when the
  * proposal's community keeps its content members-only and the viewer is not
  * a member. Responds 403 with contentHidden so clients can render the gated
- * state. Missing proposals also 403 here — existence is not leaked; the
- * handler's own 404 covers the public case.
+ * state. A missing proposal and someone else's draft get the same answer,
+ * so nobody learns that a draft exists.
  */
-export function requireProposalContentAccess(param = 'id') {
+export function requireProposalContentAccess(
+  param = 'id',
+  missing: (req: any, res: any) => unknown = (_req, res) => res.status(404).json({ message: 'Proposal not found' }),
+) {
   return async (req: any, res: any, next: any) => {
     try {
-      const proposalId = parseInt(req.params[param], 10);
-      if (!Number.isFinite(proposalId) || proposalId > 2_147_483_647) {
+      const proposalId = parseId(req.params[param]);
+      if (proposalId === undefined) {
         return res.status(400).json({ message: 'invalid proposal id' });
       }
       const row = await proposalRepo.getVisibilityScope(proposalId);
-      if (!row) return next(); // let the handler 404
+      if (!row || isHiddenDraft(row, req.user)) return missing(req, res);
       const ok = await canViewCommunityContent(
         { id: row.communityId, contentVisibility: row.contentVisibility },
         req.user?.id,

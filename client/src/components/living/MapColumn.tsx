@@ -1,14 +1,15 @@
 /** Χάρτης (v4 / Στήλη Χάρτη): the structure with its counters, my own things, what changed. */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Bell, History, Map as MapIcon, UserRound } from 'lucide-react';
+import { Bell, History, Map as MapIcon, UserRound, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Column } from '@/components/agora/deliberation';
 import { Counter } from '@/components/agora/primitives';
 import { PREAMBLE } from '@shared/living';
 import { fetchHistory, historyKey, type Block, type Item, type Living, type LivingEvent, type People } from './api';
 import { LinkButton, useL, useWords } from './parts';
-import type { Filter } from './view';
+import type { Draft, Filter } from './view';
+import type { TermKey } from './lexicon';
 import { STEPS } from './lexicon';
 
 export interface Tally { improvement: number; objection: number; question: number; soon: number }
@@ -101,29 +102,53 @@ export function MapColumn({ className }: { className?: string }) {
 function Mine() {
   const { l, v } = useL();
   const { t } = useWords();
+  const [listed, setListed] = useState(false);
   const own = l.items.filter((i) => i.ownerId === l.me && i.state !== 'withdrawn');
   const kept = l.viewer.marks.filter((m) => m.kind === 'save').length;
   const drafts = Object.values(v.drafts);
+  const show = (f: Filter) => { v.setTrail([]); v.setZone('proposal'); v.setScope('all'); v.setFilter(f); v.setColumn('details'); };
   const rows: [string, number, (() => void) | null][] = [
     ['living.mine.opinions', l.viewer.opinions.length, null],
     ['living.mine.supports', l.supports.size, () => show('supported')],
     ['living.mine.objections', own.filter((i) => i.type === 'objection').length, () => show('mine')],
     ['living.mine.improvements', own.filter((i) => i.type === 'improvement').length, () => show('mine')],
     ['living.mine.kept', kept, () => show('kept')],
-    ['living.mine.drafts', drafts.length, () => { const d = drafts[drafts.length - 1]; if (d) v.compose(d.intent, { blockId: d.blockId, itemId: d.itemId, parentId: d.parentId }); }],
+    ['living.mine.drafts', drafts.length, () => setListed(!listed)],
   ];
-  const show = (f: Filter) => { v.setTrail([]); v.setZone('proposal'); v.setScope('all'); v.setFilter(f); v.setColumn('details'); };
   return (
     <section className="mt-3 space-y-1.5 border-t border-line pt-2.5">
       <h3 className="flex items-center gap-1.5 ag-title-card text-ink"><UserRound className="size-4 text-ink-soft" aria-hidden />{t('living.mine.title')}</h3>
       <ul>
         {rows.filter(([, n], i) => n > 0 || i < 4).map(([label, n, act]) => {
           const inner = <><span className="ag-label-meta text-ink-soft">{t(label)}</span><span className="ml-auto ag-number-count text-ink">{n}</span></>;
-          return <li key={label}>{act && n > 0 ? <button type="button" onClick={act} className="flex min-h-6 w-full items-center rounded-[2px] px-1 text-left hover:bg-paper">{inner}</button> : <span className="flex min-h-6 items-center px-1">{inner}</span>}</li>;
+          return <li key={label}>{act && n > 0 ? <button type="button" onClick={act} aria-expanded={label === 'living.mine.drafts' ? listed : undefined} className="flex min-h-6 w-full items-center rounded-[2px] px-1 text-left hover:bg-paper">{inner}</button> : <span className="flex min-h-6 items-center px-1">{inner}</span>}</li>;
         })}
       </ul>
+      {listed && drafts.length > 0 && <ul className="space-y-1" data-testid="living-drafts">{[...drafts].reverse().map((d) => <DraftRow key={[d.intent, d.blockId, d.itemId, d.parentId].join()} d={d} />)}</ul>}
       <p className="px-1 ag-reading-help text-ink-faint">{t('living.mine.note')}</p>
     </section>
+  );
+}
+
+const DRAFT_WORD: Record<Draft['intent'], TermKey> = {
+  improve: 'improvement', vary: 'variant', adapt: 'improvement', edit: 'edit', object: 'objection', ask: 'question', write: 'comment', answer: 'answer', argue: 'argument', source: 'source', conflict: 'conflict', dispute: 'dispute',
+};
+function DraftRow({ d }: { d: Draft }) {
+  const { l, v } = useL();
+  const { t, w } = useWords();
+  const item = d.itemId ? l.itemById.get(d.itemId) : undefined;
+  const block = d.blockId ? l.blockById.get(d.blockId) : undefined;
+  // Written in an earlier round: its section is no longer there, but the words are.
+  const gone = (!!d.itemId && !item) || (!!d.blockId && !block);
+  const words = (d.title || d.body || d.issues || d.url || d.text).replace(/\s+/g, ' ').trim().slice(0, 80);
+  const inner = <><span className="ag-label-meta text-ink-soft">{w(DRAFT_WORD[d.intent]).word}{item ? ` · ${item.code}` : block?.code ? ` · §${block.code}` : ''}{gone && ` · ${t('living.mine.drafts.gone')}`}</span><span className="line-clamp-2 ag-reading-help text-ink">{words}</span></>;
+  const box = 'flex min-w-0 flex-1 flex-col items-start rounded-[2px] px-1.5 py-1 text-left';
+  return (
+    <li className="flex items-start gap-1 rounded-sm border border-line">
+      {gone ? <span className={box}>{inner}</span>
+        : <button type="button" className={cn(box, 'min-h-9 hover:bg-paper')} onClick={() => { if (d.itemId) v.openItem(d.itemId); else v.chooseSection(d.blockId); v.compose(d.intent, { blockId: d.blockId, itemId: d.itemId, parentId: d.parentId }); }}>{inner}</button>}
+      <button type="button" className="inline-flex size-9 shrink-0 items-center justify-center rounded-[2px] text-ink-soft hover:bg-paper" aria-label={t('living.write.discard')} title={t('living.write.discard')} onClick={() => { if (window.confirm(t('living.mine.drafts.drop'))) v.dropDraft(d); }}><X className="size-4" aria-hidden /></button>
+    </li>
   );
 }
 

@@ -17,7 +17,7 @@
  */
 
 import { createHash } from 'crypto';
-import { amendmentRepo, communityRepo, proposalRepo } from '../storage';
+import { amendmentRepo, communityRepo, deliberationRepo, proposalRepo } from '../storage';
 import type { Community } from '@shared/schema';
 import {
   PROPOSAL_KINDS, majorityFraction, proposalKindOf, voteRulesFor, type MajorityRule, type ProposalKind,
@@ -44,6 +44,8 @@ export interface Decision {
   result: string;
   participation: string;
   date: string; // ISO
+  /** A living text: the wording it started from and when, so that only what it changed counts. */
+  base?: { text: string; at: string };
 }
 
 export interface Constitution {
@@ -80,6 +82,7 @@ const L = {
     statuteIntro: 'Το ισχύον κείμενο: κάθε άρθρο στην τελευταία εγκεκριμένη διατύπωσή του, με την απόφαση από την οποία προέρχεται.',
     decisionsAfterStatute: 'Μέρος Γ — Αποφάσεις',
     articlesAdopted: (n: number, total: number) => `εγκρίθηκαν ${n} από ${total} άρθρα`,
+    amendmentsAdopted: (n: number, total: number) => `εγκρίθηκαν ${n} από ${total} τροποποιήσεις`,
     noDecisions: 'Δεν έχει εγκριθεί ακόμη καμία πρόταση.',
     decisionsHidden: 'Οι αποφάσεις είναι ορατές μόνο στα μέλη της κοινότητας.',
     article: 'Άρθρο',
@@ -113,6 +116,7 @@ const L = {
     statuteIntro: 'The text in force: each article in its latest approved wording, with the decision it comes from.',
     decisionsAfterStatute: 'Part III — Decisions',
     articlesAdopted: (n: number, total: number) => `${n} of ${total} articles adopted`,
+    amendmentsAdopted: (n: number, total: number) => `${n} of ${total} amendments adopted`,
     noDecisions: 'No proposal has been approved yet.',
     decisionsHidden: 'Decisions are visible to community members only.',
     article: 'Article',
@@ -249,13 +253,18 @@ export function buildArticles(c: CommunityRow, lang: Lang): Article[] {
   // popularity (upvotes / all votes on it); author-rejected ones only at
   // >= max(inclusion, 70%). inclusion = 1 means "author decides".
   const override = Math.max(inclusion, 0.7);
+  const rejected = c.synthesisMode === 'vote'
+    ? (el ? 'Για μια τροποποίηση που απέρριψε και στηρίζουν πολλά μέλη αποφασίζει η ψηφοφορία (δες «Τελικό κείμενο»).'
+      : 'An amendment the author rejected and many members support is decided by the vote (see “Final text”).')
+    : (el ? `Μια τροποποίηση που απέρριψε μπαίνει παρ' όλα αυτά αν τη στηρίζει τουλάχιστον το ${pct(override)} όσων ψήφισαν γι' αυτήν.`
+      : `An amendment the author rejected still enters if at least ${pct(override)} of those who voted on it support it.`);
   const amendments = (el
     ? `Κάθε μέλος μπορεί να προτείνει βελτιώσεις ή αντιπροτάσεις${maxAm > 0 ? ` (έως ${maxAm} ανά πρόταση)` : ''}. Ο συντάκτης αποδέχεται ή απορρίπτει καθεμία. `
       + (inclusion < 1 ? `Μια τροποποίηση που δεν έκρινε μπαίνει στο τελικό κείμενο αν τη στηρίζει τουλάχιστον το ${pct(inclusion)} όσων ψήφισαν γι' αυτήν. ` : '')
-      + `Μια τροποποίηση που απέρριψε μπαίνει παρ' όλα αυτά αν τη στηρίζει τουλάχιστον το ${pct(override)} όσων ψήφισαν γι' αυτήν.`
+      + rejected
     : `Any member may propose improvements or counter-proposals${maxAm > 0 ? ` (up to ${maxAm} per proposal)` : ''}. The author accepts or rejects each one. `
       + (inclusion < 1 ? `An amendment the author did not judge enters the final text if at least ${pct(inclusion)} of those who voted on it support it. ` : '')
-      + `An amendment the author rejected still enters if at least ${pct(override)} of those who voted on it support it.`);
+      + rejected);
 
   // The jury, when there is one: the terms handleCreateSortition draws with,
   // and the trigger shouldDrawSynthesisJury applies. A rejected amendment is
@@ -269,7 +278,10 @@ export function buildArticles(c: CommunityRow, lang: Lang): Article[] {
   const merged = el
     ? 'το τελικό κείμενο συντίθεται αυτόματα από την αρχική πρόταση και τις τροποποιήσεις που έγιναν δεκτές.'
     : 'the final text is merged automatically from the original proposal and the accepted amendments.';
-  const synthesis = c.synthesisMode === 'sortition'
+  const byVote = el
+    ? `Το τελικό κείμενο είναι η αρχική πρόταση με τις τροποποιήσεις που έγιναν δεκτές. Αν μια τροποποίηση που απέρριψε ο συντάκτης τη στηρίζει τουλάχιστον το ${pct(flagShare)} όσων ψήφισαν γι' αυτήν (με τουλάχιστον 3 ψήφους), γίνεται ερώτημα στην ψηφοφορία και αποφασίζουν όλα τα μέλη.`
+    : `The final text is the original proposal with the accepted amendments. If at least ${pct(flagShare)} of those who voted on an amendment the author rejected support it (with at least 3 votes), it becomes a question in the vote and all members decide.`;
+  const synthesis = c.synthesisMode === 'vote' ? byVote : c.synthesisMode === 'sortition'
     ? (el
         ? `Όταν κλείνει η συνδιαμόρφωση, αν μια τροποποίηση που απέρριψε ο συντάκτης τη στηρίζει τουλάχιστον το ${pct(flagShare)} όσων ψήφισαν γι' αυτήν (με τουλάχιστον 3 ψήφους), κληρώνεται σώμα ${jurySize} για να γράψει το τελικό κείμενο. `
           + `Αν τα διαθέσιμα μέλη είναι λιγότερα, κληρώνονται όλα. Το σώμα έχει ${hours(jury.responseHours, lang)}· μόλις ένα μέλος του υποβάλει το κείμενο, ανοίγει η ψηφοφορία. `
@@ -281,9 +293,20 @@ export function buildArticles(c: CommunityRow, lang: Lang): Article[] {
         ? 'Το τελικό κείμενο συντίθεται αυτόματα από την αρχική πρόταση και τις τροποποιήσεις που έγιναν δεκτές.'
         : 'The final text is merged automatically from the original proposal and the accepted amendments.');
 
+  // Where members are ever drawn by lot, and what stands in its place where they are not.
+  const drawn = [
+    c.synthesisMode === 'sortition' && (el ? 'για το τελικό κείμενο μιας πρότασης με τροποποιήσεις' : 'for the final text of a proposal with amendments'),
+    c.drawTextCheck && (el ? 'για την ανάγνωση του νέου κειμένου (βήμα 8)' : 'for reading the new text (step 8)'),
+    c.drawCountCheck && (el ? 'για τον έλεγχο της καταμέτρησης (βήμα 10)' : 'for checking the count (step 10)'),
+    c.drawGroups && (el ? 'για διαχειριστικές ομάδες' : 'for admin groups'),
+  ].filter(Boolean).join(', ');
+  const draws = drawn
+    ? (el ? `Η κοινότητα έχει επιλέξει να κληρώνονται μέλη ${drawn}. Πουθενά αλλού δεν γίνεται κλήρωση.` : `The community has chosen to draw members by lot ${drawn}. Nobody is drawn anywhere else.`)
+    : (el ? 'Δεν κληρώνονται μέλη πουθενά. Για το κείμενο αποφασίζουν όλα τα μέλη και η κάλπη ελέγχεται αυτόματα.' : 'Members are not drawn by lot anywhere. All members decide on the text and the ballot box is checked automatically.');
+
   const secrecy = el
-    ? 'Οι ψηφοφορίες είναι μυστικές από προεπιλογή: ο server δεν μπορεί να συνδέσει την ψήφο με τον ψηφοφόρο. Κάθε κάλπη μπορεί να επαληθευτεί δημόσια στη σελίδα /verify.'
-    : 'Votes are secret by default: the server cannot link a ballot to its voter. Every ballot box can be verified publicly on the /verify page.';
+    ? 'Οι ψηφοφορίες είναι μυστικές από προεπιλογή: η ψήφος φτάνει χωρίς όνομα και πουθενά δεν γράφεται ποιανού είναι. Κάθε κάλπη μπορεί να επαληθευτεί δημόσια στη σελίδα /verify.'
+    : 'Votes are secret by default: a ballot arrives without a name and whose it is is written nowhere. Every ballot box can be verified publicly on the /verify page.';
 
   return [
     { title: el ? 'Διακυβέρνηση' : 'Governance', body: governance },
@@ -294,6 +317,7 @@ export function buildArticles(c: CommunityRow, lang: Lang): Article[] {
     { title: el ? 'Υποβολή προτάσεων' : 'Submitting proposals', body: submit + submitTail },
     { title: el ? 'Τροποποιήσεις' : 'Amendments', body: amendments },
     { title: el ? 'Τελικό κείμενο' : 'Final text', body: synthesis },
+    { title: el ? 'Κλήρωση μελών' : 'Drawing members by lot', body: draws },
     { title: el ? 'Χρόνοι' : 'Timelines', body: timeline },
     { title: el ? 'Κανόνες ψηφοφορίας' : 'Voting rules', body: decisionRule },
     { title: el ? 'Μυστικότητα ψήφου' : 'Secret ballot', body: secrecy },
@@ -330,7 +354,7 @@ async function buildDecisions(communityId: number, lang: Lang, kinds: readonly P
   const out: Decision[] = [];
   for (const p of rows) {
     const view = await backend.getVoterView({ proposalId: p.id });
-    const r = await computeVoteResults(p, view);
+    const r = await computeVoteResults(p, view, true);
     // A poll records opinion; it never becomes a rule of the community.
     if (!r.passes || !r.binding) continue;
     // The community decides what its constitution records.
@@ -345,7 +369,7 @@ async function buildDecisions(communityId: number, lang: Lang, kinds: readonly P
       text = adoptedText(p.articleBallot, r.articles);
       if (!text) continue;
       const adopted = r.articles.filter((a) => a.adopted).length;
-      result = `${s.yes} ${r.yes} · ${s.no} ${r.no} · ${s.abstain} ${r.abstain} — ${s.articlesAdopted(adopted, r.articles.length)}`;
+      result = `${s.yes} ${r.yes} · ${s.no} ${r.no} · ${s.abstain} ${r.abstain} — ${(p.articleBallot.amendments ? s.amendmentsAdopted : s.articlesAdopted)(adopted, r.articles.length)}`;
     } else if (r.ballotOptions && r.counts) {
       const winner = r.ballotOptions.find((o) => o.id === r.winner);
       if (r.winner?.startsWith('counter_')) {
@@ -359,6 +383,7 @@ async function buildDecisions(communityId: number, lang: Lang, kinds: readonly P
       result = `${s.yes} ${r.yes} · ${s.no} ${r.no} · ${s.abstain} ${r.abstain}`;
     }
 
+    const living = p.track === 'living' ? await deliberationRepo.get(p.id) : undefined;
     out.push({
       proposalId: p.id,
       kind,
@@ -366,7 +391,8 @@ async function buildDecisions(communityId: number, lang: Lang, kinds: readonly P
       text: text.trim(),
       result,
       participation: s.ofMembers(r.participants, pct(r.participationPct)),
-      date: (p.phaseDeadline ?? p.updatedAt).toISOString(),
+      date: living?.kept && (!living.closedAt || living.outcome === 'kept') ? living.kept.at : (living?.closedAt ?? p.phaseDeadline ?? p.updatedAt).toISOString(),
+      ...(living?.openedAt ? { base: { text: p.solution, at: living.openedAt.toISOString() } } : {}),
     });
   }
   // Chronological by decision date (updatedAt alone drifts on later edits).
@@ -449,7 +475,10 @@ export interface Layout {
 /**
  * The statute in force, from the approved statutes written in articles:
  * each article in the wording of the latest decision that adopted it, in
- * article order. `from` holds the decisions it was built from, which the
+ * article order. A text written together changes only the articles it
+ * touched: one that reads as it did in force when the deliberation opened
+ * does not take back what another decision made of it meanwhile, and one
+ * the deliberation took out is taken out. `from` holds the decisions it was built from, which the
  * layout then leaves out of the list of decisions.
  */
 function consolidatedStatute(decisions: Decision[]): {
@@ -457,6 +486,11 @@ function consolidatedStatute(decisions: Decision[]): {
   from: Set<number>;
 } {
   const latest = new Map<string, { heading: string; body: string; decision: Decision }>();
+  /** Every wording an article has had, in order; '' where it was taken out. */
+  const history = new Map<string, { at: string; text: string }[]>();
+  const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
+  const inForceAt = (ref: string, at: string) => history.get(ref)?.filter((h) => h.at <= at).pop()?.text;
+  const set = (ref: string, d: Decision, text: string) => history.set(ref, [...(history.get(ref) ?? []), { at: d.date, text: plain(text) }]);
   const from = new Set<number>();
   for (const d of decisions) { // chronological, so a later wording replaces an earlier one
     if (d.kind !== 'statute') continue;
@@ -466,7 +500,14 @@ function consolidatedStatute(decisions: Decision[]): {
     for (const section of sections) {
       if (!section.heading) continue;
       const text = sectionText(d.text, section);
+      if (d.base && inForceAt(section.ref, d.base.at) === plain(text)) continue;
+      set(section.ref, d, text);
       latest.set(section.ref, { heading: headingLabel(section.heading), body: text.slice(section.heading.length).trim(), decision: d });
+    }
+    for (const gone of d.base ? statuteSections(d.base.text) ?? [] : []) {
+      if (!gone.heading || sections.some((x) => x.ref === gone.ref) || !latest.has(gone.ref)) continue;
+      latest.delete(gone.ref);
+      set(gone.ref, d, '');
     }
   }
   const order = (ref: string) => {

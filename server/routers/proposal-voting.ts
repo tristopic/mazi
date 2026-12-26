@@ -19,7 +19,7 @@ import { requireProposalContentAccess } from '../utils/community-visibility';
 import { computeVoteResults } from '../utils/vote-results';
 import { reportRouteError } from '../utils/route-error';
 import { errorText, isUniqueViolation } from '../utils/db-errors';
-import { VotingClosedError } from '../voting/vote-chain';
+import { VotingClosedError, isTokenSpelling } from '../voting/vote-chain';
 
 /**
  * Whether a proposal's ballot takes this choice, or why not. A statute voted
@@ -155,7 +155,8 @@ export function registerProposalVotingRoutes(app: Express): void {
       }
       const { ensureKey } = await import('../utils/blind-sig-vault');
       const pub = await ensureKey(proposalId);
-      res.json(pub);
+      // With the time here: a phone whose clock is wrong would write a wrong one in its ballot.
+      res.json({ ...pub, now: Date.now() });
     } catch (error) {
       reportRouteError(req, error);
       res.status(500).json({ message: "Failed to fetch blind key" });
@@ -261,6 +262,8 @@ export function registerProposalVotingRoutes(app: Express): void {
       const { ensureKey } = await import('../utils/blind-sig-vault');
       const { verify, base64ToBytes } = await import('@shared/blind-sig');
       const pub = await ensureKey(proposalId);
+      // The box knows a voter by the text of the token, so it has one spelling only.
+      if (!isTokenSpelling(token)) return res.status(400).json({ message: "Invalid signature on token" });
       const tokenBytes = base64ToBytes(token);
       const preparedMsgBytes = base64ToBytes(preparedMsg);
       const ok = await verify(tokenBytes, preparedMsgBytes, signature, pub);
@@ -334,10 +337,14 @@ export function registerProposalVotingRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/proposals/:id/verify-receipt", async (req: any, res) => {
+  // Asked with POST, and by the browser without cookies: a token in the address
+  // would stay in the logs of whatever stands in front of this server. The GET
+  // form is for pages opened before that.
+  const verifyReceipt = async (req: any, res: any) => {
     try {
       const proposalId = parseInt(req.params.id, 10);
-      const token = typeof req.query?.token === 'string' ? req.query.token : '';
+      const given = req.method === 'POST' ? req.body?.token : req.query?.token;
+      const token = typeof given === 'string' ? given : '';
       if (!Number.isFinite(proposalId) || !token) {
         return res.status(400).json({ message: "proposal id + token required" });
       }
@@ -351,7 +358,9 @@ export function registerProposalVotingRoutes(app: Express): void {
       reportRouteError(req, error);
       res.status(500).json({ message: "Failed to verify receipt" });
     }
-  });
+  };
+  app.get("/api/proposals/:id/verify-receipt", verifyReceipt);
+  app.post("/api/proposals/:id/verify-receipt", verifyReceipt);
   // Public election proof — backend-specific artifact a third party can
   // pin periodically to anchor the election externally.
   app.get("/api/proposals/:id/election/proof", async (req, res) => {

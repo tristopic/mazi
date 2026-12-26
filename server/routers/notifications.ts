@@ -9,7 +9,7 @@ import { notificationRepo } from '../storage';
 import { parseNotificationListQuery } from '../storage/notifications';
 import { requireAuth } from '../auth';
 import { z } from 'zod';
-import { notificationBus, type NotificationEvent } from '../utils/notification-bus';
+import { SIGNED_OUT, notificationBus, type NotificationEvent } from '../utils/notification-bus';
 import { reportRouteError } from '../utils/route-error';
 
 export function registerNotificationsRoutes(app: Express): void {
@@ -82,6 +82,7 @@ export function registerNotificationsRoutes(app: Express): void {
     res.write(': connected\n\n');
 
     const send = (event: NotificationEvent) => {
+      if (event.type === SIGNED_OUT) { stop(); res.end(); return; }
       try {
         res.write(`event: notification\ndata: ${JSON.stringify(event)}\n\n`);
       } catch {
@@ -96,10 +97,11 @@ export function registerNotificationsRoutes(app: Express): void {
       try { res.write(': ping\n\n'); } catch { /* noop */ }
     }, 25_000);
 
-    req.on('close', () => {
+    const stop = () => {
       clearInterval(heartbeat);
       unsubscribe();
-    });
+    };
+    req.on('close', stop);
   });
 
   app.post("/api/sortition-notifications/mark-all-read", requireAuth, async (req: any, res) => {

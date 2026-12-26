@@ -9,6 +9,7 @@
 import { ReadableText } from '@/components/proposal/ReadableText';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
+import { AuthorDelete } from '@/components/living/AuthorDelete';
 import { LivingWorkspace } from '@/components/living/LivingWorkspace';
 import { useCommunityMembership } from '@/hooks/use-community-membership';
 import { CommunityJoinAction } from '@/components/community/CommunityJoinAction';
@@ -71,6 +72,10 @@ interface Proposal {
 interface FinalReviewData {
   proposalId: number;
   status: string;
+  /** Rejected amendments that members support: questions of the vote. */
+  asked?: { id: number; text: string }[];
+  /** Whether this community and this installation write with AI. */
+  mayRefine?: boolean;
   finalText: string;
   ballotOptions: Array<{ id: string; label: string }> | null;
   alternatives: Array<{ id: number; optionId: string; text: string }>;
@@ -431,6 +436,8 @@ export default function ProposalDetailPage() {
               await apiRequest('DELETE', `/api/proposals/${proposal.id}`);
               setLocation('/home');
             } catch (err: any) {
+              // Once members have voted, withdrawing is refused too: do not offer it.
+              if (err instanceof ApiError && err.code === 'votingBegun') return alert(err.message);
               // Others contributed — deletion refused; offer withdrawal
               // (archives the proposal, keeps everyone's work).
               const msg = err instanceof Error ? err.message : String(err);
@@ -481,7 +488,7 @@ export default function ProposalDetailPage() {
             </span>
             <span className="flex items-center gap-1">
               <ShareButton url={`/proposals/${proposal.id}`} title={proposal.question} text={proposal.solution ?? undefined} iconOnly size="sm" variant="ghost" />
-              {authorActions}
+              {userIsAuthor && !isVotingStage && <AuthorDelete admin={!!user?.isAdmin} />}
             </span>
           </div>
         )}
@@ -699,7 +706,7 @@ export default function ProposalDetailPage() {
                   {t('proposal.final_review_title') || 'Τελικό κείμενο προς ψηφοφορία'}
                 </h2>
                 <Notice tone="info" className="mb-3">
-                  {t('proposal.final_review_note') || 'Το κείμενο συντέθηκε από το AI ενσωματώνοντας τις αποδεκτές και τις κοινοτικά προωθημένες τροπολογίες.'}
+                  {t('proposal.final_review_note')}
                 </Notice>
                 {finalReviewLoading ? (
                   <p className="ag-reading-help text-ink-soft">{t('general.loading')}</p>
@@ -731,6 +738,14 @@ export default function ProposalDetailPage() {
                   </div>
                 )}
 
+                {!!finalReview?.asked?.length && (
+                  <div className="mt-4 space-y-2" data-testid="final-review-asked">
+                    <h3 className="m-0 ag-title-card text-ink">{t('proposal.final_review_asked_title')}</h3>
+                    <p className="m-0 ag-reading-help text-ink-soft">{t('proposal.final_review_asked_help')}</p>
+                    {finalReview.asked.map((a) => <p key={a.id} className="m-0 whitespace-pre-wrap rounded-sm border border-line bg-surface px-3 py-2 ag-reading-notice text-ink">{a.text}</p>)}
+                  </div>
+                )}
+
                 {userIsAuthor && (
                   <div className="mt-4 space-y-3 rounded-sm border border-line p-3" data-testid="final-review-author-actions">
                     {proposal.status === 'community_signal' && finalReview?.authorAcceptedFinalAt ? (
@@ -750,7 +765,7 @@ export default function ProposalDetailPage() {
                           : (t('proposal.final_review_accept') || 'Αποδοχή & έναρξη ψηφοφορίας')}
                       </Button>
                     )}
-                    <div className="space-y-2">
+                    {finalReview?.mayRefine && <div className="space-y-2">
                       <div className="flex flex-col gap-2 sm:flex-row">
                         <Input
                           value={refineInstruction}
@@ -774,7 +789,7 @@ export default function ProposalDetailPage() {
                       <p className="m-0 ag-label-meta text-ink-faint">
                         {t('proposal.final_review_ai_only_caption') || 'Το τελικό κείμενο τροποποιείται μόνο μέσω AI — οι ενσωματωμένες τροπολογίες προστατεύονται.'}
                       </p>
-                    </div>
+                    </div>}
                   </div>
                 )}
               </section>

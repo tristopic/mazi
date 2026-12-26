@@ -107,6 +107,16 @@ describe('the text in paragraphs', () => {
       expect(bag(composeText(out)), `seed ${seed}`).toBe(bag(text));
     }
   });
+  it('keeps a heading a heading when the text is read again', () => {
+    for (const text of ['## Σκοπός\n\nΠρώτη παράγραφος.\n\n**Μέλη**\n\nΔεύτερη.', 'ΤΙΤΛΟΣ\n\nΚάτι.\n\nΜΕΛΗ\n\nΆλλο.', `${STATUTE}\n\n## 2. Τέλος\n\nΚάτι ακόμα.`]) {
+      const once = splitText(text);
+      expect(splitText(composeText(once))).toEqual(once);
+    }
+    expect(composeText(splitText('ΤΙΤΛΟΣ\n\n**Σκοπός**\n\nΚάτι.'))).toBe('ΤΙΤΛΟΣ\n\n## Σκοπός\n\nΚάτι.');
+    // How versions made before were written, for their hash.
+    expect(composeText(splitText('ΤΙΤΛΟΣ\n\n**Σκοπός**\n\nΚάτι.'), false)).toBe('ΤΙΤΛΟΣ\n\nΣκοπός\n\nΚάτι.');
+    expect(composeText(blocks)).not.toContain('#');
+  });
   it('leaves out a paragraph that was taken away', () => {
     expect(composeText([{ kind: 'text', marker: '1.', text: 'Α' }, { kind: 'text', marker: '2.', text: '' }])).toBe('1. Α');
   });
@@ -141,6 +151,18 @@ describe('a change carried onto another change', () => {
     }
     expect(carried).toBeGreaterThan(1000);
   });
+  it('carries two small changes far apart in a long paragraph, and gives up quickly on a rewrite', () => {
+    const r = rng(5);
+    const long = Array.from({ length: 1600 }, () => r.pick(['μέλος', 'ψήφος', 'και', 'χρόνος', 'το', 'όργανο']));
+    const edit = (changes: Record<number, string>) => long.map((w, i) => changes[i] ?? w).join(' ');
+    expect(mergeWords(long.join(' '), edit({ 3: 'ΠΡΩΤΗ', 1500: 'ΤΡΙΤΗ' }), edit({ 40: 'ΔΕΥΤΕΡΗ', 1590: 'ΤΕΤΑΡΤΗ' })))
+      .toBe(edit({ 3: 'ΠΡΩΤΗ', 1500: 'ΤΡΙΤΗ', 40: 'ΔΕΥΤΕΡΗ', 1590: 'ΤΕΤΑΡΤΗ' }));
+    expect(diffWords(long.join(' '), edit({ 3: 'ΠΡΩΤΗ', 1500: 'ΤΡΙΤΗ' })).filter((p) => p.op === 'add').map((p) => p.text)).toEqual(['ΠΡΩΤΗ', 'ΤΡΙΤΗ']);
+    const started = performance.now();
+    expect(mergeWords(long.join(' '), long.map((w, i) => (i % 2 ? `${w}α` : w)).join(' '), edit({ 40: 'ΔΕΥΤΕΡΗ' }))).toBeNull();
+    // About 5 ms; before, over 60.
+    expect(performance.now() - started).toBeLessThan(45);
+  });
   it('shows a difference that puts both wordings back together', () => {
     for (let seed = 1; seed <= 500; seed++) {
       const r = rng(seed);
@@ -161,7 +183,13 @@ describe('a change carried onto another change', () => {
     expect(read('ένα', 'ένα δύο')).toBe('ένα[+ δύο]');
   });
   it('asks supporters again only when the meaning can have changed', () => {
-    expect(changesMeaning('Η συνέλευση, κάθε μήνα', 'η Συνελευση κάθε μήνα.')).toBe(false);
+    for (const [a, b] of [
+      ['Η  συνέλευση ,κάθε μήνα', 'η Συνέλευση, κάθε μήνα.'], ['«Ναι» λέει', '"Ναι" λέει'], ['ο ΜΕΛΟΣ', 'ο μελοσ'], ['των μελών.', 'των μελών...'], ['α\nβ', 'α β'],
+    ]) expect(changesMeaning(a, b), `${a} / ${b}`).toBe(false);
+    for (const [a, b] of [
+      ['5%', '5€'], ['5%', '5'], ['-5', '5'], ['ποτέ', 'πότε'], ['ή', 'η'], ['1,5', '1/5'], ['1.000', '1,000'], ['1 000', '1000'], ['30-60', '30/60'], ['x < 5', 'x > 5'],
+      ['άλλα', 'αλλά'], ['Όχι, πληρώνει', 'Όχι πληρώνει'], ['Όχι. Πληρώνει', 'Όχι πληρώνει'], ['Ναι.', 'Ναι;'], ['α ≥ β', 'α ≤ β'], ['15', '\u202e15\u202c'],
+    ]) expect(changesMeaning(a, b), `${a} / ${b}`).toBe(true);
     expect(changesMeaning('κάθε 30 ημέρες', 'κάθε 15 ημέρες')).toBe(true);
   });
 });

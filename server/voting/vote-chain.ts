@@ -15,7 +15,9 @@
 
 import { createHash } from 'crypto';
 import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { base64ToBytes, bytesToBase64 } from '@shared/blind-sig';
 import { db } from '../db';
+import { minuteOf } from '../utils/coarse-time';
 
 // The drizzle-orm/node-postgres entry stopped exporting a stable type alias
 // in recent versions; we anchor to the live instance instead so callers can
@@ -192,14 +194,29 @@ export async function castProposalVoteWithChain(args: {
  * token changes the ballot: the earlier row stays in the chain, marked as
  * superseded, and only the new one counts.
  *
- * The proposal's status is read again under the lock, so a ballot that
- * arrives while the vote is being closed is either counted or refused, never
- * accepted and left out.
+ * The proposal's status is read again under the lock, and for a living text
+ * also whether that very election is still open by the database's clock. So a
+ * ballot that arrives while the vote is being closed is either counted or
+ * refused, never accepted and left out.
  */
 export class VotingClosedError extends Error {
   constructor(public readonly proposalId: number) {
     super(`Proposal ${proposalId} is not in the voting phase`);
   }
+}
+
+/** The box tells voters apart by the text of their token. */
+export class TokenSpellingError extends Error {
+  constructor() { super('The ballot token is not in its one valid spelling'); }
+}
+
+/**
+ * Base64 readers forgive: spaces, missing padding, other letters for + and /,
+ * spare bits at the end. One signed token could thus be written in many ways
+ * and each would pass for a new voter. Only the spelling a browser sends counts.
+ */
+export function isTokenSpelling(token: string): boolean {
+  try { return token.length > 0 && bytesToBase64(base64ToBytes(token)) === token; } catch { return false; }
 }
 
 export async function castAnonymousVoteWithChain(args: {
@@ -208,6 +225,12 @@ export async function castAnonymousVoteWithChain(args: {
   choice: string;
   weight?: string;
   replace?: boolean;
+  /** Which election of a living text; absent for a proposal that votes once. */
+  election?: number;
+  /** Leave a ballot this token has already cast as it is, and answer with it. */
+  keep?: boolean;
+  /** The time, for tests that move it by hand; otherwise the database's own. */
+  now?: Date;
   /**
    * Optional database instance. When provided, the vote is cast using
    * this connection — used for B3 DB-grant enforcement (mazi_vote role).
@@ -215,14 +238,31 @@ export async function castAnonymousVoteWithChain(args: {
    */
   database?: DrizzleDb;
 }): Promise<ProposalVote & { receipt: Omit<VoteReceipt, 'userId'> & { voteToken: string } }> {
-  const { proposalId, voteToken, choice } = args;
+  const { proposalId, voteToken, choice, election } = args;
+  if (!isTokenSpelling(voteToken)) throw new TokenSpellingError();
   const weight = args.weight ?? '1';
   const targetDb = args.database ?? db;
 
   return await targetDb.transaction(async (tx: Parameters<Parameters<DrizzleDb['transaction']>[0]>[0]) => {
-    // Through a function, because the voting user has no rights on proposals (migration 0080).
-    const locked = await tx.execute(sql`SELECT public.lock_proposal_for_vote(${proposalId}) AS status`);
-    if (locked.rows[0]?.status !== 'voting') throw new VotingClosedError(proposalId);
+    // Through a function, because the voting user has no rights on proposals (migrations 0080, 0081).
+    const { rows: [lock] } = await tx.execute(election === undefined
+      ? sql`SELECT public.lock_proposal_for_vote(${proposalId}) AS status`
+      : sql`SELECT * FROM public.lock_proposal_for_vote(${proposalId}, ${election})`);
+    if (lock?.status !== 'voting') throw new VotingClosedError(proposalId);
+    if (election !== undefined) {
+      const at = args.now?.getTime() ?? Number(lock.at);
+      // No times: that election was counted already.
+      if (lock.opens_at === null || lock.closes_at === null || at < Number(lock.opens_at) || at >= Number(lock.closes_at)) throw new VotingClosedError(proposalId);
+    }
+
+    if (args.keep) {
+      const [cast] = await tx.select().from(proposalVotes)
+        .where(and(eq(proposalVotes.proposalId, proposalId), eq(proposalVotes.voteToken, voteToken), isNull(proposalVotes.supersededById)));
+      if (cast) {
+        const { id, prevHash, rowHash } = cast;
+        return { ...cast, receipt: { voteId: id, proposalId, voteToken, choice: cast.choice, weight: cast.weight, castAt: canonicalizeCastAt(cast.castAt, 'anonymous'), prevHash, rowHash } };
+      }
+    }
 
     const [prev] = await tx
       .select({ rowHash: proposalVotes.rowHash })
@@ -232,7 +272,8 @@ export async function castAnonymousVoteWithChain(args: {
       .limit(1);
 
     const prevHash = prev?.rowHash ?? GENESIS_PREV_HASH;
-    const castAt = new Date();
+    // To the minute, as the hash has it: the exact moment would help tell whose it is.
+    const castAt = minuteOf(new Date());
     const rowHash = computeRowHash({
       prevHash,
       proposalId,
@@ -335,8 +376,13 @@ export interface ChainVerification {
  * have the original user_id needed to recompute it). The chain therefore
  * remains intact across erased rows; only the row's *content* is opaque.
  */
-export async function verifyChain(proposalId: number): Promise<ChainVerification> {
-  const rows = await db
+export async function verifyChain(proposalId: number, { on = db, after = 0 }: {
+  /** The transaction to read in. */
+  on?: Pick<DrizzleDb, 'select'>;
+  /** Judge only what was cast after this ballot, and that it follows from it. */
+  after?: number;
+} = {}): Promise<ChainVerification> {
+  const rows = await on
     .select()
     .from(proposalVotes)
     .where(eq(proposalVotes.proposalId, proposalId))
@@ -345,6 +391,7 @@ export async function verifyChain(proposalId: number): Promise<ChainVerification
   let expectedPrev = GENESIS_PREV_HASH;
   let erasedCount = 0;
   for (const row of rows) {
+    if (row.id <= after) { expectedPrev = row.rowHash; continue; }
     if (row.prevHash !== expectedPrev) {
       return {
         ok: false,

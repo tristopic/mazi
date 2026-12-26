@@ -34,10 +34,14 @@ export const communities = pgTable("communities", {
   sortitionSize: integer("sortition_size").default(20),
   sortitionMode: text("sortition_mode").default("absolute"), // 'absolute' | 'percentage'
   sortitionResponseHours: integer("sortition_response_hours").default(72),
-  // Who synthesizes the final text after deliberation: 'ai' (default) or
-  // 'sortition' (a drawn jury, with AI as automatic fallback when the jury
-  // cannot form or does not respond).
-  synthesisMode: text("synthesis_mode").default("ai"), // 'ai' | 'sortition'
+  // What becomes of rejected amendments with much support: see
+  // COMMUNITY_SYNTHESIS_MODES in shared/community-settings.ts.
+  synthesisMode: text("synthesis_mode").default("vote"), // 'vote' | 'ai' | 'sortition'
+  // Drawing members by lot, one switch for each use, all off: to look at a
+  // new text (step 8), to look at a count (step 10), for groups of an admin.
+  drawTextCheck: boolean("draw_text_check").notNull().default(false),
+  drawCountCheck: boolean("draw_count_check").notNull().default(false),
+  drawGroups: boolean("draw_groups").notNull().default(false),
 
   // Amendment parameters (per-community config)
   amendmentThreshold: numeric("amendment_threshold").default("0.5"), // upvote ratio to flag rejected amendments

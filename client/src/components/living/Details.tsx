@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ArrowLeft, Columns2, HeartHandshake, History, ListFilter, Users, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Column } from '@/components/agora/deliberation';
 import { DeliberationCard, ZoneTab } from '@/components/agora/cards';
@@ -11,7 +12,7 @@ import { fetchHistory, historyKey, useItemDetail, useSection, useVersionText, ty
 import { useActs } from './acts';
 import { Composer } from './Composer';
 import { ItemDetailView, IssueView, SourceList } from './ItemDetail';
-import { Diff, FACES, LinkButton, Section, Segmented, StateChip, Supports, titleOf, useL, useStoredFlag, useWords } from './parts';
+import { Diff, FACES, LinkButton, Section, Segmented, StateChip, Supports, titleOf, useL, useStoredFlag, useTick, useWords } from './parts';
 import { Talk } from './Talk';
 import { ON_TEXT, type Filter } from './view';
 import { partsOf, useEventWords } from './MapColumn';
@@ -30,6 +31,7 @@ export const FILTERS: Record<Filter, (i: Item, x: { me: number | null; supports:
 
 export function DetailsColumn({ className }: { className?: string }) {
   const { l, v } = useL();
+  useTick(60_000); // «enters in 5 hours»
   const { t } = useWords();
   const block = v.section ? l.blockById.get(v.section) : undefined;
   const top = v.top;
@@ -39,7 +41,7 @@ export function DetailsColumn({ className }: { className?: string }) {
   const here = v.section ? l.itemsOf(v.section) : l.items;
 
   return (
-    <Column label={t('v4.column.details')} className={cn('p-2.5', className)} data-testid="column-details">
+    <Column label={t('v4.column.details')} className={cn('p-2.5', className)} data-testid="column-details" {...(top?.kind === 'item' ? {} : { tabIndex: -1, 'data-keyboard': 'details' })}>
       <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
         {top && <Button size="sm" variant="ghost" onClick={v.back} data-testid="living-back"><ArrowLeft aria-hidden />{t('common.back')}</Button>}
         <nav aria-label={t('living.trail')} className="flex min-w-0 flex-wrap items-center gap-1 ag-number-code text-ink-soft">
@@ -58,7 +60,7 @@ export function DetailsColumn({ className }: { className?: string }) {
         )}
       </div>
       {top?.kind === 'compare' ? <Compare /> : top?.kind === 'history' ? <SectionHistory /> : top?.kind === 'versions' ? <Versions /> : top?.kind === 'issue' ? <IssueView id={top.id} no={top.no} />
-        : top?.kind === 'item' ? <>{writing && <Composer className="mb-3" />}<ItemDetailView key={top.id} id={top.id} /></> : (
+        : top?.kind === 'item' ? <>{writing && <Composer key={v.draftNo} className="mb-3" />}<ItemDetailView key={top.id} id={top.id} /></> : (
           <>
             <div role="tablist" aria-label={t('v4.column.details')} className="flex gap-1.5 border-b border-line">
               <ZoneTab zone="proposal" id="living-tab-proposal" controls="living-zone" selected={v.zone === 'proposal'} onSelect={() => v.setZone('proposal')} count={here.filter((i) => i.type !== 'question' && active(i)).length} />
@@ -66,7 +68,7 @@ export function DetailsColumn({ className }: { className?: string }) {
             </div>
             <div id="living-zone" role="tabpanel" aria-labelledby={`living-tab-${v.zone}`} className="space-y-3 pt-3">
               <ZoneNotice />
-              {writing && <Composer />}
+              {writing && <Composer key={v.draftNo} />}
               {v.zone === 'proposal' ? <ProposalList /> : <TalkList />}
             </div>
           </>
@@ -286,6 +288,7 @@ function Versions() {
   const { l, v } = useL();
   const { t, dateTime } = useWords();
   const words = useEventWords();
+  const { toast } = useToast();
   const [open, setOpen] = useState<string | null>(null);
   const name = (x: { major: number; minor: number }) => `${x.major}.${x.minor}`;
   const versions = [...l.versions].reverse();
@@ -293,6 +296,9 @@ function Versions() {
   const { data } = useVersionText(l.id, open, before ? name(before) : undefined);
   const history = useInfiniteQuery({ queryKey: historyKey(l.id), queryFn: ({ pageParam }) => fetchHistory(l.id, pageParam), initialPageParam: null as number | null, getNextPageParam: (p) => p.next, staleTime: 15_000 });
   const changed = data?.blocks.filter((b) => b.diff) ?? [];
+  const copy = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); toast({ title: t('living.version.copied') }); } catch { toast({ variant: 'destructive', title: t('living.notDone'), description: t('living.version.copyNo') }); }
+  };
   return (
     <div className="space-y-4">
       <ol className="space-y-1.5">
@@ -307,7 +313,7 @@ function Versions() {
                 <div className="space-y-2 border-t border-line p-2.5">
                   {data && changed.length === 0 && <p className="ag-reading-help text-ink-soft">{t('living.version.whole')}</p>}
                   {changed.map((b) => <p key={b.id} className="ag-reading-notice text-ink"><LinkButton className="mr-1.5 ag-number-code" onClick={() => v.chooseSection(b.id, { column: 'text', scroll: true })}>§{b.code}</LinkButton><Diff parts={b.diff!} /></p>)}
-                  {data && <Button size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(data.text)}>{t('living.version.copy')}</Button>}
+                  {data && <Button size="sm" variant="outline" onClick={() => copy(data.text)}>{t('living.version.copy')}</Button>}
                   <p className="break-all ag-label-meta text-ink-faint" title={t('living.version.hashHint')}>SHA-256 {x.textHash}</p>
                 </div>
               )}

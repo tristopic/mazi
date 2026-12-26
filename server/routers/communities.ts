@@ -337,6 +337,7 @@ export function registerCommunitiesRoutes(app: Express): void {
       }
       const community = await communityRepo.getCommunity(communityId);
       if (!community) return res.status(404).json({ message: "Community not found" });
+      if (!community.drawGroups) return res.status(409).json({ message: "Η κοινότητα δεν χρησιμοποιεί κλήρωση για ομάδες μελών.", code: 'drawsOff' });
       const { size } = req.body;
       const mode = (community.sortitionMode ?? 'absolute') as 'absolute' | 'percentage';
       const responseHours = community.sortitionResponseHours ?? 72;

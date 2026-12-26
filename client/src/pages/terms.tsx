@@ -63,7 +63,7 @@ function GreekTerms() {
         <p>
           Το Mazi είναι μια πλατφόρμα (με έδρα τη Σουηδία) όπου ένας σύλλογος, μια γειτονιά ή μια
           ομάδα συζητά, ψηφίζει και αποφασίζει. Τα μέλη μιας κοινότητας υποβάλλουν προτάσεις,
-          καταθέτουν τροπολογίες, συμμετέχουν σε διαβούλευση και σε κληρωτά σώματα κρίσης, και
+          καταθέτουν τροπολογίες, συμμετέχουν σε διαβούλευση και
           ψηφίζουν για αποφάσεις, καταστατικά, εκλογές και δημοσκοπήσεις. Για τη νομική ισχύ των
           αποτελεσμάτων, δείτε την παράγραφο 7.
         </p>
@@ -77,7 +77,6 @@ function GreekTerms() {
           <li>Δικαίωμα υποβολής προτάσεων σε κοινότητες όπου είστε μέλος.</li>
           <li>Δικαίωμα κατάθεσης τροπολογιών (βελτίωση, προσθήκη, αφαίρεση, αντιπρόταση).</li>
           <li>Δικαίωμα ψήφου στις ψηφοφορίες της κοινότητάς σας.</li>
-          <li>Δικαίωμα δήλωσης ενδιαφέροντος για κληρωτό σώμα.</li>
           <li>Υποχρέωση μη μεταβίβασης των στοιχείων σύνδεσής σας — ένα μέλος, ένας λογαριασμός.</li>
           <li>Υποχρέωση τήρησης κοσμιότητας στις διαβουλεύσεις.</li>
           <li>Υποχρέωση τήρησης της ισχύουσας νομοθεσίας και σεβασμού των δικαιωμάτων τρίτων στο περιεχόμενο που υποβάλλετε.</li>
@@ -113,8 +112,8 @@ function GreekTerms() {
       <section>
         <h2 className="text-xl font-semibold text-foreground mb-3">4. Κοινότητες</h2>
         <p>
-          Κάθε κοινότητα έχει δικούς της κανόνες (κατώφλι ποιότητας τροπολογιών, μέγεθος κληρωτού
-          σώματος, χρόνος απόκρισης, ποσοστό ελάχιστης συμμετοχής). Οι κανόνες είναι ορατοί στις ρυθμίσεις
+          Κάθε κοινότητα έχει δικούς της κανόνες (στήριξη που χρειάζεται μια τροπολογία, διάρκεια των φάσεων,
+          ποσοστό ελάχιστης συμμετοχής). Οι κανόνες είναι ορατοί στις ρυθμίσεις
           της κοινότητας και ισχύουν διαφανώς για όλα τα μέλη.
         </p>
       </section>
@@ -122,11 +121,11 @@ function GreekTerms() {
       <Separator />
 
       <section>
-        <h2 className="text-xl font-semibold text-foreground mb-3">5. Κληρωτό σώμα</h2>
+        <h2 className="text-xl font-semibold text-foreground mb-3">5. Κλήρωση μελών</h2>
         <p>
-          Μέλη που δηλώνουν ενδιαφέρον επιλέγονται με κλήρωση. Η συμμετοχή συνεπάγεται την υποχρέωση να
-          αξιολογήσετε τις προτάσεις/τροπολογίες εντός του χρόνου απόκρισης της κοινότητας. Η μη
-          απόκριση εντός της προθεσμίας καταγράφεται.
+          Δεν γίνεται κλήρωση μελών, εκτός αν την επιλέξει η ίδια η κοινότητα στις ρυθμίσεις της. Όπου
+          την έχει επιλέξει, κληρώνονται τυχαία μέλη της και ειδοποιούνται μέσα στην εφαρμογή. Αν δεν
+          απαντήσουν στον χρόνο που όρισε η κοινότητα, η διαδικασία συνεχίζει χωρίς αυτά.
         </p>
       </section>
 
@@ -290,7 +289,7 @@ function EnglishTerms() {
         <p>
           Mazi is a platform (based in Sweden) where an association, a neighbourhood or a group
           discusses, votes and decides. The members of a community submit proposals, file amendments,
-          take part in deliberation and in sortition (randomly selected) review bodies, and vote on
+          take part in deliberation, and vote on
           decisions, statutes, elections and polls. For the legal status of results, see
           section 7.
         </p>
@@ -304,7 +303,6 @@ function EnglishTerms() {
           <li>Right to submit proposals in communities where you are a member.</li>
           <li>Right to file amendments (improvement, addition, removal, counter-proposal).</li>
           <li>Right to vote in your community's votes.</li>
-          <li>Right to volunteer for a sortition body.</li>
           <li>Obligation not to share your credentials — one member, one account.</li>
           <li>Obligation to keep deliberation civil.</li>
           <li>Obligation to comply with applicable law and respect others' rights in the content you submit.</li>
@@ -340,8 +338,8 @@ function EnglishTerms() {
       <section>
         <h2 className="text-xl font-semibold text-foreground mb-3">4. Communities</h2>
         <p>
-          Each community has its own rules (amendment-quality threshold, sortition body size, response
-          window, minimum participation). The rules are visible in the community settings and apply
+          Each community has its own rules (the support an amendment needs, how long each phase lasts, minimum
+          turnout). The rules are visible in the community settings and apply
           transparently to all members.
         </p>
       </section>
@@ -349,11 +347,11 @@ function EnglishTerms() {
       <Separator />
 
       <section>
-        <h2 className="text-xl font-semibold text-foreground mb-3">5. Sortition body</h2>
+        <h2 className="text-xl font-semibold text-foreground mb-3">5. Drawing members by lot</h2>
         <p>
-          Volunteers are randomly selected. Selection carries the obligation to evaluate the assigned
-          proposals/amendments within the community's response window. Failure to respond within the
-          window is recorded.
+          Members are not drawn by lot unless the community itself chooses so in its settings. Where it
+          has, members are drawn at random and told in the app. If they do not answer within the time the
+          community set, the process goes on without them.
         </p>
       </section>
 

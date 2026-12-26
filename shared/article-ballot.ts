@@ -36,6 +36,13 @@ export interface ArticleQuestion {
 export interface ArticleBallot {
   /** The text before the first article; it stands or falls with the whole. */
   preamble: string;
+  /**
+   * The questions are not the articles of the text but amendments to it, one
+   * Yes or No each: `preamble` is the whole text, and those that carry are
+   * added at its end. What the author rejected and many members support is
+   * decided this way (synthesis mode «vote»).
+   */
+  amendments?: boolean;
   articles: ArticleQuestion[];
 }
 
@@ -170,18 +177,33 @@ export function tallyArticleBallot(
 /**
  * The statute as adopted: the preamble and every adopted article in its
  * winning version, in the text's order. Empty when nothing was adopted.
+ * With amendments the text itself stands whether any of them carried or not.
  */
 export function adoptedText(ballot: ArticleBallot, results: ArticleResult[]): string {
   const articles = ballot.articles
     .map((q, i) => (results[i]?.adopted ? q.versions[results[i].winner ?? 0] : null))
+    // Read inside the text, an amendment has to say what it is.
+    .map((t, i) => (t && ballot.amendments ? `${ballot.articles[i].heading.replace(/ \d+$/, '')} που ενέκριναν τα μέλη (όπου διαφέρει από το παραπάνω κείμενο, ισχύει αυτή): ${t}` : t))
     .filter((t): t is string => !!t);
-  if (articles.length === 0) return '';
+  if (articles.length === 0 && !ballot.amendments) return '';
   return [ballot.preamble, ...articles].filter((t) => t.trim()).join('\n\n');
 }
 
 /** The articles that were put to the vote and did not enter the statute. */
 export function rejectedArticles(ballot: ArticleBallot, results: ArticleResult[]): ArticleQuestion[] {
   return ballot.articles.filter((_, i) => results[i] && !results[i].adopted);
+}
+
+/** The ballot of a text with amendments the author rejected and the members support: the text, then each of them. */
+export function buildAmendmentBallot(finalText: string, amendments: Array<{ id: number; label: string; text: string }>): ArticleBallot {
+  return {
+    preamble: finalText,
+    amendments: true,
+    articles: amendments.map((a, i) => ({
+      ref: `Τ${i + 1}`, heading: `${a.label} ${i + 1}`, counterIds: [a.id], changed: true,
+      versions: [a.text],
+    })),
+  };
 }
 
 const normalise = (text: string) => text.replace(/\s+/g, ' ').trim();

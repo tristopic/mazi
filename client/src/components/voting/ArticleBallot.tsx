@@ -52,19 +52,24 @@ interface ArticleBallotFormProps {
   onCancel?: () => void;
 }
 
+/** The words for a ballot on amendments, where the questions are not articles. */
+const wordsFor = (ballot: ArticleBallot) => (ballot.amendments ? 'vote.amendment' : 'vote.article');
+
 export function ArticleBallotForm({ ballot, initial, disabled, onSubmit, onCancel }: ArticleBallotFormProps) {
   const { t } = useTranslation();
   const [whole, setWhole] = useState<WholeAnswer | null>(initial?.whole ?? null);
   const [answers, setAnswers] = useState<Array<ArticleAnswer | null>>(
     () => ballot.articles.map((_, i) => initial?.articles[i] ?? null),
   );
-  const [open, setOpen] = useState(false);
+  const w = wordsFor(ballot);
+  const [open, setOpen] = useState(!!ballot.amendments);
 
   const chooseWhole = (answer: WholeAnswer) => {
     setWhole(answer);
     // «Ναι» on the whole marks every article not yet answered as Yes (A);
-    // the voter can still turn any of them to No.
-    if (answer === 'yes') setAnswers((prev) => prev.map((a) => a ?? 0));
+    // the voter can still turn any of them to No. Amendments the author did
+    // not want are another question: nobody answers it for the voter.
+    if (answer === 'yes' && !ballot.amendments) setAnswers((prev) => prev.map((a) => a ?? 0));
   };
 
   const tally = useMemo(() => {
@@ -102,13 +107,13 @@ export function ArticleBallotForm({ ballot, initial, disabled, onSubmit, onCance
   return (
     <div className="space-y-4" data-testid="article-ballot">
       <div className="space-y-2">
-        <div className="text-sm font-medium">{t('vote.article_whole')}</div>
+        <div className="text-sm font-medium">{t(`${w}_whole`)}</div>
         <div className="grid grid-cols-3 gap-2">
           {wholeButton('yes', t('vote.article_yes'), 'bg-yper hover:bg-yper text-ag-vote-on-solid border-transparent')}
           {wholeButton('no', t('vote.article_no'), 'bg-kata hover:bg-kata text-ag-vote-on-solid border-transparent')}
           {wholeButton('abstain', t('proposal.abstain'), '')}
         </div>
-        <p className="text-xs text-muted-foreground">{t('vote.article_whole_hint')}</p>
+        <p className="text-xs text-muted-foreground">{t(`${w}_whole_hint`)}</p>
       </div>
 
       <div className="rounded-md border">
@@ -120,7 +125,7 @@ export function ArticleBallotForm({ ballot, initial, disabled, onSubmit, onCance
           data-testid="article-list-toggle"
         >
           <span>
-            <span className="font-medium">{t('vote.article_list', { n: ballot.articles.length })}</span>
+            <span className="font-medium">{t(`${w}_list`, { n: ballot.articles.length })}</span>
             <span className="ml-2 text-xs text-muted-foreground">
               {t('vote.article_list_summary', tally)}
             </span>
@@ -142,10 +147,10 @@ export function ArticleBallotForm({ ballot, initial, disabled, onSubmit, onCance
               return (
                 <li key={q.ref} className="px-3 py-2" data-testid={`article-row-${q.ref}`}>
                   <div className="flex items-center gap-2">
-                    <details className="min-w-0 flex-1">
+                    <details className="min-w-0 flex-1" open={ballot.amendments}>
                       <summary className="cursor-pointer truncate text-sm" title={q.heading}>
                         {q.heading}
-                        {q.changed && (
+                        {q.changed && !ballot.amendments && (
                           <Badge variant="outline" className="ml-2 align-middle text-[10px]">{t('vote.article_changed')}</Badge>
                         )}
                       </summary>
@@ -187,7 +192,7 @@ export function ArticleBallotForm({ ballot, initial, disabled, onSubmit, onCance
           </ul>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">{t('vote.article_unanswered')}</p>
+      <p className="text-xs text-muted-foreground">{t(`${w}_unanswered`)}</p>
 
       <Button className="w-full gap-2" onClick={submit} disabled={disabled || !whole} data-testid="article-ballot-submit">
         <Vote className="h-4 w-4" />
@@ -217,7 +222,7 @@ export function ArticleResults({ ballot, results, closed, onRedraft }: ArticleRe
     <div className="space-y-3" data-testid="article-results">
       <details className="rounded-md border">
         <summary className="cursor-pointer px-3 py-2.5 text-sm">
-          <span className="font-medium">{t('vote.article_results')}</span>
+          <span className="font-medium">{t(ballot.amendments ? 'vote.amendment_results' : 'vote.article_results')}</span>
           <span className="ml-2 text-xs text-muted-foreground">
             {t(closed ? 'vote.article_results_adopted' : 'vote.article_results_carrying', { n: carrying, total: results.length })}
           </span>
@@ -250,7 +255,7 @@ export function ArticleResults({ ballot, results, closed, onRedraft }: ArticleRe
       {rejected.length > 0 && rejected.length < results.length && (
         <div className="rounded-md border border-kata/30 bg-kata-wash/40 px-3 py-2.5 text-sm space-y-2" data-testid="article-rejected">
           <p>{t('vote.article_rejected_list', { list: rejected.map((r) => shortHeading(r.heading)).join(', ') })}</p>
-          {onRedraft && (
+          {onRedraft && !ballot.amendments && (
             <Button size="sm" variant="outline" onClick={onRedraft} data-testid="article-redraft">
               {t('vote.article_redraft')}
             </Button>

@@ -50,7 +50,7 @@ These columns survive because they are load-bearing for a real, code-verifiable 
 | `users.device_fingerprint` | Duplicate-account check on signup. | `server/auth.ts:285-286` — `storage.checkDuplicateAccounts(deviceFingerprint, clientIp)` |
 | `users.registration_ip` | Same duplicate-account check; admin-panel display. | `server/auth.ts:285,306`; `client/src/pages/admin-accounts.tsx:194,210` |
 | `users.last_login_ip` | Login activity audit; admin-panel display. | `server/auth.ts:368` (`updateUserLoginInfo`); `client/src/pages/admin-accounts.tsx:195,213` |
-| `users.account_status` | Ban enforcement at login. | `server/auth.ts:361` — `if (user.accountStatus === 'banned')` |
+| `users.account_status` | Ban enforcement at login and on every request of an open session. | `server/auth.ts` — `mayHoldSession`; `server/routers/session.ts` |
 | `users.account_flags` | Reserved for admin moderation actions (`jsonb`). | `client/src/pages/admin-accounts.tsx` reads them for the admin view. |
 
 **Required follow-ups for these fields:**

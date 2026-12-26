@@ -17,10 +17,11 @@
  */
 
 import { amendmentRepo, communityRepo, proposalRepo } from '../storage';
-import type { ProposalAmendment } from '../../shared/schema';
+import { refuseLiving } from '../storage/living-guard';
+import type { Proposal, ProposalAmendment } from '../../shared/schema';
 import { DEFAULT_AMENDMENT_INCLUSION_THRESHOLD } from '../../shared/community-settings';
 import { TEXT_MAX_CHARS, proposalKindOf, type ProposalKind } from '../../shared/proposal-kinds';
-import { buildArticleBallot } from '../../shared/article-ballot';
+import { buildAmendmentBallot, buildArticleBallot } from '../../shared/article-ballot';
 import {
   NEW_ARTICLE_REF, appendArticles, articleSectionsFor, nextArticleNumber, opensWithHeading, replaceSections, splitHeading,
   sectionText, type TextSection,
@@ -162,8 +163,9 @@ async function llmMerge(
   question: string,
   solution: string,
   amendments: Array<{ id: number; type: string; text: string }>,
+  ai: boolean,
 ): Promise<{ text: string; success: boolean }> {
-  if (!isLlmConfigured()) {
+  if (!ai || !isLlmConfigured()) {
     return { text: '', success: false };
   }
 
@@ -290,8 +292,8 @@ const ARTICLE_RESTYLE_PROMPT = `Είσαι ειδικός στη νομοτεχ�
 ΤΟ ΑΡΘΡΟ ΜΕ ΤΗΝ ΑΝΤΙΠΡΟΤΑΣΗ:`;
 
 /** One LLM call whose answer is a section of text, or null. */
-async function rewriteSection(system: string, prompt: string, chars: number, context: string): Promise<string | null> {
-  if (!isLlmConfigured()) return null;
+async function rewriteSection(system: string, prompt: string, chars: number, context: string, ai: boolean): Promise<string | null> {
+  if (!ai || !isLlmConfigured()) return null;
   try {
     const response = await chatCompletion({
       messages: [
@@ -326,7 +328,7 @@ function keepHeading(section: TextSection, rewritten: string): string {
 
 const SECTION_SYSTEM = 'Είσαι ειδικός στη νομοτεχνική σύνταξη καταστατικών. Αλλάζεις μόνο ό,τι σου ζητείται και αφήνεις κάθε άλλη λέξη ακριβώς όπως είναι.';
 
-async function mergeSection(question: string, text: string, section: TextSection, items: MergeItem[]): Promise<{ text: string; llm: boolean }> {
+async function mergeSection(question: string, text: string, section: TextSection, items: MergeItem[], ai: boolean): Promise<{ text: string; llm: boolean }> {
   const original = sectionText(text, section);
   const list = renderAmendmentList(
     items.map(a => ({ id: a.id, label: typeLabel(a.type), text: a.text })),
@@ -337,13 +339,13 @@ async function mergeSection(question: string, text: string, section: TextSection
     .replace('{question}', question)
     .replace('{section}', original)
     .replace('{amendments}', list);
-  const merged = await rewriteSection(SECTION_SYSTEM, prompt, original.length + list.length, `article ${section.ref} merge`);
+  const merged = await rewriteSection(SECTION_SYSTEM, prompt, original.length + list.length, `article ${section.ref} merge`, ai);
   if (merged) return { text: keepHeading(section, merged), llm: true };
   // Deterministic fallback, kept inside the article it belongs to.
   return { text: localConcat(question, original, items), llm: false };
 }
 
-async function draftNewArticles(question: string, text: string, sections: TextSection[], items: MergeItem[]): Promise<{ text: string; llm: boolean }> {
+async function draftNewArticles(question: string, text: string, sections: TextSection[], items: MergeItem[], ai: boolean): Promise<{ text: string; llm: boolean }> {
   const next = nextArticleNumber(sections);
   const articles = sections.filter(s => s.heading);
   const list = renderAmendmentList(
@@ -357,7 +359,7 @@ async function draftNewArticles(question: string, text: string, sections: TextSe
     .replace('{headings}', articles.map(s => s.heading).join('\n'))
     .replace('{sample}', articles.length > 0 ? sectionText(text, articles[articles.length - 1]) : '')
     .replace('{amendments}', list);
-  const drafted = await rewriteSection(SECTION_SYSTEM, prompt, list.length, 'new articles');
+  const drafted = await rewriteSection(SECTION_SYSTEM, prompt, list.length, 'new articles', ai);
   if (drafted) return { text: drafted, llm: true };
   return {
     text: items.map((a, i) => `Άρθρο ${next + i}\n[${typeLabel(a.type)}] ${a.text}`).join('\n\n'),
@@ -384,16 +386,17 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
  * merged article by article (see above); any other text — and amendments
  * that name no article, filed before articles were asked for — go through
  * the whole-text merge. `llm` is false when any part fell back to the
- * deterministic concatenation.
+ * deterministic concatenation, and always when `ai` is false.
  */
 export async function mergeIntoText(
   kind: ProposalKind,
   question: string,
   solution: string,
   items: MergeItem[],
+  ai = true,
 ): Promise<{ text: string; llm: boolean }> {
   const wholeText = async (base: string, list: MergeItem[]) => {
-    const r = await llmMerge(question, base, list);
+    const r = await llmMerge(question, base, list, ai);
     return r.success ? { text: r.text, llm: true } : { text: localConcat(question, base, list), llm: false };
   };
   const sections = articleSectionsFor(kind, solution);
@@ -414,7 +417,7 @@ export async function mergeIntoText(
   let llm = true;
   const amended = sections.filter(s => byRef.has(s.ref));
   // A few at a time: parallel enough to be quick, gentle on the endpoint.
-  const results = await mapLimit(amended, 3, s => mergeSection(question, solution, s, byRef.get(s.ref)!));
+  const results = await mapLimit(amended, 3, s => mergeSection(question, solution, s, byRef.get(s.ref)!, ai));
   const replacements = new Map<string, string>();
   amended.forEach((s, i) => {
     replacements.set(s.ref, results[i].text);
@@ -424,7 +427,7 @@ export async function mergeIntoText(
 
   const added = byRef.get(NEW_ARTICLE_REF);
   if (added) {
-    const drafted = await draftNewArticles(question, solution, sections, added);
+    const drafted = await draftNewArticles(question, solution, sections, added, ai);
     text = appendArticles(text, drafted.text);
     llm &&= drafted.llm;
   }
@@ -436,12 +439,22 @@ export async function mergeIntoText(
   return { text, llm };
 }
 
-/** The share of support an amendment needs to be merged, as the community set it. */
-async function inclusionThreshold(communityId: number): Promise<number> {
+interface MergeTerms {
+  /** The share of support an amendment needs to be merged, as the community set it. */
+  threshold: number;
+  /** Net support from which one the author rejected is flagged (calculateCommunitySignals). */
+  signal: number;
+  /** Rejected amendments with that support are put to the vote, and no AI touches the text. */
+  byVote: boolean;
+}
+
+async function mergeTerms({ communityId, synthesisMode }: Pick<Proposal, 'communityId' | 'synthesisMode'>): Promise<MergeTerms> {
   const community = await communityRepo.getCommunity(communityId);
-  return community?.amendmentInclusionThreshold != null
-    ? Number(community.amendmentInclusionThreshold)
-    : DEFAULT_AMENDMENT_INCLUSION_THRESHOLD;
+  return {
+    threshold: community?.amendmentInclusionThreshold != null ? Number(community.amendmentInclusionThreshold) : DEFAULT_AMENDMENT_INCLUSION_THRESHOLD,
+    signal: Number(community?.amendmentThreshold ?? 0.5),
+    byVote: (synthesisMode ?? community?.synthesisMode) === 'vote',
+  };
 }
 
 /**
@@ -454,6 +467,7 @@ async function articleAlternative(
   finalText: string,
   counter: { text: string; articleRef?: string | null },
   childTexts: string[],
+  ai: boolean,
 ): Promise<string | null> {
   const ref = counter.articleRef;
   if (!ref) return null;
@@ -461,7 +475,7 @@ async function articleAlternative(
   if (!sections) return null;
   if (ref === NEW_ARTICLE_REF) {
     const items = [counter.text, ...childTexts].map((t, i) => ({ id: i + 1, type: 'addition', text: t }));
-    const drafted = await draftNewArticles('', finalText, sections, items);
+    const drafted = await draftNewArticles('', finalText, sections, items, ai);
     return appendArticles(finalText, drafted.text);
   }
   const section = sections.find(s => s.ref === ref);
@@ -481,6 +495,7 @@ async function articleAlternative(
     prompt,
     original.length + counter.text.length + children.length,
     `counter restyle on article ${ref}`,
+    ai,
   );
   const article = restyled ? keepHeading(section, restyled) : keepHeading(section, counter.text);
   return replaceSections(finalText, sections, new Map([[ref, article]]));
@@ -496,10 +511,8 @@ export async function aiMergeAmendments(
   const amendments = await amendmentRepo.getAmendments(proposalId);
 
   // Pull threshold default from community config if not explicitly passed.
-  let threshold = options.inclusionThreshold;
-  if (threshold === undefined) {
-    threshold = await inclusionThreshold(proposal.communityId);
-  }
+  const terms = await mergeTerms(proposal);
+  const threshold = options.inclusionThreshold ?? terms.threshold;
 
   const included: Array<MergeItem & { reason: string }> = [];
   const excluded: number[] = [];
@@ -536,7 +549,7 @@ export async function aiMergeAmendments(
 
   // LLM merge (article by article for a statute), falling back to
   // deterministic concatenation wherever the LLM cannot help.
-  const merged = await mergeIntoText(proposalKindOf(proposal.kind), proposal.question, proposal.solution, included);
+  const merged = await mergeIntoText(proposalKindOf(proposal.kind), proposal.question, proposal.solution, included, !terms.byVote);
   base.mergedSolution = merged.text;
   if (merged.llm) {
     base.source = 'llm';
@@ -555,6 +568,7 @@ export async function saveAiMergedFinalText(
   proposalId: number,
   options: AiMergeOptions = {},
 ): Promise<AiMergeResult> {
+  await refuseLiving(proposalId);
   const result = await aiMergeAmendments(proposalId, options);
   await proposalRepo.updateProposal(proposalId, { finalText: result.mergedSolution });
   return result;
@@ -569,9 +583,14 @@ export async function saveAiMergedFinalText(
 
 /** Which amendments qualify for what, under the community's thresholds. */
 function partitionAmendments(
+  proposal: Pick<Proposal, 'kind' | 'solution'>,
   amendments: Array<ProposalAmendment>,
-  threshold: number,
+  { threshold, signal, byVote }: MergeTerms,
 ) {
+  const flagged = (a: ProposalAmendment): boolean => {
+    const [up, down] = [a.rejectionUpvotes ?? 0, a.rejectionDownvotes ?? 0];
+    return up + down >= 3 && (up - down) / (up + down) >= signal;
+  };
   const qualifies = (a: ProposalAmendment): boolean => {
     const decision = decisionOf(a);
     const ratio = popularityRatio(a);
@@ -579,8 +598,7 @@ function partitionAmendments(
     if (decision !== 'rejected' && threshold < 1 && ratio >= threshold) return true;
     // Community override: enough members disagreed with the author's
     // rejection that the amendment earns its place anyway.
-    if (decision === 'rejected' && ratio >= Math.max(threshold, 0.7)) return true;
-    return false;
+    return decision === 'rejected' && (byVote ? flagged(a) : ratio >= Math.max(threshold, 0.7));
   };
   const real = amendments.filter(a => a.type !== 'sortition_revision');
   // Children (amendments ON a counter-proposal) never touch the main text:
@@ -595,9 +613,24 @@ function partitionAmendments(
     if (!counterChildren.has(parentId)) counterChildren.set(parentId, []);
     counterChildren.get(parentId)!.push(child);
   }
+  const counterAlternatives = topLevel.filter(a => a.type === 'counter_proposal' && qualifies(a));
+  const plain = topLevel.filter(a => a.type !== 'counter_proposal' && qualifies(a));
+  // What the author turned down and the members support is for the members to
+  // decide: as another version of its article, or as a question of its own
+  // under the whole text. Where the ballot has no place for it (it names no
+  // article, or whole texts already stand against each other) it enters at
+  // the old limit.
+  const sections = articleSectionsFor(proposalKindOf(proposal.kind), proposal.solution);
+  const hasPlace = (a: ProposalAmendment) => (sections
+    ? a.articleRef === NEW_ARTICLE_REF || sections.some(s => s.heading && s.ref === a.articleRef)
+    : counterAlternatives.length === 0);
+  const asked = byVote ? plain.filter(a => decisionOf(a) === 'rejected' && hasPlace(a)) : [];
   return {
-    mergeIncluded: topLevel.filter(a => a.type !== 'counter_proposal' && qualifies(a)),
-    counterAlternatives: topLevel.filter(a => a.type === 'counter_proposal' && qualifies(a)),
+    mergeIncluded: plain.filter(a => !asked.includes(a) && (decisionOf(a) !== 'rejected' || popularityRatio(a) >= Math.max(threshold, 0.7))),
+    counterAlternatives,
+    /** Rejected amendments the members decide on with the text. */
+    asked,
+    inArticles: !!sections,
     counterChildren,
     excluded: real.filter(a => !qualifies(a)).map(a => a.id),
   };
@@ -629,8 +662,8 @@ const RESTYLE_PROMPT = `Είσαι ειδικός στη σύνταξη κειμ
 
 ΕΝΑΛΛΑΚΤΙΚΗ ΠΡΟΤΑΣΗ:`;
 
-async function restyleCounter(finalText: string, counterText: string, childAmendments: string[] = []): Promise<string | null> {
-  if (!isLlmConfigured()) return null;
+async function restyleCounter(finalText: string, counterText: string, childAmendments: string[] = [], ai = true): Promise<string | null> {
+  if (!ai || !isLlmConfigured()) return null;
   const childText = renderAmendmentList(
     childAmendments.map((t, i) => ({ id: i + 1, text: t })),
     MAX_LIST_CHARS,
@@ -672,10 +705,11 @@ export async function prepareFinalReview(proposalId: number): Promise<FinalRevie
   const proposal = await proposalRepo.getProposal(proposalId);
   if (!proposal) throw new Error(`Proposal ${proposalId} not found`);
 
-  const threshold = await inclusionThreshold(proposal.communityId);
+  const terms = await mergeTerms(proposal);
+  const ai = !terms.byVote;
 
   const amendments = await amendmentRepo.getAmendments(proposalId);
-  const { mergeIncluded, counterAlternatives, counterChildren, excluded } = partitionAmendments(amendments, threshold);
+  const { mergeIncluded, counterAlternatives, asked, inArticles, counterChildren, excluded } = partitionAmendments(proposal, amendments, terms);
 
   // Merge improvements/additions/removals into the vote-ready text.
   let finalText = proposal.solution;
@@ -687,6 +721,7 @@ export async function prepareFinalReview(proposalId: number): Promise<FinalRevie
       proposal.question,
       proposal.solution,
       mergeIncluded.map(a => ({ id: a.id, type: a.type, text: a.text, articleRef: a.articleRef })),
+      ai,
     );
     finalText = merged.text;
     if (merged.llm) source = 'llm';
@@ -694,7 +729,7 @@ export async function prepareFinalReview(proposalId: number): Promise<FinalRevie
   // Re-apply the author's standing refine instruction on every recompute,
   // so live re-merges never silently discard it. The refine prompt treats
   // the incorporated amendments as inviolable.
-  if ((proposal as any).authorRefineInstruction && isLlmConfigured()) {
+  if (ai && (proposal as any).authorRefineInstruction && isLlmConfigured()) {
     try {
       const refined = await runRefine(
         finalText,
@@ -711,11 +746,25 @@ export async function prepareFinalReview(proposalId: number): Promise<FinalRevie
   // Restyle each qualifying counter-proposal into a standalone alternative,
   // folding in the amendments the deliberation accepted on that counter.
   // A counter on one article of a statute changes only that article.
+  // Articles that would be new are numbered one after the other, whoever proposes them.
+  let grown = finalText;
   for (const counter of counterAlternatives) {
+    const adds = counter.articleRef === NEW_ARTICLE_REF;
     const childTexts = (counterChildren.get(counter.id) ?? []).map(c => c.text);
-    const restyled = await articleAlternative(kind, finalText, counter, childTexts)
-      ?? await restyleCounter(finalText, counter.text, childTexts);
+    const restyled = await articleAlternative(kind, adds ? grown : finalText, counter, childTexts, ai)
+      ?? await restyleCounter(finalText, counter.text, childTexts, ai);
     await amendmentRepo.updateAmendment(counter.id, { restyledText: restyled ?? counter.text });
+    if (adds && inArticles && restyled) grown = restyled;
+  }
+  // `restyledText` is what goes on the ballot. One that has lost its support
+  // since the last time leaves it.
+  for (const a of amendments) {
+    if (a.type === 'counter_proposal') continue;
+    const text = !asked.includes(a) ? null
+      : inArticles ? (await mergeIntoText(kind, proposal.question, a.articleRef === NEW_ARTICLE_REF ? grown : finalText, [{ id: a.id, type: a.type, text: a.text, articleRef: a.articleRef }], false)).text
+        : a.text;
+    if (text && inArticles && a.articleRef === NEW_ARTICLE_REF) grown = text;
+    if ((a.restyledText ?? null) !== text) await amendmentRepo.updateAmendment(a.id, { restyledText: text });
   }
 
   return {
@@ -723,7 +772,7 @@ export async function prepareFinalReview(proposalId: number): Promise<FinalRevie
     finalText,
     source,
     includedAmendmentIds: mergeIncluded.map(a => a.id),
-    counterAlternativeIds: counterAlternatives.map(a => a.id),
+    counterAlternativeIds: [...counterAlternatives, ...asked].map(a => a.id),
     excludedAmendmentIds: excluded,
   };
 }
@@ -792,9 +841,10 @@ export async function refineFinalText(proposalId: number, instruction: string): 
   const proposal = await proposalRepo.getProposal(proposalId);
   if (!proposal || !proposal.finalText) throw new Error('No final text to refine');
 
-  const threshold = await inclusionThreshold(proposal.communityId);
+  const terms = await mergeTerms(proposal);
+  if (terms.byVote) throw new LlmUnavailableError('This community writes its texts without AI');
   const amendments = await amendmentRepo.getAmendments(proposalId);
-  const { mergeIncluded } = partitionAmendments(amendments, threshold);
+  const { mergeIncluded } = partitionAmendments(proposal, amendments, terms);
 
   const refined = await runRefine(proposal.finalText, instruction, mergeIncluded.map(a => a.text));
   if (!refined) throw new Error('Refinement produced empty text');
@@ -813,13 +863,14 @@ export async function buildBallotOptions(proposalId: number): Promise<Array<{ id
   const proposal = await proposalRepo.getProposal(proposalId);
   if (!proposal) throw new Error(`Proposal ${proposalId} not found`);
 
-  const threshold = await inclusionThreshold(proposal.communityId);
+  const terms = await mergeTerms(proposal);
   const amendments = await amendmentRepo.getAmendments(proposalId);
   // Only counters that were restyled when final_review opened stand on the
   // ballot — qualification is frozen at merge time so late rejection-votes
   // can't add an option nobody saw during the review.
-  const { counterAlternatives: qualified } = partitionAmendments(amendments, threshold);
+  const { counterAlternatives: qualified } = partitionAmendments(proposal, amendments, terms);
   const counterAlternatives = qualified.filter(a => a.restyledText != null);
+  const asked = amendments.filter(a => a.type !== 'counter_proposal' && a.restyledText != null);
 
   // A statute laid out in articles is voted article by article and on the
   // whole (shared/article-ballot.ts); its counter-proposals become versions
@@ -828,12 +879,18 @@ export async function buildBallotOptions(proposalId: number): Promise<Array<{ id
     const ballot = buildArticleBallot(
       proposal.finalText || proposal.solution,
       proposal.solution,
-      counterAlternatives.map(a => ({ id: a.id, articleRef: a.articleRef, text: a.restyledText! })),
+      [...counterAlternatives, ...asked].map(a => ({ id: a.id, articleRef: a.articleRef, text: a.restyledText! })),
     );
     if (ballot) {
       await proposalRepo.updateProposal(proposalId, { articleBallot: ballot, ballotOptions: null });
       return null;
     }
+  }
+
+  if (counterAlternatives.length === 0 && asked.length > 0) {
+    const ballot = buildAmendmentBallot(proposal.finalText || proposal.solution, asked.map(a => ({ id: a.id, label: typeLabel(a.type), text: a.text })));
+    await proposalRepo.updateProposal(proposalId, { articleBallot: ballot, ballotOptions: null });
+    return null;
   }
 
   if (counterAlternatives.length === 0) {

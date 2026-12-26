@@ -34,6 +34,8 @@ import {
   requestAnonymousBallot,
   castPendingBallot,
   getPendingBallot,
+  getUnsentBallot,
+  waitLeft,
   clearPendingBallot,
   getReceipt,
   type AnonymousReceipt,
@@ -351,7 +353,7 @@ export default function VotePanel({
     }
     let casting = false;
     const tick = async () => {
-      const msLeft = pendingBallot.minCastTime - Date.now();
+      const msLeft = waitLeft(pendingBallot);
       setBallotSecondsLeft(Math.max(0, Math.ceil(msLeft / 1000)));
       if (msLeft <= 0 && !casting) {
         casting = true;
@@ -371,6 +373,9 @@ export default function VotePanel({
             // The app-level sweep may have cast it first and saved the receipt.
             setLocalReceipt(getReceipt(proposalId));
             await refresh();
+          } else if (getUnsentBallot(proposalId)) {
+            // The vote closed first; the note below says so.
+            setPendingBallot(undefined);
           } else {
             setError(message);
           }
@@ -524,6 +529,10 @@ export default function VotePanel({
               <div className="text-sm text-ag-status-information-foreground">{t('vote.ballotCasting')}</div>
             )}
           </div>
+        )}
+
+        {isAnonymous && !localReceipt && getUnsentBallot(proposalId) && (
+          <div role="status" className="rounded-sm bg-warn-wash px-3 py-2 ag-reading-help text-ink" data-testid="unsent-ballot">{t('vote.ballotUnsent')}</div>
         )}
 
         {/* A statute voted article by article and on the whole. */}
