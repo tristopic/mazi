@@ -25,3 +25,6 @@ ALTER TABLE "deliberation_items" ADD COLUMN IF NOT EXISTS "seated_at" timestamp;
 ALTER TABLE "deliberation_items" ADD COLUMN IF NOT EXISTS "extended_no" integer;
 --> statement-breakpoint
 ALTER TABLE "deliberations" ADD COLUMN IF NOT EXISTS "kept" jsonb;
+--> statement-breakpoint
+-- The mode a co-drafting started with: a change of the setting is for the next one.
+ALTER TABLE "proposals" ADD COLUMN IF NOT EXISTS "synthesis_mode" text;

@@ -55,7 +55,7 @@ describe.skipIf(!hasDatabase)('amendments the author rejected', () => {
     expect(x.options).toBeNull();
     expect(x.text).toContain('παγκάκια');
     expect(x.text).not.toMatch(/δέκα|κάγκελο|πάρκινγκ/);
-    expect(x.ballot).toMatchObject({ amendments: true, articles: [{ counterIds: [x.ids[1]] }] });
+    expect(x.ballot).toMatchObject({ amendments: true, articles: [{ counterIds: [x.ids[1]], versions: ['Να κλείνει στις δέκα.'] }] });
     // The text can pass with the amendment and without it.
     const said = (whole: 'yes' | 'no', a: 0 | 'no') => encodeArticleChoice(x.ballot!, { whole, articles: [a] });
     const outcome = (votes: Record<string, number>) => {
@@ -63,7 +63,7 @@ describe.skipIf(!hasDatabase)('amendments the author rejected', () => {
       for (const r of articles) r.adopted = r.passes;
       return adoptedText(x.ballot!, articles);
     };
-    expect(outcome({ [said('yes', 0)]: 3, [said('yes', 'no')]: 1 })).toMatch(/παγκάκια[\s\S]*δέκα/);
+    expect(outcome({ [said('yes', 0)]: 3, [said('yes', 'no')]: 1 })).toMatch(/παγκάκια[\s\S]*Προσθήκη που ενέκριναν τα μέλη .*δέκα/);
     expect(outcome({ [said('yes', 0)]: 1, [said('yes', 'no')]: 3 })).toMatch(/παγκάκια(?![\s\S]*δέκα)/);
   });
 
@@ -84,6 +84,21 @@ describe.skipIf(!hasDatabase)('amendments the author rejected', () => {
     const x = await ballotOf('decision', 'Η αυλή ανοίγει για όλους.', [{ text: 'Να κλείνει στις δέκα.' }]);
     expect(x).toMatchObject({ options: null, ballot: null });
     await expect(M.refineFinalText(x.id, 'Πιο σύντομο')).rejects.toThrow();
+  });
+
+  it('go the way that was set when the co-drafting opened', async () => {
+    const { transitionProposal } = await import('../../server/utils/proposal-state-machine');
+    const { shouldDrawSynthesisJury } = await import('../../server/utils/amendment-processor');
+    const [p] = await db.insert(schema.proposals).values({ communityId: c.communityId, authorId: c.ids[0], question: 'Τι κάνουμε με την αυλή;', solution: 'Η αυλή ανοίγει.', kind: 'decision', track: 'deliberation', status: 'review' } as any).returning();
+    await mode('vote');
+    const open = await transitionProposal(p, 'community_signal');
+    expect(open.synthesisMode).toBe('vote');
+    await db.insert(schema.proposalAmendments).values({ proposalId: p.id, authorId: c.ids[1], type: 'addition', text: 'Να κλείνει στις δέκα.', authorDecision: 'rejected', rejectionUpvotes: 4 } as any);
+    await mode('sortition');
+    expect(await shouldDrawSynthesisJury(open)).toBe(false);
+    expect(await shouldDrawSynthesisJury({ ...open, synthesisMode: null })).toBe(true);
+    await M.prepareFinalReview(p.id); await M.buildBallotOptions(p.id);
+    expect((await S.proposalRepo.getProposal(p.id))!.articleBallot).toMatchObject({ amendments: true });
   });
 
   it('are taken up as before where the community chose otherwise', async () => {

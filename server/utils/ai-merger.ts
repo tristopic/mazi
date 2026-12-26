@@ -448,12 +448,12 @@ interface MergeTerms {
   byVote: boolean;
 }
 
-async function mergeTerms(communityId: number): Promise<MergeTerms> {
+async function mergeTerms({ communityId, synthesisMode }: Pick<Proposal, 'communityId' | 'synthesisMode'>): Promise<MergeTerms> {
   const community = await communityRepo.getCommunity(communityId);
   return {
     threshold: community?.amendmentInclusionThreshold != null ? Number(community.amendmentInclusionThreshold) : DEFAULT_AMENDMENT_INCLUSION_THRESHOLD,
     signal: Number(community?.amendmentThreshold ?? 0.5),
-    byVote: community?.synthesisMode === 'vote',
+    byVote: (synthesisMode ?? community?.synthesisMode) === 'vote',
   };
 }
 
@@ -511,7 +511,7 @@ export async function aiMergeAmendments(
   const amendments = await amendmentRepo.getAmendments(proposalId);
 
   // Pull threshold default from community config if not explicitly passed.
-  const terms = await mergeTerms(proposal.communityId);
+  const terms = await mergeTerms(proposal);
   const threshold = options.inclusionThreshold ?? terms.threshold;
 
   const included: Array<MergeItem & { reason: string }> = [];
@@ -705,7 +705,7 @@ export async function prepareFinalReview(proposalId: number): Promise<FinalRevie
   const proposal = await proposalRepo.getProposal(proposalId);
   if (!proposal) throw new Error(`Proposal ${proposalId} not found`);
 
-  const terms = await mergeTerms(proposal.communityId);
+  const terms = await mergeTerms(proposal);
   const ai = !terms.byVote;
 
   const amendments = await amendmentRepo.getAmendments(proposalId);
@@ -841,7 +841,7 @@ export async function refineFinalText(proposalId: number, instruction: string): 
   const proposal = await proposalRepo.getProposal(proposalId);
   if (!proposal || !proposal.finalText) throw new Error('No final text to refine');
 
-  const terms = await mergeTerms(proposal.communityId);
+  const terms = await mergeTerms(proposal);
   if (terms.byVote) throw new LlmUnavailableError('This community writes its texts without AI');
   const amendments = await amendmentRepo.getAmendments(proposalId);
   const { mergeIncluded } = partitionAmendments(proposal, amendments, terms);
@@ -863,7 +863,7 @@ export async function buildBallotOptions(proposalId: number): Promise<Array<{ id
   const proposal = await proposalRepo.getProposal(proposalId);
   if (!proposal) throw new Error(`Proposal ${proposalId} not found`);
 
-  const terms = await mergeTerms(proposal.communityId);
+  const terms = await mergeTerms(proposal);
   const amendments = await amendmentRepo.getAmendments(proposalId);
   // Only counters that were restyled when final_review opened stand on the
   // ballot — qualification is frozen at merge time so late rejection-votes

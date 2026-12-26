@@ -182,6 +182,8 @@ export function tallyArticleBallot(
 export function adoptedText(ballot: ArticleBallot, results: ArticleResult[]): string {
   const articles = ballot.articles
     .map((q, i) => (results[i]?.adopted ? q.versions[results[i].winner ?? 0] : null))
+    // Read inside the text, an amendment has to say what it is.
+    .map((t, i) => (t && ballot.amendments ? `${ballot.articles[i].heading.replace(/ \d+$/, '')} που ενέκριναν τα μέλη (όπου διαφέρει από το παραπάνω κείμενο, ισχύει αυτή): ${t}` : t))
     .filter((t): t is string => !!t);
   if (articles.length === 0 && !ballot.amendments) return '';
   return [ballot.preamble, ...articles].filter((t) => t.trim()).join('\n\n');
@@ -199,8 +201,7 @@ export function buildAmendmentBallot(finalText: string, amendments: Array<{ id: 
     amendments: true,
     articles: amendments.map((a, i) => ({
       ref: `Τ${i + 1}`, heading: `${a.label} ${i + 1}`, counterIds: [a.id], changed: true,
-      // Read on its own, inside the text, it has to say what it is.
-      versions: [`${a.label} που ενέκριναν τα μέλη (όπου διαφέρει από το παραπάνω κείμενο, ισχύει αυτή): ${a.text}`],
+      versions: [a.text],
     })),
   };
 }

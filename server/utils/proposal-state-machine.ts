@@ -193,7 +193,10 @@ export async function transitionProposal(
     await freezeDirectArticleBallot(proposal.id);
   }
 
-  const updated = await proposalRepo.updateProposal(proposal.id, { status: newState, phaseDeadline });
+  // The community's way to the final text is fixed when co-drafting opens.
+  const opens = newState === 'community_signal' && !proposal.synthesisMode;
+  const synthesisMode = opens ? (await communityRepo.getCommunity(proposal.communityId))?.synthesisMode : undefined;
+  const updated = await proposalRepo.updateProposal(proposal.id, { status: newState, phaseDeadline, ...(synthesisMode ? { synthesisMode } : {}) });
 
   // Participation Points: a proposal that passes quality validation — leaving
   // `review` for deliberation or straight to the vote — earns its author.

@@ -257,7 +257,7 @@ export function registerProposalLifecycleRoutes(app: Express): void {
         proposalId,
         status: proposal.status,
         asked,
-        mayRefine: community?.synthesisMode !== 'vote' && isLlmConfigured(),
+        mayRefine: (proposal.synthesisMode ?? community?.synthesisMode) !== 'vote' && isLlmConfigured(),
         finalText: proposal.finalText,
         ballotOptions: proposal.ballotOptions ?? null,
         alternatives,

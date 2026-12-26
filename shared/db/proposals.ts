@@ -89,6 +89,10 @@ export const proposals = pgTable("proposals", {
   // silence still advances at the deadline).
   authorRefineInstruction: text("author_refine_instruction"),
   authorAcceptedFinalAt: timestamp("author_accepted_final_at"),
+  // Who decides on the final text (communities.synthesis_mode) as it was when
+  // the co-drafting opened (migration 0083), so that a change of the setting
+  // leaves it alone. null before that, and for texts older than the column.
+  synthesisMode: text("synthesis_mode"),
   // Catalogue key for the card picture — see shared/thumbnails.ts.
   thumbnailKey: text("thumbnail_key"),
 });
